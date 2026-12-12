@@ -1,16 +1,16 @@
 import React from 'react';
 import { Platform, Text } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { Api, type Profile, type Session } from '../src/api';
-import { signInWithGoogle } from '../src/googleSignIn';
-import { signInWithEmail } from '../src/firebaseAuth';
-import Login from '../src/screens/Login';
-import GoogleSignInButton from '../src/GoogleSignInButton';
-import { Button, Field, Checkbox } from '../src/ui';
+import { Api, type Profile, type Session } from '../src/shared/api';
+import { signInWithGoogle } from '../src/shared/services/googleSignIn';
+import { signInWithEmail } from '../src/shared/services/firebaseAuth';
+import Login from '../src/features/auth/Login';
+import GoogleSignInButton from '../src/features/auth/components/GoogleSignInButton';
+import { Button, Field, Checkbox } from '../src/shared/ui';
 
-jest.mock('../src/googleSignIn', () => ({ signInWithGoogle: jest.fn() }));
-jest.mock('../src/firebaseAuth', () => ({ signInWithEmail: jest.fn() }));
-jest.mock('../src/motion', () => ({ useReducedMotion: () => true }));
+jest.mock('../src/shared/services/googleSignIn', () => ({ signInWithGoogle: jest.fn() }));
+jest.mock('../src/shared/services/firebaseAuth', () => ({ signInWithEmail: jest.fn() }));
+jest.mock('../src/shared/motion/motion', () => ({ useReducedMotion: () => true }));
 let tree: ReactTestRenderer;
 const session: Session = {
   token: 'private-session',

@@ -1,13 +1,13 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { Api, ApiError, type Match, type Message } from '../src/api';
-import Chat from '../src/screens/Chat';
-import { Button } from '../src/ui';
-import { currentLocation } from '../src/location';
-import type { PendingMessage } from '../src/chat';
+import { Api, ApiError, type Match, type Message } from '../src/shared/api';
+import Chat from '../src/features/chat/Chat';
+import { Button } from '../src/shared/ui';
+import { currentLocation } from '../src/shared/services/location';
+import type { PendingMessage } from '../src/features/chat/state/chatReducer';
 
-jest.mock('../src/location', () => ({ currentLocation: jest.fn() }));
+jest.mock('../src/shared/services/location', () => ({ currentLocation: jest.fn() }));
 const match: Match = { id: 'pair', otherUser: { id: 'B', displayName: 'B' }, status: 'active', createdAt: '2026-11-03T00:00:00Z' };
 const message = (id: string): Message => ({ id, matchId: match.id, senderId: 'A', clientMessageId: id, kind: 'text', text: id, createdAt: '2026-11-03T00:00:00Z' });
 function deferred<T>() {
@@ -24,16 +24,47 @@ async function mount(request: jest.Mock, onMessages = jest.fn(), onEnded = jest.
   });
 }
 
-test('opening and refreshing chat follow history cursors so latest messages are visible', async () => {
-  const request = jest.fn(async (path: string) => path.includes('cursor=')
-    ? { data: [message('latest')], meta: { nextCursor: null } }
-    : { data: [message('oldest')], meta: { nextCursor: 'page-2' } });
+test('opening and refreshing chat follow history cursors and mark the latest message read', async () => {
+  const request = jest.fn(async (path: string, method?: string) => {
+    if (path.includes('/read') && method === 'POST') {
+      return { data: { read: true } };
+    }
+    return path.includes('cursor=')
+      ? { data: [message('latest')], meta: { nextCursor: null } }
+      : { data: [message('oldest')], meta: { nextCursor: 'page-2' } };
+  });
   const onMessages = jest.fn();
   await mount(request, onMessages);
   expect(request).toHaveBeenCalledWith('/v1/matches/pair/messages?limit=50&cursor=page-2');
+  expect(request).toHaveBeenCalledWith('/v1/matches/pair/read', 'POST', { messageId: 'latest' });
   expect(onMessages).toHaveBeenLastCalledWith([message('oldest'), message('latest')]);
   await act(async () => { await button('Tải lại tin nhắn').props.onPress(); });
-  expect(request).toHaveBeenCalledTimes(4);
+  expect(request).toHaveBeenCalledTimes(6);
+});
+
+test('unavailable GIF provider is shown without sending a pretend message', async () => {
+  const request = jest.fn(async (path: string, method?: string) => {
+    if (path === '/v1/matches/pair/messages?limit=50' && method !== 'POST') {
+      return { data: [], meta: { nextCursor: null } };
+    }
+    if (path === '/v1/chat/catalog' && method !== 'POST') {
+      throw new ApiError(503, 'PROVIDER_UNAVAILABLE', 'GIF/sticker provider unavailable');
+    }
+    throw new Error(path);
+  });
+  await mount(request);
+  await act(async () => {
+    await button('GIF / sticker').props.onPress();
+  });
+  const text = tree.root
+    .findAllByType(Text)
+    .map(node => String(node.props.children))
+    .join(' ');
+  expect(text).toContain('GIF/sticker provider unavailable');
+  expect(request).toHaveBeenCalledWith('/v1/chat/catalog');
+  expect(
+    request.mock.calls.some(([, method]) => method === 'POST'),
+  ).toBe(false);
 });
 
 test.each([[403, 'MATCH_INACTIVE'], [404, 'NOT_FOUND']] as const)('REST history access loss (%s %s) closes and purges the conversation', async (status, code) => {

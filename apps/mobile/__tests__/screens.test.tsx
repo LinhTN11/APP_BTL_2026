@@ -1,20 +1,21 @@
 import React from 'react';
 import { Alert, AppState, Text, TextInput, type AppStateStatus } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { Api, ApiError, type Profile, type Message } from '../src/api';
-import { Button, Choice, Field } from '../src/ui';
-import MyProfile from '../src/screens/MyProfile';
-import Discover from '../src/screens/Discover';
-import Chat from '../src/screens/Chat';
-import Safety from '../src/screens/Safety';
-import { EmptyState } from '../src/Brand';
-import type { PendingMessage } from '../src/chat';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { Api, ApiError, type Profile, type Message } from '../src/shared/api';
+import { Button, Choice, Field } from '../src/shared/ui';
+import MyProfile from '../src/features/profile/MyProfile';
+import Discover from '../src/features/discovery/Discover';
+import Chat from '../src/features/chat/Chat';
+import Safety from '../src/features/safety/Safety';
+import { EmptyState } from '../src/shared/brand';
+import type { PendingMessage } from '../src/features/chat/state/chatReducer';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
 jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(),
   launchImageLibrary: jest.fn(),
 }));
-jest.mock('../src/location', () => ({ currentLocation: jest.fn(), openLocationSettings: jest.fn() }));
+jest.mock('../src/shared/services/location', () => ({ currentLocation: jest.fn(), openLocationSettings: jest.fn() }));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -56,6 +57,120 @@ test('profile explains missing discovery requirements until saved bio and photo 
   Object.assign(api, { mediaSource: jest.fn(() => ({ uri: 'http://localhost/photo' })) });
   await act(async () => { await button('Tải lại hồ sơ').props.onPress(); });
   expect(text()).not.toContain('Để xuất hiện trong Khám phá');
+});
+
+test('selfie UI respects unavailable provider capability and never opens camera', async () => {
+  const request = jest.fn(async (path: string) => {
+    if (path === '/v1/me/profile') {
+      return { data: profile('A') };
+    }
+    if (path === '/v1/capabilities') {
+      return {
+        data: [
+          {
+            name: 'selfie',
+            mode: 'unavailable',
+            reason: 'Selfie provider unavailable',
+          },
+        ],
+      };
+    }
+    throw new Error(path);
+  });
+  await act(async () => {
+    tree = renderer.create(
+      <MyProfile
+        api={{ request } as unknown as Api}
+        onSaved={jest.fn()}
+        onDirty={jest.fn()}
+      />,
+    );
+  });
+  await act(async () => {
+    await button('Kiểm tra trạng thái xác minh').props.onPress();
+  });
+  const text = tree.root
+    .findAllByType(Text)
+    .map(node => String(node.props.children))
+    .join(' ');
+  expect(text).toContain('Selfie provider unavailable');
+  expect(request).not.toHaveBeenCalledWith('/v1/me/verification');
+  expect(request).not.toHaveBeenCalledWith('/v1/me/verification/selfie', 'POST');
+  expect(launchCamera).not.toHaveBeenCalled();
+  expect(
+    tree.root.findAllByType(Button).some(node => node.props.label === 'Chụp và gửi selfie demo'),
+  ).toBe(false);
+});
+
+test('selfie demo uploads only after consent and keeps the demo label', async () => {
+  jest.mocked(launchCamera).mockResolvedValueOnce({
+    assets: [
+      {
+        uri: 'file://selfie.jpg',
+        fileName: 'selfie.jpg',
+        type: 'image/jpeg',
+        fileSize: 2048,
+      },
+    ],
+  });
+  let serverProfile: Profile = profile('A');
+  const request = jest.fn(async (path: string, method = 'GET') => {
+    if (path === '/v1/me/profile' && method === 'GET') {
+      return { data: serverProfile };
+    }
+    if (path === '/v1/capabilities') {
+      return { data: [{ name: 'selfie', mode: 'demo' }] };
+    }
+    if (path === '/v1/me/verification' && method === 'GET') {
+      return { data: { status: 'not_submitted', mode: 'demo' } };
+    }
+    if (path === '/v1/me/verification/selfie' && method === 'POST') {
+      serverProfile = {
+        ...serverProfile,
+        verification: { status: 'pending', mode: 'demo' },
+      };
+      return { data: { status: 'pending', mode: 'demo' } };
+    }
+    throw new Error(`${method} ${path}`);
+  });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(
+    (_title, _message, buttons) => {
+      buttons?.find(item => item.text === 'Gửi ảnh')?.onPress?.();
+    },
+  );
+  await act(async () => {
+    tree = renderer.create(
+      <MyProfile
+        api={{ request } as unknown as Api}
+        onSaved={jest.fn()}
+        onDirty={jest.fn()}
+      />,
+    );
+  });
+  await act(async () => {
+    await button('Kiểm tra trạng thái xác minh').props.onPress();
+  });
+  await act(async () => {
+    await button('Chụp và gửi selfie demo').props.onPress();
+  });
+  expect(alert).toHaveBeenCalledWith(
+    'Gửi ảnh selfie demo?',
+    expect.any(String),
+    expect.any(Array),
+    expect.any(Object),
+  );
+  expect(launchCamera).toHaveBeenCalled();
+  expect(request).toHaveBeenCalledWith(
+    '/v1/me/verification/selfie',
+    'POST',
+    expect.any(FormData),
+  );
+  expect(
+    tree.root
+      .findAllByType(Text)
+      .map(node => String(node.props.children))
+      .join(' '),
+  ).toContain('Ảnh đã được nhận · DEMO');
 });
 
 test('empty discovery explains saved filters without blaming profile completeness', async () => {

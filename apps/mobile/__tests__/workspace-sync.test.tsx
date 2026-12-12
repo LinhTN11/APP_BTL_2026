@@ -3,15 +3,21 @@ import { Alert, Text } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { io } from 'socket.io-client';
 import App from '../App';
-import { Api, type Match, type Profile } from '../src/api';
-import { readSession, type SavedSession } from '../src/session';
-import GlassTabs from '../src/GlassTabs';
-import Matches from '../src/screens/Matches';
-import MyProfile from '../src/screens/MyProfile';
-import Discover from '../src/screens/Discover';
-import Login from '../src/screens/Login';
-import { Button, Choice, Field } from '../src/ui';
-import { EmptyState } from '../src/Brand';
+import { Api, type Match, type Profile } from '../src/shared/api';
+import { readSession, type SavedSession } from '../src/shared/services/session';
+import GlassTabs from '../src/shared/navigation/GlassTabs';
+import Matches from '../src/features/matches/Matches';
+import MyProfile from '../src/features/profile/MyProfile';
+import Discover from '../src/features/discovery/Discover';
+import Login from '../src/features/auth/Login';
+import Safety from '../src/features/safety/Safety';
+import {
+  DatesScreen,
+  FeatureDetail,
+  FeatureDirectory,
+} from '../src/features/catalog/FeatureScreens';
+import { Button, Choice, Field } from '../src/shared/ui';
+import { EmptyState } from '../src/shared/brand';
 
 jest.mock('socket.io-client', () => ({ io: jest.fn() }));
 jest.mock('react-native-keychain', () => ({
@@ -19,27 +25,31 @@ jest.mock('react-native-keychain', () => ({
   setGenericPassword: jest.fn().mockResolvedValue({ service: 'vn.gap.appearance' }),
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
 }));
-jest.mock('../src/session', () => ({ readSession: jest.fn(), saveSession: jest.fn(), clearSession: jest.fn() }));
+jest.mock('../src/shared/services/session', () => ({ readSession: jest.fn(), saveSession: jest.fn(), clearSession: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('../src/SceneTransition', () => ({
+jest.mock('../src/shared/brand/SceneTransition', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
   ArrivalGreeting: () => null,
 }));
-jest.mock('../src/SceneBackdrop', () => () => null);
-jest.mock('../src/BrandLogo', () => () => null);
-jest.mock('../src/GlassTabs', () => jest.fn(() => null));
-jest.mock('../src/screens/Login', () => () => null);
-jest.mock('../src/screens/Discover', () => jest.fn(() => null));
-jest.mock('../src/screens/MyProfile', () => jest.fn(() => null));
-jest.mock('../src/screens/Chat', () => () => null);
-jest.mock('../src/screens/Safety', () => () => null);
+jest.mock('../src/shared/brand/SceneBackdrop', () => () => null);
+jest.mock('../src/shared/brand/BrandLogo', () => () => null);
+jest.mock('../src/shared/navigation/GlassTabs', () => jest.fn(() => null));
+jest.mock('../src/features/auth/Login', () => () => null);
+jest.mock('../src/features/discovery/Discover', () => jest.fn(() => null));
+jest.mock('../src/features/profile/MyProfile', () => jest.fn(() => null));
+jest.mock('../src/features/chat/Chat', () => () => null);
+jest.mock('../src/features/safety/Safety', () => () => null);
 jest.mock('react-native-image-picker', () => ({ launchImageLibrary: jest.fn() }));
-jest.mock('../src/location', () => ({ currentLocation: jest.fn(), openLocationSettings: jest.fn() }));
-jest.mock('../src/Brand', () => ({ EmptyState: () => null }));
+jest.mock('../src/shared/services/location', () => ({ currentLocation: jest.fn(), openLocationSettings: jest.fn() }));
+jest.mock('../src/shared/brand', () => ({
+  EmptyState: () => null,
+  Mascot: () => null,
+  SpeechBubble: () => null,
+}));
 
 let tree: ReactTestRenderer;
 let handlers: Record<string, (...args: unknown[]) => void>;
@@ -71,7 +81,7 @@ afterEach(() => {
 async function mount() {
   await act(async () => { tree = renderer.create(<App />); });
 }
-function select(screen: 'matches' | 'profile') {
+function select(screen: 'matches' | 'profile' | 'dates') {
   act(() => tree.root.findByType(GlassTabs).props.onSelect(screen));
 }
 
@@ -154,8 +164,32 @@ test('Profile response updates header and changing session resets the authentica
   expect(io).toHaveBeenLastCalledWith(saved.baseUrl, expect.objectContaining({ auth: { token: 'second-session' } }));
 });
 
+test('approved date tab and profile routes open existing and unavailable screen states', async () => {
+  jest.spyOn(Api.prototype, 'request').mockResolvedValue({ data: [] } as never);
+  await mount();
+
+  select('dates');
+  expect(tree.root.findByType(DatesScreen)).toBeDefined();
+  act(() => tree.root.findByType(DatesScreen).props.onOpenScreen('S44'));
+  expect(tree.root.findByType(FeatureDetail).props.screenId).toBe('S44');
+  act(() => tree.root.findByType(FeatureDetail).props.onBack());
+  expect(tree.root.findByType(DatesScreen)).toBeDefined();
+
+  select('profile');
+  act(() => tree.root.findByType(MyProfile).props.onOpenSafety());
+  expect(tree.root.findByType(Safety)).toBeDefined();
+  act(() => tree.root.findByType(Safety).props.onBack());
+  expect(tree.root.findByType(MyProfile)).toBeDefined();
+  act(() => tree.root.findByType(MyProfile).props.onOpenFeatures());
+  expect(tree.root.findByType(FeatureDirectory)).toBeDefined();
+  act(() => tree.root.findByType(FeatureDirectory).props.onOpen('S13'));
+  expect(tree.root.findByType(FeatureDetail).props.screenId).toBe('S13');
+  act(() => tree.root.findByType(FeatureDetail).props.onNavigate('discover'));
+  expect(tree.root.findByType(Discover)).toBeDefined();
+});
+
 test('changing appearance preserves the authenticated API and unsaved profile edits', async () => {
-  const ActualProfile = jest.requireActual('../src/screens/MyProfile').default as typeof MyProfile;
+  const ActualProfile = jest.requireActual('../src/features/profile/MyProfile').default as typeof MyProfile;
   jest.mocked(MyProfile).mockImplementation(props => <ActualProfile {...props} />);
   const profile: Profile = {
     userId: 'A', displayName: 'Server name', dateOfBirth: '2000-01-01', age: 26,

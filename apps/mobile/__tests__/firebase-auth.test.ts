@@ -8,11 +8,11 @@ import {
   inMemoryPersistence,
   signOut,
 } from 'firebase/auth';
-import { Api } from '../src/api';
+import { Api } from '../src/shared/api';
 import {
   signInWithEmail,
   signInWithGoogleCredential,
-} from '../src/firebaseAuth';
+} from '../src/shared/services/firebaseAuth';
 
 jest.mock('firebase/app', () => ({
   initializeApp: jest.fn(() => ({ name: 'transient' })),

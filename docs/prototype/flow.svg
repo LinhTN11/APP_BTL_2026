@@ -1,66 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1190" viewBox="0 0 1280 1190" role="img" aria-labelledby="title desc"><title id="title">Gặp — Luồng cốt lõi v0.1, chưa duyệt</title><desc id="desc">Wireframe 8 màn Android với phong cách Apple-inspired. Xem danh mục 60 màn trong tài liệu UI.</desc><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#777"/></marker></defs><rect width="1280" height="1190" fill="#f2f2f2"/><g font-family="Segoe UI,Arial,sans-serif" fill="#333"><text x="40" y="42" font-size="25" font-weight="600">Gặp · Wireframe cốt lõi</text><text x="40" y="70" font-size="14">DRAFT v0.1 · Android chính · 01/11/2026 · Đề xuất để duyệt, không phải toàn bộ 60 màn</text>
-<g transform="translate(40 112)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S01–S04 · Chào mừng</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Gặp</text>
-<text x="30" y="140" font-size="13">Dành cho người 18+</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Bắt đầu khám phá</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#333"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#fff">Tôi đã có tài khoản</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">Đồng ý → Auth → Profile</text></g>
-<g transform="translate(350 112)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S13–S14 · Khám phá</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Linh, 24</text>
-<text x="30" y="140" font-size="13">Cà phê</text>
-<text x="30" y="165" font-size="13">Triển lãm</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Xem hồ sơ</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#333"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#fff">Bỏ qua  |  Thích</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">Ảnh là nội dung; control nổi</text></g>
-<g transform="translate(660 112)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S15 · Bộ lọc</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Tuổi</text>
-<text x="30" y="140" font-size="13">Khoảng cách</text>
-<text x="30" y="165" font-size="13">Giới tính</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Độ tuổi 18–28</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#333">Bán kính 15 km</text>
-<rect x="18" y="317" width="214" height="34" rx="10" fill="#333"/><text x="125" y="339" font-size="12" text-anchor="middle" fill="#fff">Áp dụng</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">Sheet, có hủy và reset</text></g>
-<g transform="translate(970 112)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S16 · Match mới</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Hai người cùng thích nhau</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Gửi lời chào</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#333"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#fff">Tiếp tục khám phá</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">Chỉ sau xác nhận từ server</text></g>
-<g transform="translate(40 642)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S23 · Tôi</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Minh, 25</text>
-<text x="30" y="140" font-size="13">Chưa xác minh</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Chỉnh hồ sơ</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#333">Sở thích / Xác minh</text>
-<rect x="18" y="317" width="214" height="34" rx="10" fill="#333"/><text x="125" y="339" font-size="12" text-anchor="middle" fill="#fff">Plus · Gold</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">Settings và quyền riêng tư</text></g>
-<g transform="translate(350 642)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S17–S22 · Kết nối</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Linh</text>
-<text x="30" y="140" font-size="13">Hội thoại</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Nhắn tin / GIF / Sticker</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#333">Lên kế hoạch</text>
-<rect x="18" y="317" width="214" height="34" rx="10" fill="#333"/><text x="125" y="339" font-size="12" text-anchor="middle" fill="#fff">Nhập tin nhắn → Gửi</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">Thất bại / retry / unmatch</text></g>
-<g transform="translate(660 642)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S41–S46 · Hẹn hò</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Kế hoạch cùng Linh</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Địa điểm / Thời gian</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#333">Xem nội dung chia sẻ</text>
-<rect x="18" y="317" width="214" height="34" rx="10" fill="#333"/><text x="125" y="339" font-size="12" text-anchor="middle" fill="#fff">Trung tâm an toàn</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">GPS/Share/SOS có đồng ý</text></g>
-<g transform="translate(970 642)"><rect width="250" height="400" rx="22" fill="white" stroke="#aaa"/><text x="18" y="27" font-size="11" fill="#777">9:41</text><circle cx="125" cy="16" r="4" fill="#333"/><text x="18" y="66" font-size="16" font-weight="600">S34–S39 · An toàn</text>
-<rect x="18" y="86" width="214" height="132" rx="12" fill="#ededed" stroke="#ccc"/>
-<text x="30" y="115" font-size="13">Bạn luôn có quyền lựa chọn</text>
-<rect x="18" y="233" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="255" font-size="12" text-anchor="middle" fill="#333">Báo cáo / Chặn</text>
-<rect x="18" y="275" width="214" height="34" rx="10" fill="#f2f2f2"/><text x="125" y="297" font-size="12" text-anchor="middle" fill="#333">Từ khóa cá nhân</text>
-<rect x="18" y="317" width="214" height="34" rx="10" fill="#333"/><text x="125" y="339" font-size="12" text-anchor="middle" fill="#fff">SOS mô phỏng</text>
-<text x="125" y="432" text-anchor="middle" font-size="12" fill="#666">Không cam kết cứu hộ thật</text></g>
-<path d="M292 310H344" stroke="#777" fill="none" marker-end="url(#arrow)"/><path d="M600 310H654" stroke="#777" fill="none" marker-end="url(#arrow)"/><path d="M910 310H964" stroke="#777" fill="none" marker-end="url(#arrow)"/>
-<text x="304" y="292" font-size="10">Auth</text><text x="614" y="292" font-size="10">Lọc</text><text x="921" y="292" font-size="10">Like</text>
-<path d="M1095 515V600H475V638" stroke="#777" fill="none" marker-end="url(#arrow)"/><text x="770" y="588" font-size="12">Match → Gửi lời chào → Chat</text>
-<path d="M600 840H654" stroke="#777" fill="none" marker-end="url(#arrow)"/><path d="M910 840H964" stroke="#777" fill="none" marker-end="url(#arrow)"/>
-<text x="40" y="1134" font-size="14">Luồng mở rộng: MBTI · Music · Gate question · Icebreaker · AI · Explore/Vibe · Plus/Gold/Boost · Calendar</text><text x="40" y="1160" font-size="13" fill="#666">Thiết kế chi tiết và states: docs/02-yeu-cau-ui-ux.md · Prototype tương tác: index.html</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" role="img" aria-labelledby="title desc">
+  <title id="title">Gặp — full app screen map S01–S60</title>
+  <desc id="desc">Bản đồ tám nhóm màn hình từ khởi tạo đến cài đặt. Visual S01–S60 đã được duyệt theo D27; sơ đồ không xác nhận native hoặc API đã nghiệm thu.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#a88a98"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #302a33; }
+      .heading { font-size: 25px; font-weight: 700; fill: #38263d; }
+      .meta { font-size: 13px; fill: #716d78; }
+      .card-title { font-size: 15px; font-weight: 700; fill: #38263d; }
+      .item { font-size: 12px; }
+      .card { fill: #fff; stroke: #d9c6ce; stroke-width: 1.5; }
+      .safety { fill: #fff8f6; stroke: #e6c7cc; }
+      .flow { fill: none; stroke: #a88a98; stroke-width: 2; marker-end: url(#arrow); }
+      .flow-label { font-size: 10px; fill: #685562; }
+    </style>
+  </defs>
+  <rect width="1600" height="1060" fill="#f4f3f6"/>
+  <text class="heading" x="48" y="42">Gặp · Full app screen map</text>
+  <text class="meta" x="48" y="68">VISUAL ĐÃ DUYỆT D27 · S01–S60 · 02/12/2026 · Android-first</text>
+  <rect x="1010" y="25" width="542" height="55" rx="12" fill="#fff4e5" stroke="#e8d8b8"/>
+  <text class="meta" x="1030" y="48">Từng screen và state xem trong prototype/index.html.</text>
+  <text class="meta" x="1030" y="67">Preview không gọi API, provider, camera hoặc gửi dữ liệu.</text>
+
+  <g transform="translate(40 120)">
+    <rect class="card" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">01 · Khởi tạo &amp; xác minh</text>
+    <text class="item" x="18" y="61"><tspan>S01 Chào mừng · S02 Chọn đăng nhập</tspan><tspan x="18" dy="21">S03 Số điện thoại · S04 OTP</tspan><tspan x="18" dy="21">S05 Hồ sơ · S06 Media</tspan><tspan x="18" dy="21">S07 Bio/mục đích · S08 Lối sống</tspan><tspan x="18" dy="21">S09 Hướng dẫn selfie · S10 Chụp selfie</tspan><tspan x="18" dy="21">S11 Trạng thái xác minh · S12 Vị trí</tspan></text>
+  </g>
+  <g transform="translate(430 120)">
+    <rect class="card" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">02 · Khám phá &amp; kết nối</text>
+    <text class="item" x="18" y="61"><tspan>S13 Khám phá · S14 Hồ sơ đối phương</tspan><tspan x="18" dy="21">S15 Bộ lọc · S16 Match mới</tspan><tspan x="18" dy="21">S17 Kết nối/tin nhắn · S18 Hội thoại</tspan><tspan x="18" dy="21">S19 GIF/sticker · S20 Vị trí</tspan><tspan x="18" dy="21">S21 Menu hội thoại · S22 Hủy ghép đôi</tspan></text>
+  </g>
+  <g transform="translate(820 120)">
+    <rect class="card" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">03 · Hồ sơ &amp; sở thích</text>
+    <text class="item" x="18" y="61"><tspan>S23 Tôi · S24 Sinh trắc học</tspan><tspan x="18" dy="21">S25 Bộ lọc nâng cao · S26 Quiz</tspan><tspan x="18" dy="21">S27 Kết quả · S28 Kết nối nhạc</tspan><tspan x="18" dy="21">S29 Gu nhạc · S30 Câu hỏi điều kiện</tspan><tspan x="18" dy="21">S31 Trả lời trước Like · S32 Trò chơi</tspan><tspan x="18" dy="21">S33 Tâm trạng trong ngày</tspan></text>
+  </g>
+  <g transform="translate(1210 120)">
+    <rect class="card safety" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">04 · An toàn &amp; tin cậy</text>
+    <text class="item" x="18" y="61"><tspan>S34 Trung tâm an toàn · S35 Cảnh báo</tspan><tspan x="18" dy="21">S36 Từ khóa cá nhân · S37 Ảnh nhạy cảm</tspan><tspan x="18" dy="21">S38 Chặn người/liên hệ</tspan><tspan x="18" dy="21">S39 Báo cáo · S40 Review sau hẹn</tspan><tspan x="18" dy="30">Không tự ban từ một keyword.</tspan><tspan x="18" dy="21">SOS luôn mang nhãn mô phỏng.</tspan></text>
+  </g>
+  <path class="flow" d="M395 285H422"/>
+  <path class="flow" d="M785 285H812"/>
+  <path class="flow" d="M1175 285H1202"/>
+  <text class="flow-label" x="395" y="270">đăng nhập</text>
+  <text class="flow-label" x="785" y="270">xem / chỉnh</text>
+  <text class="flow-label" x="1175" y="270">báo cáo</text>
+
+  <g transform="translate(40 560)">
+    <rect class="card" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">05 · Địa điểm &amp; hẹn hò</text>
+    <text class="item" x="18" y="61"><tspan>S41 Địa điểm gợi ý · S42 Chi tiết</tspan><tspan x="18" dy="21">S43 Review địa điểm · S44 Kế hoạch</tspan><tspan x="18" dy="21">S45 Chia sẻ kế hoạch · S46 SOS</tspan><tspan x="18" dy="30">Consent trước khi dùng vị trí.</tspan><tspan x="18" dy="21">Không tự gửi tin hoặc gọi cứu hộ.</tspan></text>
+  </g>
+  <g transform="translate(430 560)">
+    <rect class="card" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">06 · AI &amp; khám phá nâng cao</text>
+    <text class="item" x="18" y="61"><tspan>S47 AI gợi ý mở lời · S48 Trợ lý chat</tspan><tspan x="18" dy="21">S49 Luyện tập với AI · S50 Explore</tspan><tspan x="18" dy="21">S51 Tìm Vibe</tspan><tspan x="18" dy="30">Gợi ý là bản nháp, không tự gửi.</tspan><tspan x="18" dy="21">Provider/demo phải ghi đúng trạng thái.</tspan></text>
+  </g>
+  <g transform="translate(820 560)">
+    <rect class="card" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">07 · Gói &amp; lịch</text>
+    <text class="item" x="18" y="61"><tspan>S52 Boost/Super Boost · S53 Plus/Gold</tspan><tspan x="18" dy="21">S54 Lượt thích · S55 Quyền Plus</tspan><tspan x="18" dy="21">S56 Lịch hẹn trong chat</tspan><tspan x="18" dy="21">S57 Đồng bộ lịch</tspan><tspan x="18" dy="30">Thanh toán trả phí mô phỏng.</tspan><tspan x="18" dy="21">Phân biệt export và sync hai chiều.</tspan></text>
+  </g>
+  <g transform="translate(1210 560)">
+    <rect class="card" width="350" height="330" rx="18"/>
+    <text class="card-title" x="18" y="29">08 · Cài đặt &amp; công cụ</text>
+    <text class="item" x="18" y="61"><tspan>S58 Cài đặt/quyền riêng tư</tspan><tspan x="18" dy="21">S59 Trạng thái bị hạn chế</tspan><tspan x="18" dy="21">S60 Công cụ demo BE · development only</tspan><tspan x="18" dy="30">Fixture/log phải che bí mật.</tspan><tspan x="18" dy="21">Không có reset dữ liệu thật.</tspan></text>
+  </g>
+  <path class="flow" d="M605 458V520Q605 540 585 540H215V552"/>
+  <path class="flow" d="M995 458V520Q995 540 975 540"/>
+  <path class="flow" d="M605 725H812"/>
+  <path class="flow" d="M1175 725H1202"/>
+  <text class="flow-label" x="338" y="532">match → kế hoạch</text>
+  <text class="flow-label" x="880" y="710">entitlement / calendar</text>
+  <text class="meta" x="48" y="950">Luồng khái quát theo inventory; an toàn, hồ sơ và cài đặt có thể mở từ nhiều màn.</text>
+  <text class="meta" x="48" y="975">Visual chưa duyệt · Không phải bằng chứng FE-product, API, provider hoặc kiểm thử native.</text>
+</svg>

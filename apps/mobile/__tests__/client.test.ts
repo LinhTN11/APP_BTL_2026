@@ -5,8 +5,8 @@ import {
   loadAllPages,
   normalizeBaseUrl,
   type Message,
-} from '../src/api';
-import { chatReducer, freshChatState, newClientMessageId } from '../src/chat';
+} from '../src/shared/api';
+import { chatReducer, freshChatState, newClientMessageId } from '../src/features/chat/state/chatReducer';
 const message: Message = {
   id: 'm1',
   matchId: 'pair',

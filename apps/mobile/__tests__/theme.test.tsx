@@ -2,8 +2,8 @@ import React from 'react';
 import * as Native from 'react-native';
 import * as Keychain from 'react-native-keychain';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { AppearancePreference, ThemeProvider } from '../src/theme';
-import { dark, light, Palette } from '../src/ui';
+import { AppearancePreference, ThemeProvider } from '../src/shared/theme';
+import { dark, light, Palette } from '../src/shared/ui';
 
 jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(),

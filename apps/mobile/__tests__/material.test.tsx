@@ -2,7 +2,7 @@ import React from 'react';
 import { AccessibilityInfo, Platform, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { LiquidGlassView } from '@sbaiahmed1/react-native-blur';
-import { FrostedMaterial } from '../src/material';
+import { FrostedMaterial } from '../src/shared/motion/material';
 import {
   Button,
   Choice,
@@ -10,8 +10,8 @@ import {
   GlassProvider,
   GlassSurface,
   Panel,
-} from '../src/ui';
-import GlassNativeComponent from '../src/native/GlassNativeComponent';
+} from '../src/shared/ui';
+import GlassNativeComponent from '../src/shared/native/GlassNativeComponent';
 
 test.each([true, false])(
   'opaque=%s keeps labels and bypasses native blur when required',

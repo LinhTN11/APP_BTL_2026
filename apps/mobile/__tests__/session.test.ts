@@ -1,5 +1,5 @@
 import * as Keychain from 'react-native-keychain';
-import { clearSession, readSession, saveSession } from '../src/session';
+import { clearSession, readSession, saveSession } from '../src/shared/services/session';
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
   getGenericPassword: jest.fn(),

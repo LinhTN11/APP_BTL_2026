@@ -15,7 +15,7 @@ Cập nhật 03/11/2026. **Core Firestore đã có code và evidence từng ph�
 | Endpoint đang chạy, DTO, lỗi, socket | [API hiện hành](api/README.md), [OpenAPI](api/openapi.yaml), [DTO](../packages/contracts/src/index.ts) |
 | Lần đầu chạy backend cloud | [Firestore](12-ket-noi-firestore.md), [Firebase Auth](firebase-auth.md) |
 | Android/LAN/USB, GPS, lỗi khởi động | [Runbook](09-chay-demo-va-ban-giao.md) |
-| UI và duyệt thiết kế | [UI/UX](02-yeu-cau-ui-ux.md), [prototype nháp](prototype/index.html), [brand](design/brand-2026-11-02.md) |
+| UI và duyệt thiết kế | [UI/UX](02-yeu-cau-ui-ux.md), [prototype v0.2 đã duyệt visual](prototype/index.html), [QA UI native](qa/ui-coverage.md), [brand](design/brand-2026-11-02.md) |
 
 ## Nguồn chuẩn và cách xử lý mâu thuẫn
 
@@ -38,4 +38,4 @@ BE đọc bộ ngắn ở trên và chỉ mở tài liệu chi tiết đúng tas
 | Cloud thật/D20, 02/11 | [Real data](qa/production-real-data-2026-11-02.md), [cloud setup](qa/cloud-setup-2026-11-02.md), [native cloud](qa/native-cloud-2026-11-02.md) |
 | Core và UI lịch sử | [Core report](qa/final-report.md), [UI](qa/product-ui-2026-11-02.md), [motion](qa/brand-motion-2026-11-02.md) |
 
-Evidence cũ không chứng minh trạng thái cloud hiện tại. Test emulator không chứng minh provider thật hoặc hai thiết bị. Visual vẫn là bản nháp chưa được duyệt. SQLite/API SQL cũ không còn active; không tự khôi phục hoặc dùng `.local/` làm contract.
+Evidence cũ không chứng minh trạng thái cloud hiện tại. Test emulator không chứng minh provider thật hoặc hai thiết bị. USER đã duyệt visual prototype v0.2 cho S01–S60 theo D27; việc duyệt visual không thay thế triển khai native, API hay nghiệm thu thiết bị. SQLite/API SQL cũ không còn active; không tự khôi phục hoặc dùng `.local/` làm contract.

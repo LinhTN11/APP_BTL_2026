@@ -157,3 +157,19 @@ USER yêu cầu đặt secret theo đường dẫn chuẩn trong thư mục dự
 - Authorize dùng opaque API session từ Firebase exchange, không phải Admin credential. Public docs không đổi quyền API nghiệp vụ; UI không giữ token qua reload, không gửi spec tới online validator. Thao tác Try it out có tác dụng thật theo endpoint trên DB đang chọn; hướng dẫn bắt đầu bằng GET health.
 - Lượt này đã áp dụng import vào cấu hình local của máy nguồn theo đường dẫn chuẩn, có backup local theo script; không sửa/reset document cloud. BE được mở local để kiểm Swagger qua browser; không deploy/push hoặc gửi file Zalo bằng tool.
 - [Bàn giao](handoff/be-to-fe.md), [API](api/README.md), [QA lượt này](qa/swagger-secret-path-2026-11-03.md).
+
+### D26 — Phạm vi prototype FE-product (USER, 02/12/2026)
+
+USER chọn phạm vi FE-product toàn app theo inventory S01–S60 và yêu cầu cập nhật prototype trước, chờ review/duyệt rồi mới bắt đầu triển khai React Native. T00.02/T11.01, F01–F37.
+
+- Lượt hiện tại chỉ cập nhật prototype và luồng review; không sửa implementation mobile, không coi visual là đã duyệt.
+- Prototype phải cho xem từng screen ID và state áp dụng, có sáng/tối, chữ lớn, giảm trong suốt và giảm chuyển động; mọi hành động preview không gọi API/provider hoặc gửi/lưu dữ liệu.
+- Sau khi USER duyệt, FE-product triển khai theo screen ID đã duyệt và contract/phase tương ứng; thiết kế mở rộng chưa có BE phải thể hiện trạng thái chưa khả dụng, không giả thành công.
+
+### D27 — Duyệt visual prototype toàn app (USER, 02/12/2026)
+
+USER duyệt visual của prototype v0.2 cho toàn bộ screen ID S01–S60. Đây là approval về visual/layout; không phải nghiệm thu implementation React Native, API, provider, accessibility trên thiết bị hoặc chức năng BE. T00.02/T11.01, F01–F37.
+
+- Visual v0.2 là baseline để triển khai S01–S60. Có thể hợp nhất màn thành route/sheet theo kiến trúc, nhưng không bỏ screen ID hoặc luồng/state bắt buộc.
+- Triển khai theo phase và contract hiện có. Màn mở rộng chưa có BE phải hiện “chưa khả dụng”/giới hạn thật; không giả thành công hoặc provider thật.
+- Android là nền tảng nghiệm thu chính; giữ Liquid Glass ở lớp điều khiển với fallback Android có tương phản, hỗ trợ sáng/tối, chữ lớn, giảm trong suốt và giảm chuyển động.

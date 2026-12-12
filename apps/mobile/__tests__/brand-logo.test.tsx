@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { AccessibilityInfo, Image } from 'react-native';
-import BrandLogo from '../src/BrandLogo';
+import BrandLogo from '../src/shared/brand/BrandLogo';
 
 jest.mock('lottie-react-native', () => {
   const ReactRuntime = require('react');
