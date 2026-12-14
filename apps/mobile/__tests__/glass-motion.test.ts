@@ -1,4 +1,4 @@
-import { jellyShape, releaseTab, rubberBand } from '../src/glassMotion';
+import { jellyShape, releaseTab, rubberBand } from '../src/shared/motion/glassMotion';
 
 test('release uses flick momentum and clamps to a real tab', () => {
   expect(releaseTab(85, 0, 100, 4)).toBe(1);

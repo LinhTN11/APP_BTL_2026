@@ -12,7 +12,7 @@ jest.mock('@sbaiahmed1/react-native-blur', () => ({
   },
 }));
 
-jest.mock('../src/native/GlassNativeComponent', () => ({
+jest.mock('../src/shared/native/GlassNativeComponent', () => ({
   __esModule: true,
   default: function GapGlassMock({ children, ...props }) {
     const React = require('react');

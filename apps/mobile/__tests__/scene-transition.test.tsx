@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Animated, TextInput } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import SceneTransition, { ArrivalGreeting } from '../src/SceneTransition';
-import { useReducedMotion } from '../src/motion';
+import SceneTransition, { ArrivalGreeting } from '../src/shared/brand/SceneTransition';
+import { useReducedMotion } from '../src/shared/motion/motion';
 
-jest.mock('../src/motion', () => ({ useReducedMotion: jest.fn(() => false) }));
-jest.mock('../src/Brand', () => ({
+jest.mock('../src/shared/motion/motion', () => ({ useReducedMotion: jest.fn(() => false) }));
+jest.mock('../src/shared/brand', () => ({
   Mascot: () => null,
   SpeechBubble: () => null,
 }));

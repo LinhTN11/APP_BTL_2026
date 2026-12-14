@@ -1,6 +1,6 @@
 import { Linking, PermissionsAndroid, Platform } from 'react-native';
 import Geolocation from '@react-native-community/geolocation';
-import { currentLocation, openLocationSettings } from '../src/location';
+import { currentLocation, openLocationSettings } from '../src/shared/services/location';
 
 jest.mock('@react-native-community/geolocation', () => ({
   setRNConfiguration: jest.fn(),

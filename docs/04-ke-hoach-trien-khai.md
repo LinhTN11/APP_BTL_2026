@@ -12,7 +12,7 @@
 
 **Spec:** `docs/01-yeu-cau-san-pham.md`; nguồn đối chiếu: `docs/source/yeu-cau-goc.md`.
 
-**Cập nhật trạng thái:** 02/11/2026, Asia/Saigon. D12 chọn Firestore; project/credential đã cấu hình và `firestore:check` + explicit seed đã đạt. Bounded cloud HTTP smoke A/B/C cũng pass; native cloud đã kiểm API process restart và socket trên một emulator; còn hai thiết bị Android, full permissions/accessibility và FE-product. Xem [evidence cloud setup](qa/cloud-setup-2026-11-02.md). Source SQL cũ đã gỡ, lịch sử Git giữ lại; P06–P10 chưa port không được nhận là Firestore hoàn chỉnh; RN Community CLI đã chốt theo D10, visual FE-product chưa được duyệt. Checkbox chỉ được đánh dấu khi có sản phẩm và bằng chứng tương ứng.
+**Cập nhật trạng thái:** 02/11/2026, Asia/Saigon. D12 chọn Firestore; project/credential đã cấu hình và `firestore:check` + explicit seed đã đạt. Bounded cloud HTTP smoke A/B/C cũng pass; native cloud đã kiểm API process restart và socket trên một emulator; còn hai thiết bị Android, full permissions/accessibility và FE-product. Xem [evidence cloud setup](qa/cloud-setup-2026-11-02.md). Source SQL cũ đã gỡ, lịch sử Git giữ lại; P06–P10 chưa port không được nhận là Firestore hoàn chỉnh; RN Community CLI đã chốt theo D10. USER đã duyệt visual prototype v0.2 S01–S60 theo D27; native FE-product và QA vẫn đang thực hiện. Checkbox chỉ được đánh dấu khi có sản phẩm và bằng chứng tương ứng.
 
 **Nguồn lực đã được chủ dự án chốt:** Android là nền tảng chính; một người BE cần hoàn thành phần được ưu tiên trong hôm nay 01/11/2026, một người FE có một ngày làm riêng. Dịch vụ miễn phí ưu tiên tích hợp thật; dịch vụ trả phí dùng mô phỏng. [Kế hoạch một ngày](11-ke-hoach-mot-ngay.md) quyết định thứ tự/timebox cho bản demo; roadmap này giữ đầy đủ các phase và không cam kết hoàn thành 37 chức năng trong một ngày.
 
@@ -626,6 +626,8 @@ Các phase mở rộng vẫn có mặt trong kế hoạch kể cả khi hạn n�
 - [ ] Đối chiếu từng screen/state với inventory, thử bàn phím/safe area/back gesture, VoiceOver/TalkBack, light/dark và nhiều kích thước; lưu evidence cho bản được nộp.
 
 **Kiểm tra dự kiến:** `npm run test:mobile`, `npm run typecheck`, `npm run lint`; manual thiết bị thật theo `docs/qa/ui-coverage.md`. **Chấp nhận:** không dùng “đã đủ UI” nếu còn screen/state thuộc phạm vi bản nộp chưa có.
+
+**Trạng thái triển khai hiện tại:** RN có bốn tab theo kiến trúc đã duyệt, route được danh mục S01–S60, và nối một số ID tới luồng API đang có. Màn mở rộng chưa có backend/provider hiển thị rõ “Chưa khả dụng”; đây chưa phải hoàn tất T11.01 hay nghiệm thu đủ 60 thiết kế native. Xem [QA UI native](qa/ui-coverage.md).
 
 ### T11.02 — Regression, clone sạch và bàn giao nhóm
 

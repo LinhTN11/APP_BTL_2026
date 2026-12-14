@@ -1,9 +1,9 @@
 import { NativeModules, Platform } from 'react-native';
-import { Api } from '../src/api';
-import { signInWithGoogle } from '../src/googleSignIn';
-import { signInWithGoogleCredential } from '../src/firebaseAuth';
+import { Api } from '../src/shared/api';
+import { signInWithGoogle } from '../src/shared/services/googleSignIn';
+import { signInWithGoogleCredential } from '../src/shared/services/firebaseAuth';
 
-jest.mock('../src/firebaseAuth', () => ({
+jest.mock('../src/shared/services/firebaseAuth', () => ({
   signInWithGoogleCredential: jest.fn(),
 }));
 

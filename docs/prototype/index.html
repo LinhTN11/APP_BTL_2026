@@ -1,98 +1,653 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gặp / Mầm — nhận diện mới</title><link rel="icon" href="data:,">
-<style>
-@font-face{font-family:'Baloo 2';src:url('../../apps/mobile/assets/fonts/Baloo2-ExtraBold.ttf') format('truetype');font-weight:800;font-display:swap}
-@font-face{font-family:'Be Vietnam Pro';src:url('../../apps/mobile/assets/fonts/BeVietnamPro-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
-@font-face{font-family:'Be Vietnam Pro';src:url('../../apps/mobile/assets/fonts/BeVietnamPro-SemiBold.ttf') format('truetype');font-weight:600 800;font-display:swap}
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Gặp — Prototype toàn app S01–S60</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #f4f3f6;
+        --surface: #fff;
+        --surface-soft: #f8f6f8;
+        --ink: #201e25;
+        --muted: #716d78;
+        --line: #e7e2e8;
+        --accent: #c83c59;
+        --accent-dark: #a92c47;
+        --accent-soft: #fbe9ed;
+        --plum: #38263d;
+        --green: #2f725b;
+        --warn: #9a5c1a;
+        --shadow: 0 22px 65px #2418271a;
+        --glass: #ffffffc9;
+        --scale: 1;
+        font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+        color: var(--ink);
+        background: var(--page);
+      }
 
-:root{--bg:#f5f6f9;--ink:#1d1e25;--muted:#6b7280;--coral:#c83c59;--action:#c83c59;--accent:#c83c59;--paper:#ffffff;--soft:#f0f2f6;--line:#e5e7eb;--on:#ffffff;--glass:#ffffffcc;--base:#eaedf2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--ink);background:var(--base)}*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);background:var(--base)}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:4px}button:disabled{opacity:.5;cursor:default}button:active:not(:disabled){transform:translateY(1px)}a{color:var(--accent)}.layout{max-width:1180px;margin:auto;padding:48px 40px;display:grid;grid-template-columns:minmax(280px,1fr) 420px;gap:80px;align-items:start}.aside{position:sticky;top:48px;padding-top:20px}.aside h1{font-size:calc(68px * var(--type-scale,1));line-height:1.08;letter-spacing:-1.2px;margin:24px 0}.aside h1 span{color:var(--action)}.aside p{line-height:1.65;max-width:410px;color:var(--muted)}.brand-lock{display:flex;gap:12px;align-items:center;font-size:calc(21px * var(--type-scale,1));font-weight:800;letter-spacing:-1px}.mini-mark{width:40px;height:40px;object-fit:contain}.status{display:inline-flex;border:1px solid var(--line);border-radius:40px;font-size:calc(12px * var(--type-scale,1));padding:8px 12px;background:var(--bg);margin:20px 0}.swatches{display:flex;gap:8px;margin:30px 0}.swatches span{width:36px;height:36px;border-radius:12px;border:1px solid #1d1e2512}.switches{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}.switches label{display:flex;gap:6px;align-items:center;font-size:calc(13px * var(--type-scale,1))}.screen-picker{display:flex;flex-wrap:wrap;gap:8px;max-width:420px}.screen-picker button{border:1px solid var(--line);background:var(--bg);padding:9px 13px;border-radius:30px;font-size:calc(13px * var(--type-scale,1))}.screen-picker button[aria-pressed=true]{color:var(--on);background:var(--action);border-color:var(--action)}.aside footer{font-size:calc(12px * var(--type-scale,1));line-height:1.6;color:var(--muted);margin-top:30px;max-width:390px}.phone-wrap{min-width:0}.phone{width:100%;height:840px;border:8px solid #1d1e25;border-radius:48px;background:var(--bg);position:relative;overflow:hidden;box-shadow:0 24px 60px #1d1e2518}.statusbar{height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 23px;font-size:calc(12px * var(--type-scale,1));font-weight:700}.statusbar:after{content:'';position:absolute;top:8px;left:calc(50% - 46px);width:92px;height:22px;background:#1d1e25;border-radius:20px}.apphead{height:64px;padding:6px 18px}.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(135%);-webkit-backdrop-filter:blur(18px) saturate(135%);box-shadow:inset 0 1px 1px #fff9,0 3px 12px #1d1e250d;border:1px solid #ffffff66}.headbar{height:52px;border-radius:0;display:flex;align-items:center;justify-content:space-between;padding:0 4px;background:transparent!important;backdrop-filter:none;box-shadow:none;border:0}.wordmark{font-family:'Baloo 2',sans-serif;font-size:calc(27px * var(--type-scale,1));font-weight:800;letter-spacing:-.7px;color:var(--ink)}.head-brand{display:flex;align-items:center;gap:7px;min-width:0}.head-mark{width:35px;height:28px;flex:none;overflow:visible}.head-mark path{fill:none;stroke-width:4;stroke-linecap:round}.head-mark .loop-a{stroke:var(--ink);transform:rotate(-12deg);transform-box:fill-box;transform-origin:center}.head-mark .loop-b{stroke:var(--coral);transform:rotate(12deg);transform-box:fill-box;transform-origin:center}.greeting{font-size:calc(12px * var(--type-scale,1));color:var(--muted)}.appbody{height:calc(100% - 100px);overflow-y:auto;overflow-x:hidden;padding:14px 22px 108px;scrollbar-width:thin}.phone.auth .apphead{display:none}.phone.auth .appbody{height:auto;flex:1;padding-bottom:30px}.phone.auth .dock{display:none}.page{display:none}.page.active{display:block;animation:arrive .22s ease-out}.eyebrow{font-size:calc(10px * var(--type-scale,1));font-weight:800;letter-spacing:1.7px;text-transform:uppercase;color:var(--accent);margin:10px 0 12px}h2{font-family:'Baloo 2',sans-serif;font-size:calc(32px * var(--type-scale,1));line-height:1.2;letter-spacing:-.35px;margin:0 0 12px;font-weight:600}h1,h3{font-family:'Baloo 2',sans-serif;font-weight:800}h3{font-size:calc(22px * var(--type-scale,1));line-height:1.3;letter-spacing:-.2px;margin:0 0 9px}p{font-size:calc(14px * var(--type-scale,1));line-height:1.55;margin:0 0 16px}.muted{color:var(--muted)}.hero{height:244px;border-radius:24px;background:var(--soft) none;display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:22px;overflow:hidden}.hero img{width:220px;height:220px;object-fit:contain;animation:hello .8s ease-out}.hero .tag{position:absolute;bottom:13px;right:14px;font-size:calc(10px * var(--type-scale,1));font-weight:700;letter-spacing:1px;background:#ffffffed;padding:7px 10px;border-radius:14px;color:var(--ink)}.paper{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:19px;margin:16px 0;box-shadow:0 2px 8px rgba(0,0,0,0.04)}.btn{min-height:48px;padding:12px 18px;border:1px solid var(--line);background:var(--paper);border-radius:14px;font-size:calc(14px * var(--type-scale,1));font-weight:700;display:flex;gap:9px;justify-content:center;align-items:center;text-align:center;text-decoration:none}.btn.primary{background:var(--action);color:var(--on);border-color:var(--action)}.btn.smallbtn{min-height:42px;font-size:calc(12px * var(--type-scale,1));padding:9px 13px;border-radius:12px}.full{width:100%}.row{display:flex;gap:9px;align-items:center}.row>*{min-width:0}.row>.btn{flex:1}.stack{display:grid;gap:10px}.check{display:flex;align-items:flex-start;gap:10px;font-size:calc(12px * var(--type-scale,1));line-height:1.6;padding:14px 0;color:var(--muted)}input[type=checkbox]{accent-color:var(--action);width:18px;height:18px;flex-shrink:0}.note{font-size:calc(11px * var(--type-scale,1));line-height:1.6;color:var(--muted);margin-top:12px}.google{width:20px;height:20px;object-fit:contain}.btn.google-btn{background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:14px}.separator{height:1px;background:var(--line);margin:22px 0}.field{display:block;font-size:calc(13px * var(--type-scale,1));font-weight:650;margin:17px 0}.field input,.field textarea,.field select{display:block;width:100%;margin-top:8px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;min-height:48px;padding:12px 14px}.field textarea{min-height:90px;resize:vertical}.chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.chip{background:var(--soft);border:1px solid transparent;border-radius:13px;padding:8px 11px;font-size:calc(12px * var(--type-scale,1))}.chip.selected{border-color:var(--accent);font-weight:750}.profile-art{height:300px;margin:-19px -19px 18px;background:#e2e5eb;position:relative;overflow:hidden;border-radius:19px 19px 0 0;display:flex;align-items:center;justify-content:center}.profile-art:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 60%,rgba(0,0,0,0.6))}.photo-label{position:absolute;bottom:12px;left:15px;font-size:calc(11px * var(--type-scale,1));background:#ffffffea;border-radius:12px;padding:6px 10px;color:var(--ink);z-index:4;font-weight:600}.caption-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.age{font-size:calc(14px * var(--type-scale,1));color:var(--muted);font-weight:500}.goal{font-size:calc(12px * var(--type-scale,1));background:var(--soft);padding:6px 10px;border-radius:10px;display:inline-block;margin-bottom:12px;font-weight:600}.actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.hint{display:flex;align-items:center;gap:12px;padding:14px;background:var(--soft);border-radius:16px;font-size:calc(12px * var(--type-scale,1));line-height:1.5}.hint img{width:54px;height:60px;object-fit:contain}.dock{position:absolute;bottom:17px;left:17px;right:17px;border-radius:40px;padding:5px;display:flex;z-index:10;isolation:isolate}.dock button{position:relative;z-index:1;flex:1;min-height:51px;background:transparent;border:0;border-radius:30px;font-size:calc(10px * var(--type-scale,1));font-weight:650;padding:5px 2px;color:var(--muted)}.dock button[aria-selected=true]{color:var(--accent);font-weight:800}.dock .icon{display:block;margin:0 auto 3px;width:18px;height:18px}.dock-pill{position:absolute;left:5px;top:5px;width:calc((100% - 10px)/4);height:51px;border-radius:30px;background:#ffffffcc;box-shadow:inset 0 1px 2px #fff,0 2px 8px rgba(0,0,0,0.06);border:1px solid #ffffffaa;transition:transform .42s cubic-bezier(.2,1.4,.3,1)}.listrow{padding:15px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:13px;text-align:left;background:transparent;border-left:0;border-right:0;border-top:0;width:100%}.listrow:last-child{border-bottom:0}.initial{height:48px;width:48px;border-radius:24px;background:var(--soft);display:grid;place-items:center;font-size:calc(22px * var(--type-scale,1));font-weight:800;color:var(--accent);flex-shrink:0;border:1px solid var(--line)}.listcopy{flex:1}.listcopy strong{font-size:calc(15px * var(--type-scale,1))}.listcopy p{margin:4px 0 0;font-size:calc(12px * var(--type-scale,1));color:var(--muted)}.listrow time{font-size:calc(10px * var(--type-scale,1));color:var(--muted)}.dots{display:inline-block;width:7px;height:7px;background:var(--coral);border-radius:50%;margin-left:5px}.chatdate{text-align:center;font-size:calc(10px * var(--type-scale,1));color:var(--muted);margin:20px}.bubble{max-width:82%;background:var(--paper);border:1px solid var(--line);border-radius:18px 18px 18px 4px;padding:12px 15px;margin:10px 0;font-size:calc(14px * var(--type-scale,1));line-height:1.5;overflow-wrap:anywhere}.bubble.mine{margin-left:auto;background:var(--action);color:var(--on);border-color:var(--action);border-radius:18px 18px 4px 18px}.bubble small{display:block;font-size:calc(9px * var(--type-scale,1));color:var(--muted);margin-top:6px;text-align:right}.bubble.mine small{color:rgba(255,255,255,0.7)}.composer{display:flex;gap:8px;margin-top:40px}.composer input{width:100%;min-width:0;flex:1;padding:12px;border-radius:17px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}.progress{display:flex;gap:5px;margin:18px 0}.progress span{height:5px;background:var(--soft);border-radius:10px;flex:1}.progress span.done{background:var(--coral)}.empty{text-align:center;padding:20px 6px}.empty img{width:125px;height:135px;object-fit:contain;margin-bottom:16px}.empty h3{font-size:calc(23px * var(--type-scale,1))}.safety-symbol{height:64px;width:64px;border-radius:20px;background:var(--soft);display:grid;place-items:center;margin:0 0 20px;color:var(--accent)}.safety-symbol svg{width:32px;height:32px}.safety-symbol path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.toast{position:absolute;left:20px;right:20px;bottom:93px;background:var(--ink);color:var(--bg);padding:15px;border-radius:14px;font-size:calc(12px * var(--type-scale,1));z-index:20;box-shadow:0 4px 20px rgba(0,0,0,0.15)}.toast[hidden]{display:none}.below{font-size:calc(11px * var(--type-scale,1));color:var(--muted);text-align:center;line-height:1.6;padding:15px 12px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}body.dark{--bg:#121316;--ink:#f8f9fa;--muted:#9ca3af;--action:#e05370;--accent:#e05370;--paper:#1e2026;--soft:#282b34;--line:#333742;--on:#ffffff;--glass:#1e2026cc;--base:#0d0e11}.dark .dock-pill{background:#33374280;box-shadow:inset 0 1px 2px #ffffff20}.opaque .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--paper);border-color:var(--line)}.opaque .dock-pill{background:var(--soft);box-shadow:none;border-color:var(--line)}@keyframes arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes hello{0%{transform:translateY(3px)}45%{transform:translateY(-6px)}100%{transform:none}}.phone.auth .apphead{display:none}.phone.auth .appbody{height:auto;flex:1}
-@media(max-width:600px){.layout{display:flex;flex-direction:column;min-height:100vh;margin:0;padding:0;gap:0}.aside{display:none}.phone-wrap{width:100%;min-height:100vh}.phone{width:100%;height:100dvh;min-height:100vh;border:0;border-radius:0;box-shadow:none}.statusbar:after{left:calc(50% - 46px)}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}@media(max-width:900px){.layout{gap:35px;padding:30px 24px;grid-template-columns:minmax(240px,1fr) 390px}.aside h1{font-size:calc(50px * var(--type-scale,1))}}@media(max-width:720px){.layout{display:block;padding:24px 12px}.aside{position:static;padding:0;max-width:420px;margin:0 auto 22px}.aside h1{font-size:calc(38px * var(--type-scale,1));margin:15px 0}.aside p,.swatches,.aside footer{display:none}.switches{margin:16px 0}.status{margin:5px 0 15px}.screen-picker{gap:6px}.screen-picker button{font-size:calc(11px * var(--type-scale,1));padding:8px 10px}.phone-wrap{max-width:420px;margin:auto}.phone{height:820px;border-width:5px;border-radius:38px}.appbody{padding:12px 20px 100px}.hero{height:220px}.hero img{width:200px;height:200px}}@media(max-width:370px){.appbody{padding-left:15px;padding-right:15px}h2{font-size:calc(29px * var(--type-scale,1))}.phone{border-width:3px}.apphead{padding-left:12px;padding-right:12px}.row{flex-wrap:wrap}.btn{padding-left:12px;padding-right:12px}.dock{left:10px;right:10px}}
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; background: var(--page); color: var(--ink); }
+      button, input, select { font: inherit; }
+      button { color: inherit; cursor: pointer; }
+      button:focus-visible, input:focus-visible, select:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .app { min-height: 100vh; display: grid; grid-template-columns: 280px minmax(390px, 1fr) 300px; }
+      .rail {
+        position: sticky; top: 0; height: 100vh; overflow-y: auto;
+        padding: 22px 16px 18px; background: var(--surface);
+        border-right: 1px solid var(--line);
+      }
+      .brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 17px; }
+      .brand img { width: 35px; height: 35px; object-fit: contain; }
+      .brand-name { font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: 25px; font-weight: 800; letter-spacing: -.5px; }
+      .brand-name span { color: var(--accent); }
+      .draft-pill, .tag, .status-pill {
+        display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+        padding: 6px 10px; font-size: 11px; font-weight: 700;
+      }
+      .draft-pill { margin: 0 6px 18px; background: #fff4e5; color: #81500f; }
+      .rail-label { margin: 18px 8px 8px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
+      .search { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-soft); color: var(--ink); }
+      .group { margin-top: 5px; }
+      .group-title {
+        width: 100%; display: flex; justify-content: space-between; align-items: center;
+        padding: 10px 9px; border: 0; border-radius: 11px; background: transparent;
+        text-align: left; font-size: 12px; font-weight: 750;
+      }
+      .group-title:hover, .screen-link:hover { background: var(--surface-soft); }
+      .group-count { color: var(--muted); font-size: 10px; font-weight: 600; }
+      .screen-list { display: grid; gap: 2px; padding-left: 6px; }
+      .screen-link {
+        width: 100%; display: grid; grid-template-columns: 38px 1fr; gap: 7px;
+        align-items: center; padding: 8px 7px; border: 0; border-radius: 10px;
+        background: transparent; text-align: left; font-size: 11px;
+      }
+      .screen-link[aria-current="page"] { color: var(--accent-dark); background: var(--accent-soft); font-weight: 750; }
+      .screen-id { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 10px; }
+      .empty-search { display: none; padding: 18px 8px; color: var(--muted); font-size: 12px; }
 
-/* V2: type and character share the canvas; abstract marks stay behind the reading layers. */
-:root{font-family:'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
-h1,h2,h3,.wordmark,.brand-lock,.scene-copy,.scene-ghost{font-family:'Be Vietnam Pro','Arial Rounded MT Bold',sans-serif;font-weight:800}
-.aside h1{font-size:calc(76px * var(--type-scale,1));line-height:.97;letter-spacing:-2px}.aside h1 span{color:var(--action)}.brand-lock{font-size:calc(24px * var(--type-scale,1))}.wordmark{font-size:calc(36px * var(--type-scale,1));letter-spacing:-2px}h2{font-size:calc(35px * var(--type-scale,1));line-height:1.08;letter-spacing:-1px}h3{font-size:calc(25px * var(--type-scale,1))}.btn{font-weight:700}.apphead{position:relative;z-index:15}.statusbar{position:relative;z-index:16}
-.phone.scene-active{background:var(--bg)}.scene-active .apphead{background:transparent}.scene-active .appbody{padding-top:0;background:var(--bg)}.scene-active .greeting{color:var(--muted)}.scene-active .wordmark{color:var(--accent)}.scene-active .headbar{background:transparent}.scene-active .page[data-page=welcome]{color:var(--ink)}.welcome-stage{position:relative;isolation:isolate;min-height:420px;margin:0 -22px 12px;overflow:hidden;background:var(--bg)}.scene-bg{position:absolute;inset:0;z-index:-3;background:none;opacity:1}.scene-ghost{position:absolute;z-index:-1;top:-12px;left:-18px;white-space:nowrap;font-family:'Be Vietnam Pro',sans-serif;font-size:calc(150px * var(--type-scale,1));line-height:1;color:var(--coral);opacity:.06;letter-spacing:-8px;transform:none}.scene-copy{position:absolute;line-height:.96;letter-spacing:-1px;margin:0}.scene-copy.first{z-index:5;left:24px;top:58px;font-size:calc(44px * var(--type-scale,1));max-width:245px;transform:none;letter-spacing:-.5px}.scene-copy.second{z-index:2;left:24px;top:310px;font-size:calc(38px * var(--type-scale,1));color:var(--accent);transform:none;letter-spacing:-.4px;max-width:285px}.scene-mascot{position:absolute;z-index:3;top:130px;right:0;width:200px;height:210px;object-fit:contain;transform-origin:50% 85%;cursor:pointer}.mascot-trigger{border:0;background:transparent;padding:0;position:absolute;z-index:4;top:130px;right:0;width:200px;height:210px;border-radius:45%;outline-offset:-20px!important}.mascot-trigger .scene-mascot{position:static;width:100%;height:100%}.speech{position:absolute;z-index:7;top:175px;left:23px;width:160px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font-size:calc(12px * var(--type-scale,1));line-height:1.5;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,0.04)}.speech:after{display:none}.welcome-intro{font-size:calc(13px * var(--type-scale,1));line-height:1.6;max-width:320px;margin:0 0 17px;color:var(--muted)}.scene-active .note{color:var(--muted)}.scene-active .btn:not(.primary){background:var(--paper);color:var(--ink);border-color:var(--line)}.scene-active .btn.primary{background:var(--action);color:white}.scene-active .stack{gap:9px}.scene-active .appbody{scrollbar-color:#dfb5a6 transparent}
-.form-guide{position:relative;margin:-4px -4px 20px;padding:16px 15px 12px 90px;min-height:90px}.form-guide .guide-mascot{position:absolute;width:95px;height:105px;object-fit:contain;left:-10px;bottom:-5px;z-index:3;cursor:pointer}.form-guide .speech{position:relative;inset:auto;width:auto;min-height:54px;z-index:2;box-shadow:none}.form-guide .speech:after{display:none}.form-guide .speech strong{display:block;color:var(--accent);font-size:calc(12px * var(--type-scale,1));margin-bottom:3px}.guide-caption{font-size:calc(10px * var(--type-scale,1));letter-spacing:1px;color:var(--muted);padding:12px 0 0 10px;font-weight:700}.field:focus-within{position:relative;z-index:3}.field:focus-within input{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.gesture-wave{animation:waveHello .85s cubic-bezier(.2,.7,.3,1)}.gesture-peek{animation:peekHello .6s ease-out}.gesture-celebrate{animation:celebrateHello 1s ease-out}.page.active{animation:sceneEnter .45s cubic-bezier(.2,.75,.2,1)}.phone.transition-success:after{content:'';pointer-events:none;position:absolute;inset:0;background:var(--soft);z-index:30;animation:curtainOut .6s ease-out forwards}.empty{position:relative;padding-top:40px}.empty img{width:120px;height:130px;margin-top:0;margin-bottom:10px;position:relative;z-index:2}.empty h3{position:relative;z-index:3;font-size:calc(26px * var(--type-scale,1));line-height:1.15}.empty .empty-balloon{position:relative;display:block;font-size:calc(12px * var(--type-scale,1));background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;margin:4px 0 18px;line-height:1.6}.empty .empty-balloon:before{display:none}
-@keyframes waveHello{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg) translateY(-5px)}40%{transform:rotate(8deg) translateY(-11px)}65%{transform:rotate(-5deg) translateY(-4px)}}@keyframes peekHello{0%,100%{transform:rotate(8deg)}45%{transform:rotate(-5deg) translateX(7px)}}@keyframes celebrateHello{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-22px) rotate(-7deg)}55%{transform:translateY(-7px) rotate(8deg)}75%{transform:translateY(-12px) rotate(-3deg)}}@keyframes sceneEnter{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}@keyframes curtainOut{0%{opacity:.75;clip-path:circle(150% at 70% 40%)}100%{opacity:0;clip-path:circle(0% at 70% 40%)}}
-@media(max-width:720px){.aside h1{font-size:calc(43px * var(--type-scale,1));line-height:1.08}.welcome-stage{min-height:428px;margin-left:-20px;margin-right:-20px}.scene-copy.first{font-size:calc(47px * var(--type-scale,1))}.scene-copy.second{font-size:calc(41px * var(--type-scale,1));top:318px}.scene-mascot,.mascot-trigger{width:215px;height:226px;top:143px}.speech{top:177px;width:146px;font-size:calc(11px * var(--type-scale,1))}.scene-active .appbody{padding-top:0}}
-@media(max-width:370px){.welcome-stage{margin-left:-15px;margin-right:-15px;min-height:408px}.scene-copy.first{left:19px;top:48px;font-size:calc(43px * var(--type-scale,1))}.scene-copy.second{left:19px;top:309px;font-size:calc(36px * var(--type-scale,1))}.scene-mascot,.mascot-trigger{width:193px;height:207px;top:153px;right:-13px}.speech{left:17px;top:173px;width:135px;font-size:calc(10px * var(--type-scale,1))}.welcome-intro{font-size:calc(12px * var(--type-scale,1))}.form-guide{padding-left:90px}.form-guide .guide-mascot{left:-28px;width:119px}.form-guide .speech{font-size:calc(11px * var(--type-scale,1))}.scene-ghost{font-size:calc(150px * var(--type-scale,1));top:2px}}.phone.auth .apphead{display:none}.phone.auth .appbody{height:auto;flex:1}
-@media(max-width:600px){.layout{display:flex;flex-direction:column;min-height:100vh;margin:0;padding:0;gap:0}.aside{display:none}.phone-wrap{width:100%;min-height:100vh}.phone{width:100%;height:100dvh;min-height:100vh;border:0;border-radius:0;box-shadow:none}.statusbar:after{left:calc(50% - 46px)}}@media(prefers-reduced-motion:reduce){.phone.transition-success:after{display:none}.gesture-wave,.gesture-peek,.gesture-celebrate,.page.active{animation:none!important}}
+      .workspace { min-width: 0; padding: 26px clamp(18px, 4vw, 58px) 42px; }
+      .workspace-top { max-width: 930px; margin: 0 auto 22px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+      .eyebrow { color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; }
+      .workspace h1 { margin: 6px 0 5px; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.8px; line-height: 1.18; }
+      .workspace-lede { max-width: 560px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+      .screen-count { flex: 0 0 auto; padding: 8px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 11px; }
+      .stage { display: grid; grid-template-columns: minmax(300px, 390px) minmax(220px, 1fr); gap: clamp(22px, 4vw, 58px); align-items: start; max-width: 930px; margin: auto; }
+      .device-wrap { display: grid; justify-items: center; }
+      .device {
+        width: min(100%, 390px); height: min(76vh, 790px); min-height: 610px;
+        padding: 8px; border: 1px solid #d5ced7; border-radius: 38px;
+        background: #221f26; box-shadow: var(--shadow);
+      }
+      .device-screen {
+        position: relative; display: flex; height: 100%; flex-direction: column;
+        overflow: hidden; border-radius: 30px; background: var(--surface-soft);
+      }
+      .statusbar { height: 34px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 19px; font-size: 10px; font-weight: 750; }
+      .appbar {
+        min-height: 54px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+        padding: 5px 16px; border-bottom: 1px solid var(--line); background: var(--surface);
+      }
+      .appbar-brand { display: flex; align-items: center; gap: 8px; font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: 20px; font-weight: 800; }
+      .appbar-brand img { width: 25px; height: 25px; object-fit: contain; }
+      .appbar-brand span { color: var(--accent); }
+      .appbar-caption { color: var(--muted); font-size: 9px; }
+      .mobile-content { min-height: 0; flex: 1; overflow-y: auto; padding: 17px 17px 105px; scrollbar-width: thin; }
+      .route-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 7px; }
+      .route-id { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .8px; }
+      .tag { background: var(--accent-soft); color: var(--accent-dark); }
+      .screen-title { margin: 0 0 7px; font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: calc(27px * var(--scale)); font-weight: 800; letter-spacing: -.45px; line-height: 1.13; }
+      .screen-subtitle { margin: 0 0 16px; color: var(--muted); font-size: calc(12px * var(--scale)); line-height: 1.6; }
+      .hero {
+        position: relative; display: flex; min-height: 190px; align-items: center; justify-content: center;
+        overflow: hidden; margin: 11px 0 17px; border: 1px solid #f0d9df; border-radius: 24px;
+        background: radial-gradient(circle at 74% 27%, #fff 0 10%, transparent 11%), linear-gradient(140deg, #f8dfe5, #fff4ec 54%, #e8e4ed);
+      }
+      .hero::before, .hero::after { position: absolute; content: ""; border: 1px solid #c83c5930; border-radius: 50%; }
+      .hero::before { width: 210px; height: 210px; right: -72px; top: -110px; }
+      .hero::after { width: 150px; height: 150px; left: -62px; bottom: -96px; }
+      .hero img { position: relative; z-index: 1; width: 128px; height: 145px; object-fit: contain; }
+      .hero-copy { position: absolute; z-index: 2; top: 17px; left: 16px; max-width: 56%; font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: 23px; font-weight: 800; line-height: 1.08; }
+      .speech { position: absolute; z-index: 3; right: 12px; bottom: 12px; max-width: 64%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; background: var(--surface); box-shadow: 0 5px 15px #38263d12; font-size: 10px; line-height: 1.45; }
+      .solid-card { margin: 11px 0; padding: 14px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); }
+      .profile-art { position: relative; height: 184px; overflow: hidden; margin: -14px -14px 13px; border-radius: 18px 18px 10px 10px; background: linear-gradient(145deg, #f3d9d3, #dfd7e8 55%, #c7d7ce); }
+      .profile-art::before { position: absolute; content: ""; width: 100px; height: 120px; left: calc(50% - 50px); bottom: -18px; border-radius: 48% 48% 20% 20%; background: #f2cdbd; box-shadow: 0 -41px 0 -8px #38263d; }
+      .profile-art::after { position: absolute; content: ""; width: 175px; height: 78px; left: calc(50% - 87px); bottom: -53px; border-radius: 55% 55% 0 0; background: #6a647e; }
+      .photo-caption { position: absolute; right: 10px; bottom: 10px; z-index: 2; padding: 5px 8px; border-radius: 999px; background: #ffffffdb; color: #4b3b45; font-size: 8px; font-weight: 750; }
+      .profile-name { margin: 0; font-size: 17px; font-weight: 800; }
+      .muted { color: var(--muted); }
+      .micro { margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+      .chip { display: inline-flex; padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: 9px; }
+      .mini-heading { margin: 13px 0 7px; font-size: 11px; font-weight: 800; }
+      .field { display: block; margin: 10px 0; color: var(--muted); font-size: 10px; font-weight: 700; }
+      .field-box { display: block; margin-top: 5px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 11px; font-weight: 500; }
+      .choice { display: flex; align-items: flex-start; gap: 9px; margin: 7px 0; padding: 10px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 10px; line-height: 1.45; }
+      .choice-mark { width: 15px; height: 15px; flex: 0 0 auto; border: 1px solid #c9c1cb; border-radius: 5px; background: var(--surface-soft); }
+      .choice-mark.round { border-radius: 50%; }
+      .mini-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 10px; }
+      .mini-row:last-child { border-bottom: 0; }
+      .avatar { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent-dark); font-size: 11px; font-weight: 800; }
+      .row-copy { flex: 1; min-width: 0; }
+      .row-copy strong { font-size: 10px; }
+      .row-copy span { display: block; overflow: hidden; margin-top: 3px; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+      .chat-bubble { max-width: 83%; margin: 7px 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; background: var(--surface); font-size: 10px; line-height: 1.5; }
+      .chat-bubble.mine { margin-left: auto; border-color: var(--accent); border-radius: 14px 14px 4px 14px; background: var(--accent); color: #fff; }
+      .notice { margin: 11px 0; padding: 10px 11px; border: 1px solid #ead9b9; border-radius: 12px; background: #fff8eb; color: #664616; font-size: 9px; line-height: 1.55; }
+      .notice.info { border-color: #e4dbe8; background: #f6f1f8; color: var(--plum); }
+      .state-notice { margin: 0 0 12px; padding: 11px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 10px; line-height: 1.5; }
+      .state-notice[data-state="error"], .state-notice[data-state="offline"], .state-notice[data-state="denied"] { border-color: #e7c7c9; background: #fff3f2; color: #743339; }
+      .state-notice[data-state="loading"] { border-color: #d7d1e4; background: #f4f0fa; }
+      .state-notice[data-state="empty"] { border-color: #d9e3db; background: #f3f8f3; }
+      .state-notice strong { display: block; margin-bottom: 3px; }
+      .action-row { display: flex; gap: 8px; margin: 13px 0 4px; }
+      .action {
+        min-height: 42px; flex: 1; display: inline-flex; justify-content: center; align-items: center;
+        padding: 10px 12px; border: 1px solid var(--line); border-radius: 13px;
+        background: var(--surface); color: var(--ink); text-align: center; font-size: 10px; font-weight: 750;
+      }
+      .action.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+      .action:disabled { opacity: .55; cursor: not-allowed; }
+      .prototype-note { margin: 12px 0 0; color: var(--muted); font-size: 9px; line-height: 1.55; }
+      .tabs {
+        position: absolute; z-index: 4; right: 13px; bottom: 12px; left: 13px;
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 5px;
+        border: 1px solid #ffffffa8; border-radius: 22px;
+        background: var(--glass); box-shadow: 0 8px 22px #24182718;
+        backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+      }
+      .tabs button { min-height: 43px; border: 0; border-radius: 17px; background: transparent; color: var(--muted); font-size: 8px; font-weight: 700; }
+      .tabs button[aria-current="page"] { background: var(--surface); color: var(--accent-dark); box-shadow: 0 1px 5px #24182712; }
+      .tabs svg { display: block; width: 15px; height: 15px; margin: 0 auto 3px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+      .device-footer { width: min(100%, 390px); display: flex; justify-content: space-between; gap: 10px; padding: 10px 4px 0; color: var(--muted); font-size: 9px; }
 
+      .review-panel { padding-top: 13px; }
+      .review-panel h2 { margin: 0 0 8px; font-size: 14px; }
+      .review-panel p { margin: 0 0 14px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+      .review-card { margin: 10px 0; padding: 14px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
+      .review-card h3 { margin: 0 0 7px; font-size: 11px; }
+      .review-card label { display: block; margin: 8px 0 5px; font-size: 10px; font-weight: 750; }
+      .review-card select { width: 100%; min-height: 39px; padding: 0 9px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-soft); color: var(--ink); font-size: 10px; }
+      .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 9px 0; font-size: 10px; }
+      .switch-row input { accent-color: var(--accent); }
+      .review-list { margin: 0; padding-left: 15px; color: var(--muted); font-size: 10px; line-height: 1.7; }
+      .review-stamp { display: inline-flex; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: var(--surface-soft); color: var(--muted); font-size: 9px; font-weight: 700; }
+      .toast { position: fixed; z-index: 10; right: 24px; bottom: 24px; max-width: 340px; padding: 13px 16px; border-radius: 14px; background: var(--plum); color: #fff; box-shadow: var(--shadow); font-size: 11px; }
+      .toast[hidden] { display: none; }
 
-/* USER: abstract brand pattern, not scenery. Each mark is an original code-native shape. */
-.phone:before{content:'';pointer-events:none;position:absolute;right:-90px;top:38%;width:150px;height:240px;border-radius:80px 20px 80px 20px;background:#afc5a3;opacity:.07;transform:rotate(27deg)}
-.phone:after{content:'';pointer-events:none;position:absolute;left:-180px;bottom:13%;width:300px;height:210px;border:2px solid #e86556;border-radius:50%;opacity:.11;transform:rotate(-24deg)}
-.pattern-seed{position:absolute;right:-51px;top:65px;width:160px;height:145px;opacity:.2;transform:rotate(-23deg);animation:markDrift 1.5s ease-out both;z-index:-1}.pattern-seed:before,.pattern-seed:after{content:'';position:absolute;width:95px;height:130px;background:#e86556;border-radius:60px 60px 15px 15px;transform:rotate(-40deg);left:15px}.pattern-seed:after{left:62px;transform:rotate(40deg)}
-.pattern-arc{position:absolute;left:-127px;top:199px;width:246px;height:173px;border:2px solid #e86556;border-radius:50%;transform:rotate(-22deg);opacity:.4;animation:arcEnter 1.4s ease-out both;z-index:-1}
-.pattern-leaf{position:absolute;right:-25px;bottom:10px;width:87px;height:147px;background:#afc5a3;border-radius:80px 15px 80px 15px;transform:rotate(32deg);opacity:.45;animation:leafEnter 1.2s ease-out both;z-index:-1}
-.pattern-dot{position:absolute;left:27px;top:277px;width:14px;height:14px;background:#f8d879;border-radius:50%;opacity:.9;z-index:1}
-@keyframes markDrift{from{transform:translateX(12px) rotate(-28deg);opacity:0}to{transform:translateX(0) rotate(-23deg);opacity:.2}}@keyframes arcEnter{from{transform:translateY(15px) rotate(-22deg);opacity:0}to{transform:translateY(0) rotate(-22deg);opacity:.4}}@keyframes leafEnter{from{transform:translateY(-12px) rotate(25deg);opacity:0}to{transform:translateY(0) rotate(32deg);opacity:.45}}
+      .controls { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 27px 19px; border-left: 1px solid var(--line); background: var(--surface); }
+      .controls h2 { margin: 0 0 5px; font-size: 14px; }
+      .controls-intro { margin: 0 0 17px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+      .control-group { padding: 14px 0; border-top: 1px solid var(--line); }
+      .control-title { margin-bottom: 8px; font-size: 10px; font-weight: 800; }
+      .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+      .segmented button { min-height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 700; }
+      .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--accent-dark); box-shadow: 0 1px 5px #24182712; }
+      .state-select { width: 100%; min-height: 39px; padding: 0 9px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-soft); color: var(--ink); font-size: 10px; }
+      .hint-box { padding: 11px; border-radius: 12px; background: var(--accent-soft); color: #693342; font-size: 9px; line-height: 1.6; }
+      .hint-box strong { display: block; margin-bottom: 4px; }
 
-.phone.scene-active,.scene-active .appbody,.welcome-stage{background:var(--bg)}.scene-active .greeting{color:var(--muted)}.scene-active .wordmark{color:var(--accent)}.scene-active .headbar{background:transparent}.scene-active .page[data-page=welcome]{color:var(--ink)}.scene-copy.first{color:var(--ink);font-weight:700}.scene-copy.second{font-weight:700}.scene-copy.second{color:var(--accent)}.speech{background:var(--paper);border-color:var(--line);color:var(--ink)}.speech:after{background:var(--paper);border-color:var(--line)}.welcome-intro,.scene-active .note{color:var(--muted)}.scene-active .btn:not(.primary){background:var(--paper);color:var(--ink);border-color:var(--line)}.scene-active .btn.primary{background:var(--action);color:var(--on)}
+      body[data-theme="dark"] {
+        color-scheme: dark;
+        --page: #151319; --surface: #201d24; --surface-soft: #29252e;
+        --ink: #f7f4fa; --muted: #b7b0be; --line: #39333e;
+        --accent: #e65d76; --accent-dark: #ff91a4; --accent-soft: #38232d;
+        --green: #83c9ac; --warn: #f3bd72; --shadow: 0 22px 65px #00000052;
+        --glass: #24212acc;
+      }
+      body[data-theme="dark"] .draft-pill { background: #3d3021; color: #f3c77f; }
+      body[data-theme="dark"] .notice { background: #382f22; color: #f1d39c; border-color: #59472c; }
+      body[data-theme="dark"] .notice.info { background: #302836; color: #e3d3ee; border-color: #493d51; }
+      body[data-theme="dark"] .hero { border-color: #48343d; background: radial-gradient(circle at 74% 27%, #37303b 0 10%, transparent 11%), linear-gradient(140deg, #422b36, #3a3038 54%, #2d303a); }
+      body[data-theme="dark"] .profile-art { background: linear-gradient(145deg, #543942, #433a50 55%, #35473f); }
+      body[data-theme="dark"] .speech { box-shadow: 0 5px 15px #00000025; }
+      body[data-theme="dark"] .device { border-color: #55505a; background: #08080a; }
+      body[data-theme="dark"] .photo-caption { background: #201d24e8; color: var(--ink); }
+      body[data-reduced-transparency="true"] .tabs { background: var(--surface); border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
+      body[data-large-type="true"] { --scale: 2; }
+      body[data-large-type="true"] .mobile-content .route-id,
+      body[data-large-type="true"] .mobile-content .tag { font-size: calc(10px * var(--scale)); }
+      body[data-large-type="true"] .mobile-content .mini-heading { font-size: calc(11px * var(--scale)); }
+      body[data-large-type="true"] .mobile-content .micro,
+      body[data-large-type="true"] .mobile-content .field,
+      body[data-large-type="true"] .mobile-content .choice,
+      body[data-large-type="true"] .mobile-content .mini-row,
+      body[data-large-type="true"] .mobile-content .chat-bubble,
+      body[data-large-type="true"] .mobile-content .state-notice { font-size: calc(10px * var(--scale)); }
+      body[data-large-type="true"] .mobile-content .field-box,
+      body[data-large-type="true"] .mobile-content .row-copy strong { font-size: calc(11px * var(--scale)); }
+      body[data-large-type="true"] .mobile-content .row-copy span,
+      body[data-large-type="true"] .mobile-content .notice,
+      body[data-large-type="true"] .mobile-content .prototype-note { font-size: calc(9px * var(--scale)); }
+      body[data-large-type="true"] .mobile-content .action { font-size: calc(10px * var(--scale)); }
+      body[data-large-type="true"] .mobile-content .chip { font-size: calc(9px * var(--scale)); }
+      body[data-large-type="true"] .mobile-content .photo-caption { font-size: calc(8px * var(--scale)); }
+      body[data-large-type="true"] .tabs button { font-size: calc(8px * var(--scale)); }
+      body[data-large-type="true"] .appbar-caption { font-size: calc(9px * var(--scale)); }
+      body[data-large-type="true"] .statusbar { font-size: calc(10px * var(--scale)); }
+      body[data-motion="reduced"] *, body[data-motion="reduced"] *::before, body[data-motion="reduced"] *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
+      @media (max-width: 1120px) {
+        .app { grid-template-columns: 250px minmax(390px, 1fr); }
+        .controls { position: static; grid-column: 1 / -1; height: auto; border-top: 1px solid var(--line); border-left: 0; }
+        .controls-inner { max-width: 930px; margin: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+        .controls h2, .controls-intro { grid-column: 1 / -1; }
+      }
+      @media (max-width: 760px) {
+        .app { display: flex; flex-direction: column; }
+        .rail { position: static; height: auto; max-height: 46vh; border-right: 0; border-bottom: 1px solid var(--line); }
+        .rail .brand { padding-bottom: 9px; }
+        .rail .draft-pill { margin-bottom: 10px; }
+        .rail .rail-label { margin-top: 10px; }
+        .screen-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .workspace { padding: 20px 12px 26px; }
+        .workspace-top { padding: 0 6px; }
+        .stage { display: flex; flex-direction: column; align-items: center; }
+        .review-panel { width: min(100%, 390px); }
+        .device { width: min(100%, 390px); height: 760px; min-height: 620px; }
+        .controls { padding: 20px 16px; }
+        .controls-inner { display: block; }
+      }
+      @media (max-width: 390px) {
+        .workspace { padding-right: 7px; padding-left: 7px; }
+        .device { border-radius: 29px; padding: 5px; }
+        .device-screen { border-radius: 24px; }
+        .mobile-content { padding-right: 13px; padding-left: 13px; }
+      }
+    </style>
+  </head>
+  <body data-theme="light" data-reduced-transparency="false" data-large-type="false" data-motion="full">
+    <div class="app">
+      <aside class="rail" aria-label="Danh mục màn hình prototype">
+        <div class="brand">
+          <img src="../../apps/mobile/assets/brand/gap-logo.svg" alt="">
+          <div class="brand-name">G<span>ặ</span>p · Prototype</div>
+        </div>
+        <div class="draft-pill">VISUAL ĐÃ DUYỆT · D27</div>
+        <label class="rail-label" for="screenSearch">Tìm trong 60 màn</label>
+        <input class="search" id="screenSearch" type="search" placeholder="Tên màn hoặc mã S01…" autocomplete="off">
+        <nav id="screenNavigation" aria-label="Chọn màn hình"></nav>
+        <div class="empty-search" id="emptySearch">Không tìm thấy màn phù hợp.</div>
+      </aside>
 
-.scene-ghost{top:87px}.scene-mascot,.mascot-trigger{top:118px;right:-4px;width:248px;height:260px}@media(max-width:720px){.scene-mascot,.mascot-trigger{top:116px;right:-4px;width:237px;height:249px}}@media(max-width:370px){.scene-mascot,.mascot-trigger{top:131px;right:-13px;width:215px;height:230px}.scene-ghost{top:89px}}
+      <main class="workspace">
+        <header class="workspace-top">
+          <div>
+            <div class="eyebrow">T00.02 · Prototype hi-fi · Android-first</div>
+            <h1>Gặp — trải nghiệm từ lời chào đến an toàn</h1>
+            <p class="workspace-lede">Bộ preview tương tác cho toàn bộ inventory S01–S60. Chọn màn bên trái; đổi giao diện và trạng thái bên phải để review cùng một thiết kế.</p>
+          </div>
+          <div class="screen-count" id="screenCount">S01 / 60</div>
+        </header>
 
-/* Accessibility reading mode uses normal document flow at 200% text. */
-.phone{display:flex;flex-direction:column}.statusbar,.apphead{flex-shrink:0}.appbody{height:auto;flex:1;min-height:0;position:relative}.page{position:relative;z-index:1}.appbody:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 115% 18%,#e8655626 0,transparent 44%),radial-gradient(ellipse at -8% 85%,#afc5a31c 0,transparent 38%);z-index:0}.form-guide .speech strong{color:var(--accent)}.phone.transition-success:after{background:var(--soft)}
-.type-large .phone{--type-scale:2}.type-large .apphead{height:auto}.type-large .headbar{height:auto;min-height:64px}.type-large .greeting{display:none}.type-large .welcome-stage{display:flex;flex-direction:column;min-height:0;padding:24px 20px;gap:18px}.type-large .scene-ghost{display:none}.type-large .scene-copy,.type-large .welcome-stage>.speech,.type-large .mascot-trigger{position:relative;inset:auto;transform:none;width:auto;max-width:none}.type-large .scene-copy{font-size:60px;line-height:1.15}.type-large .mascot-trigger{width:180px;height:190px;align-self:flex-end;margin:-15px 0}.type-large .form-guide{padding:14px 0;display:flex;flex-direction:column;gap:12px}.type-large .form-guide .guide-mascot{position:relative;inset:auto;align-self:flex-start;transform:none}.type-large .form-guide .speech{width:100%;min-height:0}.type-large .guide-caption{padding:0}.type-large .caption-row{flex-wrap:wrap}.type-large .listrow{flex-wrap:wrap}.type-large .welcome-intro{max-width:none}.type-large .phone .dock button{overflow-wrap:anywhere}.type-large .phone .btn{height:auto}.type-large .appbody{padding-bottom:160px}.type-large .phone.auth .apphead{display:none}.phone.auth .appbody{height:auto;flex:1;padding-bottom:30px}
-@media(prefers-reduced-motion:reduce){}
+        <div class="stage">
+          <section class="device-wrap" aria-label="Màn hình ứng dụng xem trước">
+            <div class="device">
+              <div class="device-screen">
+                <div class="statusbar"><span>9:41</span><span aria-label="Wi-Fi và pin">● ● ▰</span></div>
+                <header class="appbar">
+                  <div class="appbar-brand"><img src="../../apps/mobile/assets/brand/gap-logo.svg" alt=""><span>Gặp</span></div>
+                  <span class="appbar-caption" id="appbarCaption">Một kết nối cùng nhịp</span>
+                </header>
+                <div class="mobile-content" id="mobileContent" tabindex="-1"></div>
+                <nav class="tabs" aria-label="Điều hướng ứng dụng">
+                  <button type="button" data-tab="discover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.2-8 11-8 11Z"/></svg>Khám phá</button>
+                  <button type="button" data-tab="connect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>Kết nối</button>
+                  <button type="button" data-tab="dates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3"/></svg>Hẹn hò</button>
+                  <button type="button" data-tab="me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 3.8-6 8-6s6.8 2 8 6"/></svg>Tôi</button>
+                </nav>
+              </div>
+            </div>
+            <div class="device-footer"><span>Preview tĩnh · không gọi API</span><span id="platformNote">Android · fallback kính đặc</span></div>
+          </section>
 
-/* Reserved composition viewport: the asset owns its type, color and timeline. */
-.brand-motion{position:absolute;top:0;left:20px;width:144px;height:58px;z-index:6;overflow:hidden}
-.brand-motion img,.brand-motion #brandPlayer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.brand-motion.loaded .brand-poster{visibility:hidden}
-.scene-copy.first{top:75px}
-@media(max-width:370px){.scene-copy.first{top:72px}}
-.type-large .brand-motion{position:relative;inset:auto;flex:none}
-.wordmark,.scene-copy,h1,h2,h3{font-family:'Baloo 2',sans-serif;font-weight:800}
-.type-large .scene-copy.first{top:auto}
-</style></head><body>
-<svg class="sr-only" aria-hidden="true"><defs><symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C8 17 3 13 3 8.5 3 4 8.4 2 12 7c3.6-5 9-3 9 1.5 0 4.5-5 8.5-9 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 12h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol><symbol id="chat" viewBox="0 0 24 24"><path d="M4 5.5Q4 3 7 3h10q3 0 3 3v8q0 3-3 3h-5l-5 4v-4q-3 0-3-3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol><symbol id="person" viewBox="0 0 24 24"><path d="M4 20c1-4 3.5-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 12c-3 0-5-2.3-5-5a5 5 0 0 1 10 0c0 2.7-2 5-5 5Z" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol><symbol id="safety-open" viewBox="0 0 24 24"><path d="M3 12c2.5-4.5 5.5-7 9-7s6.5 2.5 9 7c-2.5 4.5-5.5 7-9 7s-6.5-2.5-9-7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 12c1.1-1.7 2.4-2.5 4-2.5s2.9.8 4 2.5c-1.1 1.7-2.4 2.5-4 2.5S9.1 13.7 8 12Z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol></defs></svg>
-<main class="layout"><aside class="aside"><div class="brand-lock"><svg class="mini-mark" viewBox="0 0 64 44" role="img" aria-label="Biểu trưng hai vòng gặp nhau"><path d="M31 22C27 10 21 5 15 5 7 5 3 12 3 22s4 17 12 17c6 0 12-5 16-17Z" fill="none" stroke="#38263d" stroke-width="4"/><path d="M33 22c4-12 10-17 16-17 8 0 12 7 12 17s-4 17-12 17c-6 0-12-5-16-17Z" fill="none" stroke="#e86556" stroke-width="4"/></svg>Gặp · Mầm</div><h1>Gieo lời chào.<br><span>Gặp điều<br>dễ thương.</span></h1><p>Mầm bước vào câu chữ, trò chuyện bằng bóng thoại và phản hồi từng cử chỉ. Họa tiết hạt tim, chiếc lá và nét nối tạo một thế giới riêng cho Gặp.</p><div class="swatches" aria-label="Bảng màu"><span style="background:#e86556" title="San hô E86556"></span><span style="background:#38263d" title="Mận 38263D"></span><span style="background:#fff9f1" title="Kem FFF9F1"></span><span style="background:#fce4dc" title="Phấn FCE4DC"></span><span style="background:#afc5a3" title="Lá AFC5A3"></span><span style="background:#f8d879" title="Nắng F8D879"></span></div><div class="status">Nhận diện V2 · đang hoàn thiện theo góp ý</div><nav class="screen-picker" aria-label="Xem thiết kế màn hình"></nav><div class="switches"><label><input type="checkbox" id="dark">Giao diện tối</label><label><input type="checkbox" id="opaque">Giảm trong suốt</label><label><input type="checkbox" id="largeType">Chữ 200%</label></div><footer>Preview thiết kế tương tác, không kết nối API. Tên, hồ sơ và tin nhắn là dữ liệu minh họa. Google không được gọi trong preview.<br><a href="../design/brand-2026-11-02.md">Định hướng nhận diện</a> · <a href="brand-flow.drawio">Wireframe draw.io</a></footer></aside><div class="phone-wrap"><section class="phone auth" aria-label="Preview ứng dụng Gặp"><div class="statusbar"><span>9:41</span><span>••• ▰</span></div><header class="apphead"><div class="headbar"><span class="head-brand"><svg class="head-mark" viewBox="0 0 64 52" role="img" aria-label="Hai vòng mở nghiêng vào nhau, có chấm san hô"><path class="loop-a" d="M30 16C25 7 18 4 12 8 4 13 4 29 11 36c7 6 15 1 19-10"/><path class="loop-b" d="M34 16c5-9 12-12 18-8 8 5 8 21 1 28-7 6-15 1-19-10"/><circle cx="32" cy="5" r="2.6" fill="var(--coral)"/></svg><span class="wordmark">Gặp</span></span><span class="greeting" id="headGreeting">Một kết nối cùng nhịp</span></div></header><div class="appbody" tabindex="-1">
-<section class="page active" data-page="welcome" aria-label="Chào mừng"><div class="welcome-stage"><div class="scene-bg" aria-hidden="true"></div><div class="scene-ghost" aria-hidden="true">gặp.</div><div class="pattern-seed" aria-hidden="true"></div><div class="pattern-arc" aria-hidden="true"></div><div class="pattern-leaf" aria-hidden="true"></div><div class="pattern-dot" aria-hidden="true"></div><div class="brand-motion" role="img" aria-label="Gặp — chữ tròn màu cam chuyển thành logo"><img class="brand-poster" src="../../apps/mobile/assets/brand/gap-wordmark-start.png?v=d19-132" alt=""><div id="brandPlayer" aria-hidden="true"></div></div><h2 class="scene-copy first">Gieo lời<br>chào.</h2><div class="speech" id="welcomeSpeech">Mình là Mầm!<br>Gieo một lời chào cùng mình nhé?</div><button class="mascot-trigger" id="welcomeMascot" aria-label="Chào Mầm"><img class="scene-mascot" src="../../apps/mobile/assets/brand/mam-welcome.png" alt="Mầm, hạt tim đang vẫy chào"></button><h2 class="scene-copy second">Gặp điều<br>dễ thương.</h2></div><p class="welcome-intro">Cứ là bạn. Biết đâu, một lời chào nhỏ lại mở ra một câu chuyện thật dễ thương.</p><div class="stack"><button class="btn primary full" data-go="register">Gieo lời chào đầu tiên</button><button class="btn full" data-go="login">Mình đã có tài khoản</button></div><p class="note">Dành cho người từ 18 tuổi. Kết nối theo nhịp của bạn.</p></section>
-<section class="page" data-page="register" aria-label="Tạo tài khoản"><div class="form-guide"><img class="guide-mascot" src="../../apps/mobile/assets/brand/mam-point.png" alt="Mầm chỉ dẫn" data-gesture="peek" tabindex="0" role="button" aria-label="Chào Mầm"><div class="speech" data-guide="register"><strong>Mầm nghe đây!</strong><span>Bạn muốn bắt đầu câu chuyện bằng cách nào?</span></div></div><h2>Rất vui<br>được gặp bạn.</h2><p class="muted">Tạo tài khoản để những lời chào có nơi bắt đầu.</p><form id="registerForm"><label class="field">Email<input id="registerEmail" type="email" required maxlength="254" placeholder="ban@example.com" autocomplete="off"></label><label class="field">Mật khẩu<input id="registerPassword" type="password" required minlength="12" maxlength="128" placeholder="Ít nhất 12 ký tự" autocomplete="off"></label><label class="check"><input type="checkbox" id="adultRegister">Tôi đủ 18 tuổi và đồng ý tạo tài khoản để tiếp tục.</label><button class="btn primary full" id="registerEmailButton" type="submit" disabled>Tạo tài khoản bằng email</button></form><p class="note">Preview không tạo tài khoản. Chỉ nhập email và mật khẩu giả để xem thiết kế; dữ liệu không được gửi hoặc lưu.</p><div class="separator"></div><button class="btn google-btn full" id="registerGoogle" type="button" disabled><img class="google" src="../../apps/mobile/assets/brand/google-g.png" alt="">Tiếp tục với Google</button><p class="note">Trong app, Google mở bộ chọn tài khoản của thiết bị. Preview chỉ chuyển sang thiết kế bước tiếp theo.</p><button class="btn full" data-go="login">Đã có tài khoản? Đăng nhập</button></section>
-<section class="page" data-page="login" aria-label="Đăng nhập"><div class="form-guide"><img class="guide-mascot" src="../../apps/mobile/assets/brand/mam-point.png" alt="Mầm chỉ dẫn" data-gesture="peek" tabindex="0" role="button" aria-label="Chào Mầm"><div class="speech" data-guide="login"><strong>Lại gặp bạn rồi!</strong><span>Mình giữ chỗ cho lời chào tiếp theo của bạn.</span></div></div><h2>Chào bạn.<br>Mừng bạn trở lại.</h2><p class="muted">Tiếp tục những câu chuyện còn dang dở.</p><form id="loginForm"><label class="field">Email<input id="loginEmail" type="email" required maxlength="254" placeholder="ban@example.com" autocomplete="off"></label><label class="field">Mật khẩu<input id="loginPassword" type="password" required minlength="12" maxlength="128" placeholder="Mật khẩu tài khoản" autocomplete="off"></label><label class="check"><input type="checkbox" id="adultLogin">Tôi đủ 18 tuổi và đồng ý đăng nhập để tiếp tục.</label><button class="btn primary full" id="loginEmailButton" type="submit" disabled>Đăng nhập bằng email</button></form><p class="note">Preview không xác thực. Dùng thông tin giả; không nhập mật khẩu tài khoản thật.</p><div class="separator"></div><button class="btn google-btn full" id="loginGoogle" type="button" disabled><img class="google" src="../../apps/mobile/assets/brand/google-g.png" alt="">Tiếp tục với Google</button><p class="note">Nếu Google chưa được cấu hình trong app, bạn vẫn có thể dùng email và mật khẩu. Không thay bằng tài khoản mẫu.</p><button class="btn full" data-go="register">Chưa có tài khoản? Bắt đầu</button></section>
-<section class="page" data-page="setup" aria-label="Hồ sơ đầu tiên"><div class="progress" aria-label="Bước 1 trên 3"><span class="done"></span><span></span><span></span></div><h2>Là chính mình.<br>Thế là đủ.</h2><p class="muted">Bắt đầu bằng tên bạn muốn được gọi. Thêm ảnh và sở thích sau nhé.</p><form id="setupForm"><label class="field">Tên hiển thị<input id="displayName" required maxlength="60" placeholder="Bạn muốn được gọi là…" autocomplete="given-name"></label><label class="field">Ngày sinh<input type="date" id="birthday" required></label><label class="field">Giới tính<select><option>Nữ</option><option>Nam</option><option>Khác</option></select></label><button class="btn primary full" type="submit">Lưu hồ sơ và bắt đầu</button></form><div class="hint" style="margin-top:22px"><img src="../../apps/mobile/assets/brand/mam-welcome.png" alt=""><span>Mỗi người có một nhịp riêng.<br>Bạn không cần vội.</span></div></section>
-<section class="page" data-page="discover" aria-label="Khám phá"><div class="caption-row"><h2>Khám phá</h2><button class="btn smallbtn" data-go="filters">Bộ lọc</button></div><p class="muted">Biết đâu, một lời chào là vừa đủ.</p><article class="paper"><div class="profile-art"><div class="avatar-illustration" aria-hidden="true"><div class="hair"></div><div class="face"></div><div class="fringe"></div><div class="shirt"></div></div><span class="photo-label">HỒ SƠ MINH HỌA</span></div><div class="caption-row"><h3>An, <span class="age">24</span></h3><span class="age">Hà Nội</span></div><span class="goal">Tìm một mối quan hệ lâu dài</span><p>Mê cà phê sữa, những chuyến đi không vội và người biết lắng nghe.</p><div class="chips"><span class="chip">Cà phê</span><span class="chip">Đi bộ</span><span class="chip">Nhiếp ảnh</span></div></article><div class="actions"><button class="btn" id="pass">Bỏ qua</button><button class="btn primary" id="like"><svg width="19" height="19" aria-hidden="true"><use href="#heart"/></svg>Thích</button></div><div class="hint"><img src="../../apps/mobile/assets/brand/mam-welcome.png" alt=""><span>Chỉ khi cả hai cùng thích, câu chuyện mới bắt đầu.</span></div></section>
-<section class="page" data-page="filters" aria-label="Bộ lọc"><button class="btn smallbtn" data-go="discover">‹ Về Khám phá</button><h2>Bạn muốn gặp ai?</h2><p class="muted">Một vài lựa chọn để Gặp hiểu bạn hơn.</p><label class="field">Giới tính<select><option>Mọi người</option><option>Nữ</option><option>Nam</option><option>Khác</option></select></label><div class="row"><label class="field">Tuổi từ<input type="number" min="18" max="100" value="22"></label><label class="field">Đến<input type="number" min="18" max="100" value="30"></label></div><label class="field">Bán kính<input type="number" min="1" max="500" value="30"></label><p class="note">Bộ lọc bán kính cần vị trí do bạn tự nguyện cung cấp. Không hiển thị tọa độ riêng của bạn.</p><button class="btn primary full" data-go="discover">Áp dụng bộ lọc</button></section>
-<section class="page" data-page="matches" aria-label="Kết nối"><h2>Kết nối</h2><p class="muted">Một lời chào đang chờ bạn.</p><div class="paper"><button class="listrow" data-go="chat"><span class="initial">A</span><span class="listcopy"><strong>An <span class="dots"></span></strong><p>Vậy cuối tuần đi cà phê nhé?</p></span><time>10:24</time></button><button class="listrow" data-go="chat"><span class="initial" style="background:#e4eadb;color:#526647">M</span><span class="listcopy"><strong>Minh</strong><p>Bạn có quán sách nào yêu thích không?</p></span><time>Hôm qua</time></button></div><div class="hint"><img src="../../apps/mobile/assets/brand/mam-welcome.png" alt=""><span>Hỏi về một sở thích chung.<br>Đôi khi thế là đủ để bắt đầu.</span></div><button class="btn full" data-go="empty" style="margin-top:25px">Xem thiết kế khi chưa có kết nối</button></section>
-<section class="page" data-page="chat" aria-label="Hội thoại"><div class="caption-row"><button class="btn smallbtn" data-go="matches">‹ Kết nối</button><button class="btn smallbtn" data-go="safety">An toàn</button></div><h2>An</h2><div class="chatdate">Hôm nay</div><div class="bubble">Chào bạn! Mình cũng thích tìm những quán cà phê nhỏ.<small>10:18</small></div><div class="bubble mine">Vậy là có ngay một điểm chung rồi. Bạn thích quán yên tĩnh hay có nhạc?<small>10:20</small></div><div class="bubble">Yên tĩnh một chút để còn nghe bạn kể chuyện. Cuối tuần đi cà phê nhé?<small>10:24</small></div><form class="composer" id="chatForm"><input id="chatInput" aria-label="Tin nhắn" placeholder="Gieo một lời chào…" maxlength="500" required><button class="btn primary smallbtn" type="submit">Gửi</button></form><p class="note">Tin gửi trong preview chỉ hiện ở phiên trình duyệt này.</p></section>
-<section class="page" data-page="profile" aria-label="Hồ sơ của tôi"><h2>Hồ sơ của tôi</h2><div class="paper"><div class="row"><span class="initial" style="width:64px;height:64px;font-size:calc(30px * var(--type-scale,1))">L</span><div><h3 id="profileName">Linh</h3><p class="muted" style="margin:0;font-size:calc(12px * var(--type-scale,1))">Cứ là bạn, theo cách riêng.</p></div></div><div class="progress" aria-label="Hồ sơ hoàn thiện 2 trên 3 phần"><span class="done"></span><span class="done"></span><span></span></div><p style="margin:0;font-size:calc(12px * var(--type-scale,1))">Thêm một bức ảnh để mọi người biết bạn hơn.</p></div><label class="field">Giới thiệu<textarea>Mình thích những cuộc trò chuyện dài, những chuyến đi ngắn và bánh vừa ra lò.</textarea></label><label class="field">Bạn đang tìm kiếm<select><option>Mối quan hệ lâu dài</option><option>Tình bạn</option><option>Tìm hiểu nhẹ nhàng</option><option>Chưa xác định</option></select></label><div class="chips"><button class="chip selected" type="button" aria-pressed="true">Cà phê</button><button class="chip selected" type="button" aria-pressed="true">Đọc sách</button><button class="chip" type="button" aria-pressed="false">Du lịch</button></div><button class="btn primary full" data-notice="Preview hồ sơ đã cập nhật trên màn hình. Không ghi dữ liệu lên máy chủ.">Lưu hồ sơ</button><button class="btn full" data-go="safety" style="margin-top:12px">Trung tâm an toàn</button></section>
-<section class="page" data-page="safety" aria-label="Trung tâm an toàn"><div class="safety-symbol"><svg aria-hidden="true"><use href="#safety-open"/></svg></div><h2>Bạn luôn<br>có lựa chọn.</h2><p class="muted">Giữ quyền kiểm soát những kết nối và thông tin của mình.</p><div class="paper"><h3>Người đã chặn</h3><p class="muted" style="margin:0">Danh sách chặn của bạn đang trống.</p></div><div class="paper"><h3>Khi cần dừng lại</h3><p class="muted">Bạn có thể hủy kết nối, chặn hoặc báo cáo từ hồ sơ và cuộc trò chuyện.</p><button class="btn full" data-notice="Đây là thiết kế menu báo cáo. Preview không gửi báo cáo về ai.">Xem lựa chọn báo cáo</button></div><p class="note">Không chia sẻ mã đăng nhập, thông tin tài chính hay vị trí riêng khi chưa thấy an tâm. Gặp không phải dịch vụ cứu hộ.</p></section>
-<section class="page" data-page="empty" aria-label="Chưa có kết nối"><h2>Kết nối</h2><div class="empty"><img src="../../apps/mobile/assets/brand/mam-point.png" alt="Mầm chỉ đường"><h3>Lời chào đầu tiên<br>đang chờ.</h3><span class="empty-balloon">Khi cả hai cùng thích nhau, kết nối sẽ xuất hiện ở đây. Ghé Khám phá để tìm người cùng nhịp nhé.</span><button class="btn primary full" data-go="discover">Đi tìm một lời chào</button></div></section>
-</div><nav class="dock glass" aria-label="Điều hướng ứng dụng" role="tablist"><span class="dock-pill" aria-hidden="true"></span><button role="tab" aria-selected="true" data-tab="discover"><svg class="icon" aria-hidden="true"><use href="#heart"/></svg>Khám phá</button><button role="tab" aria-selected="false" data-tab="matches"><svg class="icon" aria-hidden="true"><use href="#chat"/></svg>Kết nối</button><button role="tab" aria-selected="false" data-tab="profile"><svg class="icon" aria-hidden="true"><use href="#person"/></svg>Tôi</button><button role="tab" aria-selected="false" data-tab="safety"><svg class="icon" aria-hidden="true"><use href="#safety-open"/></svg>An toàn</button></nav><div class="toast" role="status" hidden></div></section><p class="below">Preview thiết kế · dữ liệu minh họa · không phải app kết nối máy chủ</p></div></main>
-<script src="vendor/lottie-light-5.13.0.min.js"></script>
-<script>
-const screens={welcome:'Chào mừng',register:'Đăng ký',login:'Đăng nhập',setup:'Tạo hồ sơ',discover:'Khám phá',filters:'Bộ lọc',matches:'Kết nối',chat:'Trò chuyện',profile:'Hồ sơ',safety:'An toàn',empty:'Trạng thái trống'};
-const phone=document.querySelector('.phone'),body=document.querySelector('.appbody'),picker=document.querySelector('.screen-picker');let current='welcome',toastTimer;
-for(const [id,name] of Object.entries(screens)){const b=document.createElement('button');b.textContent=name;b.dataset.screen=id;b.setAttribute('aria-pressed',String(id===current));b.addEventListener('click',()=>show(id));picker.append(b)}
-function show(id){if(id!=='welcome'&&window.gapMotion)window.gapMotion.pause();if(id==='welcome'&&window.gapMotion&&!matchMedia('(prefers-reduced-motion: reduce)').matches)window.gapMotion.goToAndPlay(0,true);if(!screens[id])return;current=id;phone.classList.toggle('scene-active',id==='welcome');document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.dataset.page===id));document.querySelectorAll('[data-screen]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.screen===id)));phone.classList.toggle('auth',['welcome','register','login','setup'].includes(id));const tab={filters:'discover',chat:'matches',empty:'matches'}[id]||id;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));const index=['discover','matches','profile','safety'].indexOf(tab);document.querySelector('.dock-pill').style.transform=`translateX(${Math.max(0,index)*100}%)`;document.querySelector('#headGreeting').textContent=phone.classList.contains('auth')?'Một kết nối cùng nhịp':'Chào Linh';body.scrollTop=0;location.hash=id;document.querySelector('.toast').hidden=true}
-function notice(text){const t=document.querySelector('.toast');clearTimeout(toastTimer);t.textContent=text;t.hidden=false;toastTimer=setTimeout(()=>t.hidden=true,4500)}
-document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.go)));document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));document.querySelectorAll('[data-notice]').forEach(b=>b.addEventListener('click',()=>notice(b.dataset.notice)));
-for(const kind of ['Register','Login']){const prefix=kind.toLowerCase();document.querySelector('#adult'+kind).addEventListener('change',e=>{document.querySelector('#'+prefix+'Google').disabled=!e.target.checked;document.querySelector('#'+prefix+'EmailButton').disabled=!e.target.checked});document.querySelector('#'+prefix+'Google').addEventListener('click',()=>celebrateTransition(kind==='Register'?'setup':'discover'));document.querySelector('#'+prefix+'Form').addEventListener('submit',e=>{e.preventDefault();if(!document.querySelector('#adult'+kind).checked)return;document.querySelector('#'+prefix+'Password').value='';celebrateTransition(kind==='Register'?'setup':'discover');notice('Đã chuyển màn preview. Không xác thực hoặc tạo tài khoản thật.');})}
-document.querySelector('#setupForm').addEventListener('submit',e=>{e.preventDefault();const birth=new Date(document.querySelector('#birthday').value+'T00:00:00');const now=new Date();let age=now.getFullYear()-birth.getFullYear();if(now.getMonth()<birth.getMonth()||(now.getMonth()===birth.getMonth()&&now.getDate()<birth.getDate()))age--;if(!Number.isFinite(age)||age<18){notice('Gặp dành cho người từ 18 tuổi. Kiểm tra lại ngày sinh nhé.');return}const name=document.querySelector('#displayName').value.trim();if(!name){notice('Thêm tên bạn muốn được gọi trước nhé.');return}document.querySelector('#profileName').textContent=name;show('discover');notice('Đã chuyển sang thiết kế Khám phá. Preview không tạo tài khoản thật.')});
-document.querySelector('#like').addEventListener('click',()=>notice('Đã xem phản hồi lượt thích. Trong app, kết nối chỉ xuất hiện khi cả hai cùng thích.'));document.querySelector('#pass').addEventListener('click',()=>{show('empty');notice('Đây là thiết kế trạng thái trống sau khi duyệt hết hồ sơ.')});document.querySelectorAll('.chip[aria-pressed]').forEach(b=>b.addEventListener('click',()=>{const selected=b.getAttribute('aria-pressed')!=='true';b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected))}));
-document.querySelector('#chatForm').addEventListener('submit',e=>{e.preventDefault();const input=document.querySelector('#chatInput'),text=input.value.trim();if(!text)return;const bubble=document.createElement('div');bubble.className='bubble mine';bubble.textContent=text;const time=document.createElement('small');time.textContent='Bản xem trước';bubble.append(time);document.querySelector('#chatForm').before(bubble);input.value='';bubble.scrollIntoView({block:'nearest'})});document.querySelector('#dark').addEventListener('change',e=>document.body.classList.toggle('dark',e.target.checked));document.querySelector('#opaque').addEventListener('change',e=>document.body.classList.toggle('opaque',e.target.checked));document.querySelector('.dock').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const buttons=[...document.querySelectorAll('[data-tab]')];let index=buttons.indexOf(document.activeElement);index=e.key==='Home'?0:e.key==='End'?3:(index+(e.key==='ArrowRight'?1:3))%4;show(buttons[index].dataset.tab);buttons[index].focus()});window.addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(id!==current&&screens[id])show(id)});show(screens[location.hash.slice(1)]?location.hash.slice(1):'welcome');
+          <aside class="review-panel" aria-label="Thông tin màn hình">
+            <h2 id="reviewTitle">S01 · Chào mừng</h2>
+            <p id="reviewSummary"></p>
+            <div class="review-card">
+              <h3>Thông tin review</h3>
+              <div class="review-stamp" id="featureTag">F01 · Core</div>
+              <p style="margin:9px 0 0">Thiết kế minh họa theo yêu cầu và contract hiện có. Tương tác trong prototype chỉ đổi màn hoặc state xem trước.</p>
+            </div>
+            <div class="review-card">
+              <h3>Điểm cần review</h3>
+              <ul class="review-list" id="reviewPoints"></ul>
+            </div>
+            <div class="hint-box">
+              <strong>Baseline visual S01–S60 · D27</strong>
+              Layout và visual đã được duyệt. Prototype không nghiệm thu giao diện native, API, provider, quyền thiết bị, accessibility hay chất lượng trên thiết bị.
+            </div>
+          </aside>
+        </div>
+      </main>
 
-const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');
-function gesture(el,kind){if(!el)return;const pose={wave:'welcome',peek:'listen',celebrate:'celebrate',point:'point'}[kind]||'welcome';el.src='../../apps/mobile/assets/brand/mam-'+pose+'.png';if(motionQuery.matches)return;el.classList.remove('gesture-wave','gesture-peek','gesture-celebrate');void el.offsetWidth;el.classList.add('gesture-'+kind);el.addEventListener('animationend',()=>el.classList.remove('gesture-'+kind),{once:true})}
-function celebrateTransition(id){phone.classList.remove('transition-success');show(id);if(!motionQuery.matches){void phone.offsetWidth;phone.classList.add('transition-success');phone.addEventListener('animationend',()=>phone.classList.remove('transition-success'),{once:true})}const mascot=document.querySelector('[data-page='+id+'] .hint img');gesture(mascot,'celebrate')}
-const greetings=['Mình là Mầm!<br>Gieo một lời chào cùng mình nhé?','Chạm một cái, Mầm chào lại!<br>Còn lời chào của bạn thì sao?','Không cần câu mở đầu hoàn hảo.<br>Cứ là bạn trước đã.'];let greetingIndex=0;
-document.querySelector('#welcomeMascot').addEventListener('click',()=>{greetingIndex=(greetingIndex+1)%greetings.length;document.querySelector('#welcomeSpeech').innerHTML=greetings[greetingIndex];gesture(document.querySelector('#welcomeMascot img'),['wave','celebrate','point'][greetingIndex])});
-document.querySelectorAll('[data-gesture]').forEach(el=>{const react=()=>gesture(el,el.dataset.gesture);el.addEventListener('click',react);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();react()}})});document.querySelector('#largeType').addEventListener('change',e=>document.body.classList.toggle('type-large',e.target.checked));
-for(const id of ['register','login']){const guide=document.querySelector('[data-guide='+id+'] span');const mascot=document.querySelector('[data-page='+id+'] .guide-mascot');document.querySelector('#'+id+'Email').addEventListener('focus',()=>{guide.textContent='Một địa chỉ email để câu chuyện có nơi bắt đầu.';gesture(mascot,'peek')});document.querySelector('#'+id+'Password').addEventListener('focus',()=>{guide.textContent='Ít nhất 12 ký tự nhé. Mật khẩu này chỉ mình bạn biết.';gesture(mascot,'peek')});document.querySelector('#adult'+(id==='register'?'Register':'Login')).addEventListener('change',e=>{guide.textContent=e.target.checked?'Sẵn sàng rồi! Mầm đi cùng bạn.':'Bạn chỉ tiếp tục khi thấy sẵn sàng.';gesture(mascot,e.target.checked?'celebrate':'point')})}
+      <aside class="controls" aria-label="Tùy chọn preview">
+        <div class="controls-inner">
+          <div>
+            <h2>Trình điều khiển preview</h2>
+            <p class="controls-intro">Các thay đổi chỉ áp dụng trong trình duyệt này; không lưu profile hoặc gửi dữ liệu.</p>
+          </div>
+          <section class="control-group">
+            <div class="control-title">Giao diện</div>
+            <div class="segmented" role="group" aria-label="Chọn giao diện">
+              <button type="button" data-theme-choice="device" aria-pressed="false">Thiết bị</button>
+              <button type="button" data-theme-choice="light" aria-pressed="true">Sáng</button>
+              <button type="button" data-theme-choice="dark" aria-pressed="false">Tối</button>
+            </div>
+          </section>
+          <section class="control-group">
+            <div class="control-title">Khả năng tiếp cận</div>
+            <label class="switch-row">Chữ lớn (200%) <input id="largeType" type="checkbox"></label>
+            <label class="switch-row">Giảm trong suốt <input id="lessGlass" type="checkbox"></label>
+            <label class="switch-row">Giảm chuyển động <input id="lessMotion" type="checkbox"></label>
+          </section>
+          <section class="control-group">
+            <label class="control-title" for="stateChoice">Biến thể trạng thái</label>
+            <select class="state-select" id="stateChoice">
+              <option value="default">Mặc định</option>
+              <option value="loading">Đang tải</option>
+              <option value="empty">Không có dữ liệu</option>
+              <option value="error">Lỗi có thể thử lại</option>
+              <option value="offline">Ngoại tuyến</option>
+              <option value="denied">Chưa cấp quyền / bị từ chối</option>
+            </select>
+          </section>
+          <section class="control-group">
+            <div class="hint-box">
+              <strong>Fallback Android</strong>
+              Kính chỉ dùng ở thanh điều hướng. Khi giảm trong suốt, thanh chuyển sang mặt đặc có viền; nội dung vẫn là card và control đặc.
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script>
+      const groups = [
+        { name: "01 · Khởi tạo & xác minh", from: 1, to: 12 },
+        { name: "02 · Khám phá & kết nối", from: 13, to: 22 },
+        { name: "03 · Hồ sơ & sở thích", from: 23, to: 33 },
+        { name: "04 · An toàn & tin cậy", from: 34, to: 40 },
+        { name: "05 · Địa điểm & hẹn hò", from: 41, to: 46 },
+        { name: "06 · AI & khám phá nâng cao", from: 47, to: 51 },
+        { name: "07 · Gói & lịch", from: 52, to: 57 },
+        { name: "08 · Cài đặt & công cụ", from: 58, to: 60 },
+      ];
 
+      const screens = [
+        { id:"S01", group:0, title:"Chào mừng", feature:"F01", type:"welcome", summary:"Giới thiệu Gặp, lời chào đầu tiên và xác nhận 18+.", intro:"Một lời chào nhỏ có thể mở ra một câu chuyện thật dễ thương.", items:["Dành cho người từ 18 tuổi","Kết nối theo nhịp của bạn"], next:"S02", action:"Xem cách bắt đầu", points:["Thứ tự ưu tiên giữa logo, lời chào và Mầm","Ngôn từ đồng ý và cách trình bày 18+"] },
+        { id:"S02", group:0, title:"Chọn đăng nhập", feature:"F01", type:"auth", summary:"Các phương thức đăng nhập và trạng thái provider.", intro:"Chọn cách bạn muốn tiếp tục.", items:["Google · trạng thái theo cấu hình thật","Apple · chỉ hiển thị khả dụng khi đã tích hợp","Facebook · chỉ hiển thị khả dụng khi đã tích hợp","Email hoặc số điện thoại theo contract"], next:"S03", action:"Xem biểu mẫu tiếp theo", points:["Provider chưa cấu hình phải có trạng thái rõ","Không thay OAuth bằng tài khoản demo"] },
+        { id:"S03", group:0, title:"Số điện thoại", feature:"F01", type:"form", summary:"Mã quốc gia, số điện thoại và gửi OTP.", intro:"Nhập số điện thoại bạn kiểm soát.", fields:["Mã quốc gia · +84","Số điện thoại"], items:["Có thể đổi số trước khi gửi","Không cam kết SMS đã gửi trong preview"], next:"S04", action:"Xem trạng thái OTP", points:["OTP trả phí cần nhãn mô phỏng","Lỗi validation giữ nguyên số đã nhập"] },
+        { id:"S04", group:0, title:"Nhập mã OTP", feature:"F01", type:"form", summary:"Nhập mã, đếm ngược, gửi lại hoặc đổi số.", intro:"Nhập mã xác thực được gửi tới số đã che.", fields:["Mã xác thực · 6 chữ số"], items:["Mã sai hoặc hết hạn","Gửi lại khi hết thời gian","Quay lại đổi số"], next:"S05", action:"Xem bước hồ sơ", points:["Không tự tạo countdown thành công","Rate limit và lỗi server có nội dung riêng"] },
+        { id:"S05", group:0, title:"Hoàn thiện hồ sơ", feature:"F03–F05", type:"form", summary:"Tên hiển thị, ngày sinh và thông tin cơ bản.", intro:"Bắt đầu bằng những điều bạn muốn chia sẻ.", fields:["Tên hiển thị","Ngày sinh","Giới tính"], items:["Không công khai ngày sinh đầy đủ","Hồ sơ tối thiểu 18+ theo đề xuất"], next:"S06", action:"Xem bước ảnh", points:["Lỗi trường cụ thể và focus đúng field","Không làm mất dữ liệu khi gửi lỗi"] },
+        { id:"S06", group:0, title:"Media hồ sơ", feature:"F03", type:"media", summary:"Thêm, xóa, sắp xếp tối đa chín mục media.", intro:"Chọn những khoảnh khắc bạn muốn chia sẻ.", items:["Ảnh đại diện","Thêm ảnh hoặc video","Giới hạn tối đa 9 mục","Trạng thái upload / lỗi / thử lại"], next:"S07", action:"Xem bio & mục đích", points:["Lỗi MIME, dung lượng và giới hạn 9","Upload thất bại không mất ảnh hiện có"] },
+        { id:"S07", group:0, title:"Bio và mục đích", feature:"F04", type:"form", summary:"Giới thiệu, mục đích quan hệ và sở thích.", intro:"Viết theo cách tự nhiên nhất với bạn.", fields:["Giới thiệu · tối đa 500 ký tự","Mục đích quan hệ"], items:["Chọn tối đa 10 sở thích từ danh mục","Lưu lỗi giữ nguyên bản nháp"], next:"S08", action:"Xem lối sống", points:["Phân biệt trường trống với không muốn công khai","Số ký tự và lựa chọn do server xác thực"] },
+        { id:"S08", group:0, title:"Lối sống", feature:"F05", type:"form", summary:"Các lựa chọn tùy chọn về lối sống.", intro:"Chỉ chọn điều bạn muốn chia sẻ.", items:["Cung hoàng đạo · chưa khai báo","Hút thuốc · chưa khai báo","Đồ uống có cồn · chưa khai báo"], next:"S09", action:"Xem luồng selfie", points:["Giá trị chưa khai không đồng nghĩa “không”","Cho phép xóa từng lựa chọn"] },
+        { id:"S09", group:0, title:"Hướng dẫn selfie", feature:"F02", type:"permission", summary:"Mục đích, consent và quyền camera trước khi chụp.", intro:"Bạn quyết định có tiếp tục hay không.", items:["Giải thích nơi sử dụng ảnh","Consent riêng, có thể từ chối","Không ảnh hưởng quyền chỉnh hồ sơ"], next:"S10", action:"Xem bước chụp", points:["Không gắn nhãn xác minh trước kết quả","Mục đích và lưu trữ còn cần chủ dự án chốt"] },
+        { id:"S10", group:0, title:"Chụp / xem lại selfie", feature:"F02", type:"camera", summary:"Camera, xem lại, chụp lại hoặc gửi ảnh.", intro:"Kiểm tra ảnh trước khi gửi.", items:["Khung xem camera","Chụp lại","Gửi để xử lý"], next:"S11", action:"Xem trạng thái", points:["Từ chối camera có đường thoát rõ","Preview không mở camera hoặc tải ảnh"] },
+        { id:"S11", group:0, title:"Trạng thái xác minh", feature:"F02", type:"status", summary:"Trạng thái chờ, đạt, từ chối hoặc lỗi.", intro:"Trạng thái chỉ phản ánh kết quả từ quy trình xác minh.", items:["Đang chờ xử lý","Đã duyệt mô phỏng · nếu đúng nguồn","Từ chối · lý do và bước tiếp theo","Lỗi tải · thử lại"], next:"S12", action:"Xem thiết lập vị trí", points:["Không hiện tích xanh như xác minh thật nếu là demo","Cung cấp đường xử lý khi bị từ chối"] },
+        { id:"S12", group:0, title:"Quyền vị trí", feature:"F06", type:"permission", summary:"Giải thích lợi ích, quyền từ chối và chọn khu vực.", intro:"Vị trí chỉ dùng theo lựa chọn của bạn.", items:["Cho phép vị trí thiết bị","Từ chối và tiếp tục bằng khu vực chọn tay","Mở cài đặt vị trí khi GPS lỗi"], next:"S13", action:"Xem Khám phá", points:["Không ép cấp quyền","Không hiển thị tọa độ chính xác của người khác"] },
+        { id:"S13", group:1, title:"Khám phá", feature:"F06–F07", type:"discovery", summary:"Hồ sơ, Like/Pass và trạng thái kết quả.", intro:"Gặp một người cùng nhịp với bạn.", items:["Hồ sơ minh họa · An, 24","Cà phê · Đi bộ · Nhiếp ảnh","Bỏ qua hoặc Thích bằng nút rõ ràng"], next:"S14", action:"Mở hồ sơ minh họa", points:["Hướng dẫn hoàn thiện hồ sơ khi chưa đủ điều kiện","Rỗng do bộ lọc/GPS không được giả thành lỗi"] },
+        { id:"S14", group:1, title:"Hồ sơ đối phương", feature:"F03–F05", type:"profile", summary:"Media, sở thích, lifestyle và giải thích badge.", intro:"Chỉ hiển thị nội dung được phép công khai.", items:["Ảnh hồ sơ · minh họa","Bio và mục đích","Sở thích và lối sống","Nguồn badge được giải thích"], next:"S15", action:"Mở bộ lọc", points:["Ẩn trường riêng tư hoặc chưa khai báo","Không suy luận thuộc tính nhạy cảm từ ảnh"] },
+        { id:"S15", group:1, title:"Bộ lọc cơ bản", feature:"F06", type:"form", summary:"Giới tính, tuổi và bán kính.", intro:"Điều chỉnh để tìm người phù hợp hơn.", fields:["Giới tính","Tuổi từ / đến","Bán kính"], items:["Bán kính dựa trên vị trí được đồng ý","Xóa bộ lọc","Bộ lọc quá hẹp có thể không có kết quả"], next:"S13", action:"Trở lại Khám phá", points:["Server áp dụng filter; UI không tự lọc giả","Tuổi đảo/bán kính sai cần báo lỗi field"] },
+        { id:"S16", group:1, title:"Match mới", feature:"F07", type:"match", summary:"Xác nhận match chỉ sau kết quả server.", intro:"Hai người cùng thích nhau.", items:["Lời chào đầu tiên","Tiếp tục khám phá"], next:"S18", action:"Xem hội thoại", points:["Không mở trạng thái match bằng timer","Có thể bỏ qua animation"] },
+        { id:"S17", group:1, title:"Kết nối / tin nhắn", feature:"F07–F09", type:"list", summary:"Danh sách kết nối, hội thoại và chưa đọc.", intro:"Những câu chuyện đang chờ bạn.", items:["An · “Cuối tuần mình đi cà phê nhé?”","Minh · “Bạn thích đọc sách gì?”","Chưa có kết nối · trạng thái rỗng"], next:"S18", action:"Mở hội thoại", points:["Phân trang và trạng thái chưa đọc","Không hiện người đã bị block hoặc match đã kết thúc"] },
+        { id:"S18", group:1, title:"Hội thoại", feature:"F09–F10", type:"chat", summary:"Tin nhắn, gửi/thất bại/thử lại và composer.", intro:"Bắt đầu bằng điều hai bạn cùng quan tâm.", items:["Tin nhắn văn bản","Đang gửi · đã gửi · thất bại","Chia sẻ vị trí của chính người gửi, có consent"], next:"S19", action:"Mở bộ chọn GIF", points:["Retry không tạo tin trùng","Mất mạng không xóa nội dung đang gõ"] },
+        { id:"S19", group:1, title:"Chọn GIF / sticker", feature:"F09", type:"catalog", summary:"Danh mục, tìm kiếm, xem trước và chọn gửi.", intro:"Chọn nội dung từ catalog được phép sử dụng.", items:["GIF · sticker · gần đây","Tìm kiếm","Preview trước khi gửi","Catalog rỗng hoặc nguồn không khả dụng"], next:"S20", action:"Xem chia sẻ vị trí", points:["Không tải URL tùy ý","Nhãn demo nếu catalog là dữ liệu mẫu"] },
+        { id:"S20", group:1, title:"Chia sẻ vị trí", feature:"F10", type:"location", summary:"Preview vị trí của người gửi, độ chính xác và consent.", intro:"Bạn chủ động chia sẻ một điểm tại thời điểm gửi.", items:["Vị trí gần đúng","Người nhận: match hiện tại","Chia sẻ / Hủy","Từ chối GPS vẫn tiếp tục chat"], next:"S21", action:"Xem menu hội thoại", points:["Không theo dõi nền hoặc lấy vị trí đối phương","Hủy không gửi dữ liệu"] },
+        { id:"S21", group:1, title:"Menu hội thoại", feature:"F08–F22", type:"menu", summary:"Đi tới kế hoạch, unmatch, block hoặc report.", intro:"Bạn có thể thay đổi kết nối bất cứ lúc nào.", items:["Xem kế hoạch hẹn","Hủy ghép đôi","Chặn người này","Báo cáo nội dung hoặc người dùng"], next:"S22", action:"Xem xác nhận unmatch", points:["Các hành động có xác nhận phù hợp","Không làm mất lịch sử trước phản hồi server"] },
+        { id:"S22", group:1, title:"Hủy ghép đôi", feature:"F08–F24", type:"confirm", summary:"Xác nhận, lý do tùy chọn và thông tin riêng tư.", intro:"Bạn có chắc muốn kết thúc kết nối này?", items:["Lý do tùy chọn, chỉ phục vụ xử lý riêng tư","Hủy thao tác","Xác nhận hủy ghép đôi"], next:"S34", action:"Xem trung tâm an toàn", points:["Không gửi tin sau khi server thu hồi quyền","Không tiết lộ lý do cho đối phương"] },
+        { id:"S23", group:2, title:"Tôi / hồ sơ của tôi", feature:"F03–F05", type:"profile", summary:"Xem hồ sơ, tiến độ hoàn thiện, xác minh và cài đặt.", intro:"Hồ sơ của bạn, theo cách bạn muốn chia sẻ.", items:["Linh · Hồ sơ minh họa","Thêm ảnh để xuất hiện trong Khám phá","Chỉnh bio và sở thích","Cài đặt quyền riêng tư"], next:"S24", action:"Xem sinh trắc học", points:["Trạng thái thiếu ảnh/bio có đường khắc phục","Không tự sửa dữ liệu tài khoản"] },
+        { id:"S24", group:2, title:"Sinh trắc học", feature:"F12", type:"settings", summary:"Bật/tắt sinh trắc, trạng thái thiết bị và fallback.", intro:"Sinh trắc học do thiết bị của bạn xử lý.", items:["Khả năng thiết bị","Bật sau đăng nhập hợp lệ và consent","Fallback đăng nhập khi không hỗ trợ","Tắt và xóa credential cục bộ"], next:"S25", action:"Xem bộ lọc nâng cao", points:["Không gửi mẫu sinh trắc lên server","Session vẫn chịu expiry/revocation"] },
+        { id:"S25", group:2, title:"Bộ lọc nâng cao", feature:"F13", type:"form", summary:"Quan hệ, con cái, chiều cao, học vấn, tôn giáo, quê.", intro:"Bộ lọc nâng cao có thể làm kết quả ít hơn.", items:["Mục đích quan hệ","Con cái và chiều cao","Học vấn, tôn giáo, quê quán","Trường chưa khai báo không mặc định khớp"], next:"S26", action:"Xem quiz tính cách", points:["Quyền lợi phải kiểm tra tại server","Không suy luận tôn giáo/nguồn gốc"] },
+        { id:"S26", group:2, title:"Trắc nghiệm tính cách", feature:"F14", type:"quiz", summary:"Giới thiệu quiz, câu hỏi, tiến độ và tạm dừng.", intro:"Bài khám phá tính cách tham khảo, không phải chẩn đoán.", items:["24 câu · ví dụ minh họa","Tiến độ và tiếp tục sau","Có thể tạm dừng"], next:"S27", action:"Xem kết quả minh họa", points:["Nội dung câu hỏi cần duyệt quyền sử dụng","Không tự nhận là bài MBTI chính thức"] },
+        { id:"S27", group:2, title:"Kết quả tính cách", feature:"F14", type:"result", summary:"Mã, mô tả, ẩn/hiện và làm lại.", intro:"Kết quả mang tính tham khảo.", items:["Mã kết quả · minh họa","Mô tả xu hướng","Ẩn kết quả khỏi hồ sơ","Làm lại bài"], next:"S28", action:"Xem kết nối âm nhạc", points:["Không phải công cụ chẩn đoán","Người dùng kiểm soát hiển thị"] },
+        { id:"S28", group:2, title:"Kết nối âm nhạc", feature:"F15", type:"integration", summary:"Consent, provider, kết nối hoặc ngắt.", intro:"Bạn chọn provider và quyền muốn cấp.", items:["Spotify · trạng thái cấu hình","Apple Music · trạng thái cấu hình","Nhập tay nếu chưa kết nối","Ngắt kết nối"], next:"S29", action:"Xem gu âm nhạc", points:["Không trình bày fixture như provider thật","Chỉ xin scope tối thiểu"] },
+        { id:"S29", group:2, title:"Gu âm nhạc", feature:"F15", type:"catalog", summary:"Nghệ sĩ, thể loại, tag và đồng bộ lại.", intro:"Chỉnh những gì bạn muốn xuất hiện trên hồ sơ.", items:["Nghệ sĩ yêu thích","Thể loại","Ẩn hoặc xóa tag","Đồng bộ lại khi được cấp quyền"], next:"S30", action:"Xem câu hỏi điều kiện", points:["Có thể chỉnh dữ liệu nhập tay","Ngắt provider thu hồi credential"] },
+        { id:"S30", group:2, title:"Tạo câu hỏi điều kiện", feature:"F16", type:"form", summary:"Chọn câu hỏi, đáp án và bật/tắt gate trước Like.", intro:"Một câu hỏi để bắt đầu đúng điều bạn quan tâm.", fields:["Câu hỏi từ danh mục","Đáp án riêng tư"], items:["Bật hoặc tắt câu hỏi","Đáp án không xuất hiện trong profile công khai"], next:"S31", action:"Xem trả lời trước Like", points:["Server xác thực câu trả lời hiện hành","Đổi câu hỏi cần tải cấu hình mới"] },
+        { id:"S31", group:2, title:"Trả lời trước Like", feature:"F16", type:"quiz", summary:"Câu hỏi, gửi đáp án và lỗi sai có thử lại.", intro:"Trả lời câu hỏi trước khi gửi lượt thích.", items:["Câu hỏi từ hồ sơ","Nhập câu trả lời","Phản hồi chung nếu chưa đúng"], next:"S13", action:"Trở lại Khám phá", points:["Không gửi đáp án đúng về client","Không dùng cờ passed tự khai"] },
+        { id:"S32", group:2, title:"Trò chơi phá băng", feature:"F17", type:"game", summary:"Mời, đồng ý, bỏ qua câu hoặc kết thúc trò chơi.", intro:"Chỉ bắt đầu khi cả hai cùng đồng ý.", items:["Truth or Dare · câu mẫu an toàn","Mời match","Đồng ý / Bỏ qua / Kết thúc"], next:"S18", action:"Trở lại hội thoại", points:["Tách biệt với chat AI cá nhân","Unmatch/block đóng phiên chơi"] },
+        { id:"S33", group:2, title:"Tâm trạng trong ngày", feature:"F18", type:"form", summary:"Chọn nhãn, thời hạn hiển thị và gỡ.", intro:"Chia sẻ tâm trạng nếu bạn muốn.", items:["Chọn nhãn có sẵn","Hết hạn theo giờ server","Gỡ hoặc đổi trước hạn"], next:"S23", action:"Trở lại hồ sơ", points:["Không hiển thị sau expiry","Không diễn giải thành trạng thái sức khỏe"] },
+        { id:"S34", group:3, title:"Trung tâm an toàn", feature:"F19–F22", type:"safety", summary:"Hướng dẫn, cảnh báo, blocklist và đường tới hỗ trợ.", intro:"Bạn luôn có lựa chọn để giữ an toàn.", items:["Báo cáo người hoặc nội dung","Danh sách đã chặn","Quyền riêng tư","SOS preview có nhãn mô phỏng"], next:"S35", action:"Xem cảnh báo nội dung", points:["Không tự ban người bằng một keyword","Không hứa SOS gọi cứu hộ"] },
+        { id:"S35", group:3, title:"Cảnh báo nội dung", feature:"F19", type:"warning", summary:"Ngữ cảnh, lựa chọn bỏ qua hoặc báo cáo.", intro:"Cảnh báo hỗ trợ bạn quyết định, không kết luận thay bạn.", items:["Lý do cảnh báo thử nghiệm","Tiếp tục đọc có chủ đích","Bỏ qua hoặc báo cáo"], next:"S36", action:"Xem từ khóa cá nhân", points:["Không gọi rule demo là AI hiểu ngữ cảnh","Không tự gửi thông tin ra ngoài"] },
+        { id:"S36", group:3, title:"Từ khóa cá nhân", feature:"F20", type:"settings", summary:"Thêm/xóa từ khóa, phạm vi và tác dụng.", intro:"Cá nhân hóa cách bạn xem nội dung.", items:["Từ khóa đang theo dõi","Thêm từ hoặc cụm từ","Phạm vi: chỉ tài khoản của bạn","Danh sách trống không chặn chat"], next:"S37", action:"Xem xử lý ảnh nhạy cảm", points:["Chỉ chủ sở hữu xem danh sách","Giải thích giới hạn dấu tiếng Việt"] },
+        { id:"S37", group:3, title:"Ảnh nhạy cảm", feature:"F21", type:"media", summary:"Ảnh làm mờ, lý do, báo cáo và mở xem theo policy.", intro:"Bạn chủ động chọn xem nội dung đang bị làm mờ.", items:["Ảnh preview bị che","Lý do/trạng thái kiểm tra","Mở xem có chủ đích","Báo cáo nếu cần"], next:"S38", action:"Xem chặn người", points:["Ảnh bị giữ không được phát URL gốc","Chính sách review/appeal cần được chốt"] },
+        { id:"S38", group:3, title:"Chặn người / liên hệ", feature:"F22", type:"settings", summary:"Chặn user, bỏ chặn hoặc chọn contact với consent.", intro:"Quản lý danh sách chặn của bạn.", items:["Chặn theo tài khoản","Bỏ chặn có xác nhận","Danh bạ chỉ đọc sau khi cấp quyền riêng","Không tải toàn bộ danh bạ ngầm"], next:"S39", action:"Xem gửi báo cáo", points:["Block có hiệu lực trên server","Unblock không tự nối lại match cũ"] },
+        { id:"S39", group:3, title:"Báo cáo", feature:"F19–F22", type:"report", summary:"Chọn lý do, bằng chứng tùy chọn và gửi báo cáo.", intro:"Chia sẻ điều đã xảy ra để đội ngũ xem xét.", fields:["Lý do báo cáo","Mô tả tùy chọn"], items:["Chọn nội dung liên quan","Không hiển thị danh tính người báo cáo","Mã tiếp nhận chỉ có sau phản hồi server"], next:"S40", action:"Xem đánh giá sau hẹn", points:["Không hiển thị thành công trước API","Báo cáo trùng có trạng thái phù hợp"] },
+        { id:"S40", group:3, title:"Đánh giá sau hẹn", feature:"F23", type:"review", summary:"Đúng giờ, giống ảnh, lịch sự; giải thích quyền riêng tư.", intro:"Chia sẻ phản hồi sau một cuộc hẹn đã kết thúc.", items:["Đúng giờ","Hồ sơ giống thực tế","Giao tiếp lịch sự","Có thể bỏ qua từng tiêu chí"], next:"S41", action:"Xem địa điểm gợi ý", points:["Chỉ người tham gia đủ điều kiện gửi","Không hứa ẩn danh tuyệt đối hoặc bảo đảm an toàn"] },
+        { id:"S41", group:4, title:"Địa điểm gợi ý", feature:"F25", type:"places", summary:"Danh sách hoặc bản đồ, khu vực trung gian và bộ lọc.", intro:"Chọn nơi công cộng phù hợp với cả hai.", items:["Danh sách / bản đồ","Khu vực gần giữa · minh họa","Lọc theo loại địa điểm","Không dùng tọa độ nhà riêng"], next:"S42", action:"Xem chi tiết địa điểm", points:["Dữ liệu mẫu có nhãn rõ","Không gọi địa điểm là an toàn tuyệt đối"] },
+        { id:"S42", group:4, title:"Chi tiết địa điểm", feature:"F25–F26", type:"places", summary:"Địa chỉ, giờ, thông tin cập nhật và voucher có điều kiện.", intro:"Kiểm tra thông tin trước khi thêm vào kế hoạch.", items:["Tên và địa chỉ · minh họa","Giờ hoạt động và nguồn cập nhật","Voucher mẫu · có điều kiện và hạn dùng"], next:"S43", action:"Xem đánh giá địa điểm", points:["Không giả đối tác hoặc ưu đãi thật","Thông tin có nguồn và thời điểm"] },
+        { id:"S43", group:4, title:"Đánh giá địa điểm", feature:"F26", type:"review", summary:"Đọc, thêm hoặc báo cáo đánh giá theo quyền.", intro:"Đánh giá trải nghiệm theo tiêu chí rõ ràng.", items:["Mức độ đông người","Nhân viên hỗ trợ","Nguồn và thời điểm","Báo cáo nội dung không phù hợp"], next:"S44", action:"Tạo kế hoạch hẹn", points:["Chống gửi trùng và lạm dụng","Không gọi nơi này được bảo đảm an toàn"] },
+        { id:"S44", group:4, title:"Kế hoạch hẹn", feature:"F27", type:"date", summary:"Người tham gia, giờ, địa điểm, ghi chú, sửa/hủy.", intro:"Thống nhất kế hoạch với người bạn đang kết nối.", fields:["Ngày và giờ · có timezone","Địa điểm","Ghi chú chỉ chia sẻ khi chọn"], items:["Đề xuất / chấp nhận / hủy","Sửa kế hoạch theo quyền"], next:"S45", action:"Xem preview chia sẻ", points:["Quyền chỉ dành cho match tham gia","Sửa/hủy phải được server xác nhận"] },
+        { id:"S45", group:4, title:"Chia sẻ kế hoạch", feature:"F27", type:"share", summary:"Preview nội dung và mở system share sheet khi xác nhận.", intro:"Bạn chọn rõ nội dung và người nhận.", items:["Thời gian và địa điểm đã chọn","Thông tin tối thiểu cần chia sẻ","Chia sẻ qua sheet của hệ điều hành","Hủy không được ghi là đã gửi"], next:"S46", action:"Xem SOS preview", points:["Không tự gửi SMS/email","Link nếu có cần TTL và thu hồi"] },
+        { id:"S46", group:4, title:"SOS", feature:"F28", type:"sos", summary:"Xác nhận, vị trí tùy chọn, người nhận và trạng thái gửi.", intro:"Đây là bản xem trước quy trình an toàn.", items:["MÔ PHỎNG · không gọi cứu hộ","Xem lại thông tin trước khi rời app","Chọn chia sẻ vị trí nếu được cấp quyền","Không ghi đã gửi nếu chưa có xác nhận thực"], next:"S47", action:"Xem gợi ý mở lời", points:["Không tự gửi hoặc gọi khi mở màn","Không hứa cơ quan chức năng đã nhận"] },
+        { id:"S47", group:5, title:"AI gợi ý mở lời", feature:"F29", type:"ai", summary:"Điểm chung và bản nháp do user chọn/sửa, không tự gửi.", intro:"Một vài gợi ý để bạn tự bắt đầu cuộc trò chuyện.", items:["Điểm chung từ hồ sơ được phép","Ba bản nháp · nội dung minh họa","Chỉnh sửa / bỏ qua / tự gửi trong chat"], next:"S48", action:"Xem trợ lý chat", points:["Demo template không phải model thật","Không tự gửi tin"] },
+        { id:"S48", group:5, title:"AI trợ lý chat", feature:"F30", type:"ai", summary:"Consent context, gợi ý, dùng hoặc bỏ.", intro:"Chọn đoạn hội thoại bạn đồng ý dùng làm ngữ cảnh.", items:["Xem trước dữ liệu sẽ dùng","Ẩn vị trí và thông tin nhạy cảm","Dùng gợi ý hoặc tiếp tục chat thủ công"], next:"S49", action:"Xem luyện tập với AI", points:["Không đọc chat của match khác","Timeout/quota không chặn chat thường"] },
+        { id:"S49", group:5, title:"Luyện tập với AI", feature:"F31", type:"chat", summary:"Phòng luyện tập riêng, persona hư cấu, xóa phiên.", intro:"Thực hành trong không gian tách biệt với kết nối thật.", items:["ĐANG MÔ PHỎNG · persona hư cấu","Không tạo match hoặc gửi cho người thật","Xóa phiên luyện tập"], next:"S50", action:"Xem Explore chủ đề", points:["Nhãn AI/demo luôn nhìn thấy","Phiên luyện tập không lẫn vào inbox"] },
+        { id:"S50", group:5, title:"Explore chủ đề", feature:"F32", type:"explore", summary:"Chủ đề, nhạc, tính cách và kết quả có phân trang.", intro:"Tìm người qua những điều bạn quan tâm.", items:["Chủ đề · sách, âm nhạc, du lịch","Chế độ nhạc và tính cách khi có consent","Kết quả dùng cùng safety và visibility policy"], next:"S51", action:"Xem tìm Vibe", points:["Thiếu dữ liệu có hướng dẫn","Không bypass block/tuổi/quyền riêng tư"] },
+        { id:"S51", group:5, title:"Tìm Vibe", feature:"F33", type:"explore", summary:"Chọn năng lượng/phong cách, xem kết quả hoặc xóa lọc.", intro:"Chọn điều bạn đang tìm, không suy luận thay bạn.", items:["Thư giãn","Năng động","Thích khám phá","Xóa lọc và giải thích kết quả rỗng"], next:"S52", action:"Xem Boost", points:["Taxonomy demo có nhãn","Không suy luận tâm trạng sức khỏe"] },
+        { id:"S52", group:6, title:"Boost / Super Boost", feature:"F34", type:"plan", summary:"Quyền, thời hạn, trạng thái kích hoạt và lịch sử.", intro:"Xem quyền lợi và thời gian áp dụng.", items:["Boost · mô phỏng","Super Boost · mô phỏng","Bắt đầu / hết hạn theo thời gian server","Không cam kết có thêm match"], next:"S53", action:"Xem Plus và Gold", points:["Không thu tiền trong demo","Quota/expiry phải do server kiểm tra"] },
+        { id:"S53", group:6, title:"So sánh Plus / Gold", feature:"F35–F36", type:"plan", summary:"So sánh quyền lợi, chu kỳ và trạng thái mua/khôi phục demo.", intro:"So sánh quyền trước khi chọn.", items:["Plus · quyền lợi theo entitlement","Gold · curated picks và quyền mở rộng","Thanh toán · mô phỏng, không thu tiền","Mua pending / hủy / lỗi / khôi phục"], next:"S54", action:"Xem lượt thích", points:["Không có giao dịch thật trong preview","Không mở quyền chỉ bằng đổi badge client"] },
+        { id:"S54", group:6, title:"Lượt thích / lựa chọn", feature:"F36", type:"list", summary:"Lượt thích đã gửi và curated picks theo quyền.", intro:"Danh sách chỉ hiển thị hồ sơ bạn có quyền xem.", items:["Đã gửi lượt thích","Curated picks · trạng thái entitlement","Super Like · quota do server xác nhận","Ẩn profile đã block hoặc bị thu hồi quyền"], next:"S55", action:"Xem quyền Plus", points:["Không tiết lộ hồ sơ bị block/ẩn","Server kiểm tra entitlement"] },
+        { id:"S55", group:6, title:"Quyền Plus", feature:"F35", type:"settings", summary:"Undo, incognito, giới hạn Like và quảng cáo.", intro:"Quản lý quyền Plus khi gói còn hiệu lực.", items:["Undo · theo quota","Ẩn danh · không vượt qua block","Giới hạn Like","Không quảng cáo · mô phỏng"], next:"S56", action:"Xem lịch hẹn trong chat", points:["Hết hạn phải thu hồi quyền","UI không tự mở khóa tính năng"] },
+        { id:"S56", group:6, title:"Lịch hẹn trong chat", feature:"F37", type:"date", summary:"Đề xuất, nhận/từ chối, xung đột và timezone.", intro:"Đề xuất một thời điểm để hai bạn cùng xác nhận.", fields:["Ngày và giờ · timezone","Địa điểm hoặc phương án gặp"], items:["Đề xuất","Chấp nhận / từ chối","Đổi lịch hoặc hủy","Trạng thái đồng bộ riêng"], next:"S57", action:"Xem đồng bộ lịch", points:["Chỉ match active mới có quyền","Retry không tạo lịch trùng"] },
+        { id:"S57", group:6, title:"Đồng bộ lịch", feature:"F37", type:"integration", summary:"Provider, consent, lịch đích và ngắt kết nối.", intro:"Chọn lịch và cấp quyền cần thiết.", items:["Google Calendar · cấu hình thực tế","Apple Calendar · theo khả năng thiết bị","Xuất một chiều / đồng bộ hai chiều phải ghi rõ","Ngắt quyền bất cứ lúc nào"], next:"S58", action:"Xem cài đặt", points:["Không gọi export một chiều là sync hai chiều","Lịch nội bộ vẫn giữ khi provider lỗi"] },
+        { id:"S58", group:7, title:"Cài đặt & quyền riêng tư", feature:"F01–F37", type:"settings", summary:"Theme, session, permissions, tài khoản và đăng xuất.", intro:"Điều chỉnh ứng dụng theo lựa chọn của bạn.", items:["Giao diện: theo thiết bị / sáng / tối","Quyền vị trí và thông báo","Phiên đăng nhập và tài khoản","Đăng xuất có xác nhận"], next:"S59", action:"Xem trạng thái hạn chế", points:["Theme lưu trên máy, tách session","Lỗi revoke cần thông báo rõ"] },
+        { id:"S59", group:7, title:"Trạng thái bị hạn chế", feature:"F21", type:"status", summary:"Lý do, phạm vi ảnh hưởng và khiếu nại nếu được chốt.", intro:"Thông tin về trạng thái tài khoản của bạn.", items:["Phạm vi tính năng bị ảnh hưởng","Nguồn quyết định và thời gian","Kênh khiếu nại nếu policy hỗ trợ","Không suy ra ban vĩnh viễn từ một keyword"], next:"S60", action:"Xem công cụ demo", points:["Policy ban/appeal còn cần quyết định","Thông báo không tiết lộ dữ liệu người báo cáo"] },
+        { id:"S60", group:7, title:"Công cụ demo BE", feature:"Dev-only", type:"devtools", summary:"Fixture, log request đã che bí mật và thao tác dev có xác nhận.", intro:"Chỉ dành cho development; không xuất hiện trong sản phẩm.", items:["Chọn fixture test có nhãn","Log request đã che token/secret","Reset dev cần xác nhận rõ phạm vi","Không có reset dữ liệu thật trong prototype"], next:"S01", action:"Quay về chào mừng", points:["Ẩn khỏi build production","Không bao giờ in credential hoặc token"] },
+      ];
 
-const brandHost=document.querySelector('.brand-motion');
-const brandPoster=brandHost.querySelector('img');
-if(motionQuery.matches)brandPoster.src='../../apps/mobile/assets/brand/gap-wordmark-poster.png?v=d19-132';
-const brandPlayer=document.querySelector('#brandPlayer');
-fetch('../../apps/mobile/assets/brand/gap-wordmark.json?v=d19-132').then(response=>{if(!response.ok)throw new Error('Logo animation unavailable');return response.json()}).then(data=>{
- const animation=lottie.loadAnimation({container:brandPlayer,renderer:'svg',loop:false,autoplay:false,animationData:data,rendererSettings:{preserveAspectRatio:'xMidYMid meet'}});
- window.gapMotion=animation;
- animation.addEventListener('DOMLoaded',()=>{brandHost.classList.add('loaded');if(motionQuery.matches)animation.goToAndStop(animation.totalFrames-1,true);else if(current==='welcome')animation.goToAndPlay(0,true)});
- motionQuery.addEventListener('change',()=>{if(motionQuery.matches)animation.goToAndStop(animation.totalFrames-1,true);else if(current==='welcome')animation.goToAndPlay(0,true)});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)animation.pause();else if(current==='welcome'&&!motionQuery.matches)animation.play()});
-}).catch(()=>{brandPlayer.hidden=true;brandPoster.src='../../apps/mobile/assets/brand/gap-wordmark-poster.png?v=d19-132'});
-</script></body></html>
+      const stateCopy = {
+        default: null,
+        loading: ["Đang tải", "Đây là trạng thái minh họa. Prototype không gửi request."],
+        empty: ["Chưa có dữ liệu", "Hiển thị hướng đi tiếp theo mà không tạo nội dung giả."],
+        error: ["Chưa thể hoàn tất", "Giữ input và cho phép thử lại sau khi có kết nối."],
+        offline: ["Đang ngoại tuyến", "Không gửi thay đổi; nếu có dữ liệu lưu gần nhất, ghi rõ thời điểm."],
+        denied: ["Chưa có quyền", "Bạn có thể mở cài đặt hoặc tiếp tục bằng lựa chọn khác khi được hỗ trợ."],
+      };
+      const navigation = document.getElementById("screenNavigation");
+      const content = document.getElementById("mobileContent");
+      const search = document.getElementById("screenSearch");
+      const stateChoice = document.getElementById("stateChoice");
+      let activeId = "S01";
+      let toastTimer;
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+        })[char]);
+      }
+
+      function groupFor(screen) {
+        return groups[screen.group];
+      }
+
+      function renderNavigation(filter = "") {
+        const query = filter.trim().toLocaleLowerCase("vi");
+        let visibleCount = 0;
+        navigation.innerHTML = groups.map((group, groupIndex) => {
+          const entries = screens.filter(screen => screen.group === groupIndex &&
+            (!query || `${screen.id} ${screen.title} ${screen.summary} ${screen.feature}`.toLocaleLowerCase("vi").includes(query)));
+          if (!entries.length) return "";
+          visibleCount += entries.length;
+          return `<section class="group">
+            <button type="button" class="group-title" aria-expanded="true">
+              <span>${escapeHtml(group.name)}</span><span class="group-count">${entries.length} màn</span>
+            </button>
+            <div class="screen-list">${entries.map(screen => `
+              <button type="button" class="screen-link" data-screen="${screen.id}" aria-current="${screen.id === activeId ? "page" : "false"}">
+                <span class="screen-id">${screen.id}</span><span>${escapeHtml(screen.title)}</span>
+              </button>`).join("")}</div>
+          </section>`;
+        }).join("");
+        document.getElementById("emptySearch").style.display = visibleCount ? "none" : "block";
+        navigation.querySelectorAll("[data-screen]").forEach(button => {
+          button.addEventListener("click", () => showScreen(button.dataset.screen));
+        });
+        navigation.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+      }
+
+      function renderVisual(screen) {
+        if (screen.type === "welcome") {
+          return `<div class="hero"><div class="hero-copy">Gieo lời<br>chào.</div>
+            <img src="../../apps/mobile/assets/brand/mam-welcome.png" alt="Mầm, minh họa thương hiệu">
+            <div class="speech">Mình là Mầm. Gặp nhau theo nhịp của bạn nhé?</div></div>`;
+        }
+        if (screen.type === "discovery" || screen.type === "profile") {
+          return `<article class="solid-card"><div class="profile-art"><span class="photo-caption">HỒ SƠ MINH HỌA</span></div>
+            <p class="profile-name">${screen.type === "discovery" ? "An, 24" : "Linh · hồ sơ mẫu"}</p>
+            <p class="micro">${screen.type === "discovery" ? "Hà Nội · Tìm mối quan hệ lâu dài" : "Cứ là bạn, theo cách riêng."}</p>
+            <div class="chip-row"><span class="chip">Cà phê</span><span class="chip">Đi bộ</span><span class="chip">Nhiếp ảnh</span></div>
+            <p class="micro">Ảnh và dữ liệu ở đây chỉ minh họa bố cục.</p></article>`;
+        }
+        if (screen.type === "chat") {
+          return `<div class="solid-card"><p class="micro" style="text-align:center">HÔM NAY · 10:24</p>
+            <div class="chat-bubble">Chào bạn! Mình cũng thích tìm những quán cà phê nhỏ.</div>
+            <div class="chat-bubble mine">Vậy là có ngay một điểm chung rồi.</div>
+            <div class="chat-bubble">Cuối tuần đi cà phê nhé?</div>
+            <div class="field-box">Gieo một lời chào…</div></div>`;
+        }
+        if (screen.type === "match") {
+          return `<div class="hero"><div class="hero-copy">Cùng<br>thích nhau.</div><img src="../../apps/mobile/assets/brand/mam-celebrate.png" alt="Mầm chúc mừng, minh họa"></div>`;
+        }
+        if (screen.type === "safety" || screen.type === "sos") {
+          return `<div class="solid-card"><div class="avatar">!</div><p class="mini-heading">${screen.type === "sos" ? "MÔ PHỎNG" : "Bạn luôn có lựa chọn"}</p><p class="micro">${screen.type === "sos" ? "Không gửi SOS hoặc gọi cứu hộ từ preview." : "Kiểm soát kết nối, báo cáo và quyền riêng tư."}</p></div>`;
+        }
+        if (screen.type === "places" || screen.type === "date") {
+          return `<div class="solid-card"><div class="field-box" style="min-height:92px;display:grid;place-items:center;background:linear-gradient(135deg,#e7eee6,#f6e8df)">BẢN ĐỒ / KẾ HOẠCH · MINH HỌA</div></div>`;
+        }
+        if (screen.type === "camera") {
+          return `<div class="solid-card"><div class="field-box" style="height:175px;display:grid;place-items:center;background:#29252e;color:#fff">CAMERA PREVIEW · KHÔNG MỞ CAMERA</div></div>`;
+        }
+        if (screen.type === "media") {
+          return `<div class="solid-card"><div class="chip-row">${Array.from({ length: 6 }, (_, index) => `<span class="choice-mark" aria-hidden="true" style="width:58px;height:68px;border-radius:12px;background:${index === 0 ? "linear-gradient(140deg,#f3d9d3,#dfd7e8)" : "var(--surface-soft)"}"></span>`).join("")}</div><p class="micro">0–9 mục · ảnh/video do người dùng chọn</p></div>`;
+        }
+        return "";
+      }
+
+      function renderItems(screen) {
+        if (!screen.items?.length) return "";
+        const heading = screen.type === "chat" ? "" : `<h3 class="mini-heading">Nội dung chính</h3>`;
+        if (["list", "catalog", "places", "explore", "settings", "safety", "plan", "integration", "devtools", "review", "result", "status", "warning", "game", "share", "report", "confirm", "permission", "location", "quiz", "camera"].includes(screen.type)) {
+          return `${heading}<div class="solid-card">${screen.items.map((item, index) => `<div class="mini-row"><span class="avatar">${index === 0 ? "•" : String(index + 1).padStart(2, "0")}</span><div class="row-copy"><strong>${escapeHtml(item)}</strong><span>${index === 0 ? "Thông tin minh họa · xem trạng thái" : "Tùy chọn / trạng thái theo contract"}</span></div></div>`).join("")}</div>`;
+        }
+        return `${heading}${screen.items.map((item, index) => `<div class="choice"><span class="choice-mark ${screen.type === "form" || screen.type === "auth" ? "round" : ""}"></span><span>${escapeHtml(item)}</span></div>`).join("")}`;
+      }
+
+      function renderFields(screen) {
+        if (!screen.fields?.length) return "";
+        return `<div class="solid-card"><h3 class="mini-heading">Thông tin</h3>${screen.fields.map((field, index) => `<label class="field">${escapeHtml(field)}<span class="field-box">${index === 0 ? "Nhập hoặc chọn…" : "Chưa chọn"}</span></label>`).join("")}</div>`;
+      }
+
+      function renderState(state) {
+        const message = stateCopy[state];
+        if (!message) return "";
+        return `<div class="state-notice" data-state="${state}" role="status"><strong>${escapeHtml(message[0])}</strong>${escapeHtml(message[1])}</div>`;
+      }
+
+      function renderScreen(screen) {
+        const state = stateChoice.value;
+        const tab = screen.group === 1 ? "connect" : screen.group === 4 || screen.group === 6 ? "dates" : screen.group === 2 || screen.group === 3 || screen.group === 7 ? "me" : "discover";
+        const emptyState = state === "empty";
+        const deniedLocation = state === "denied" && ["S13", "S41"].includes(screen.id);
+        document.querySelectorAll("[data-tab]").forEach(button => {
+          button.setAttribute("aria-current", button.dataset.tab === tab ? "page" : "false");
+        });
+        const isWelcome = screen.id === "S01";
+        document.getElementById("appbarCaption").textContent = isWelcome ? "Một kết nối cùng nhịp" : screen.feature;
+        document.getElementById("screenCount").textContent = `${screen.id} / 60`;
+        document.getElementById("reviewTitle").textContent = `${screen.id} · ${screen.title}`;
+        document.getElementById("reviewSummary").textContent = screen.summary;
+        document.getElementById("featureTag").textContent = `${screen.feature} · ${groupFor(screen).name.split(" · ")[1]}`;
+        document.getElementById("reviewPoints").innerHTML = screen.points.map(point => `<li>${escapeHtml(point)}</li>`).join("");
+        content.innerHTML = `
+          ${renderState(state)}
+          <div class="route-label"><span class="route-id">${screen.id} · ${escapeHtml(screen.feature)}</span><span class="tag">VISUAL ĐÃ DUYỆT</span></div>
+          <h2 class="screen-title">${escapeHtml(screen.title)}</h2>
+          <p class="screen-subtitle">${escapeHtml(screen.intro)}</p>
+          ${emptyState || deniedLocation
+            ? `<div class="solid-card"><div class="avatar">—</div><h3 class="mini-heading">${deniedLocation ? "Chưa chọn khu vực" : "Chưa có nội dung"}</h3><p class="micro">${deniedLocation ? "Không hiển thị hồ sơ cho tới khi bạn cấp quyền vị trí hoặc tự chọn khu vực." : "Đây là biến thể rỗng để review. Không có dữ liệu hoặc thao tác thành công nào được tạo."}</p></div>`
+            : `${renderVisual(screen)}${renderFields(screen)}${renderItems(screen)}`}
+          <div class="notice ${screen.type === "sos" || screen.type === "plan" || screen.type === "ai" ? "" : "info"}">${escapeHtml(screen.summary)} Prototype chỉ minh họa UI; không gọi API, camera, provider, lịch hoặc dịch vụ ngoài.</div>
+          <div class="action-row">
+            ${screen.next ? `<button type="button" class="action primary" data-next="${screen.next}">${escapeHtml(screen.action)}</button>` : `<button type="button" class="action primary" data-preview-action>Thao tác trong prototype</button>`}
+            <button type="button" class="action" data-preview-action>Đóng / quay lại</button>
+          </div>
+          <p class="prototype-note">Bản xem trước S01–S60 · không lưu dữ liệu · không đại diện cho trạng thái triển khai BE.</p>`;
+        content.querySelectorAll("[data-next]").forEach(button => {
+          button.addEventListener("click", () => showScreen(button.dataset.next));
+        });
+        content.querySelectorAll("[data-preview-action]").forEach(button => {
+          button.addEventListener("click", () => showToast("Prototype chỉ trình bày giao diện; không có thao tác gửi hoặc lưu dữ liệu."));
+        });
+        document.querySelectorAll("[data-screen]").forEach(button => {
+          button.setAttribute("aria-current", button.dataset.screen === screen.id ? "page" : "false");
+        });
+        content.scrollTop = 0;
+      }
+
+      function showScreen(id) {
+        const screen = screens.find(item => item.id === id);
+        if (!screen) return;
+        activeId = id;
+        renderNavigation(search.value);
+        renderScreen(screen);
+        history.replaceState(null, "", `#${id.toLowerCase()}`);
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3500);
+      }
+
+      navigation.addEventListener("click", event => {
+        const heading = event.target.closest(".group-title");
+        if (!heading) return;
+        const list = heading.nextElementSibling;
+        const expanded = heading.getAttribute("aria-expanded") === "true";
+        heading.setAttribute("aria-expanded", String(!expanded));
+        list.hidden = expanded;
+      });
+      search.addEventListener("input", () => renderNavigation(search.value));
+      stateChoice.addEventListener("change", () => renderScreen(screens.find(item => item.id === activeId)));
+      document.querySelectorAll("[data-theme-choice]").forEach(button => {
+        button.addEventListener("click", () => {
+          const theme = button.dataset.themeChoice;
+          const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          document.body.dataset.theme = theme === "device" ? (prefersDark ? "dark" : "light") : theme;
+          document.querySelectorAll("[data-theme-choice]").forEach(choice => choice.setAttribute("aria-pressed", String(choice === button)));
+        });
+      });
+      document.getElementById("largeType").addEventListener("change", event => {
+        document.body.dataset.largeType = String(event.target.checked);
+      });
+      document.getElementById("lessGlass").addEventListener("change", event => {
+        document.body.dataset.reducedTransparency = String(event.target.checked);
+      });
+      document.getElementById("lessMotion").addEventListener("change", event => {
+        document.body.dataset.motion = event.target.checked ? "reduced" : "full";
+      });
+      document.querySelectorAll("[data-tab]").forEach(button => {
+        button.addEventListener("click", () => {
+          const targetId = { discover: "S13", connect: "S17", dates: "S41", me: "S23" }[button.dataset.tab];
+          if (targetId) showScreen(targetId);
+        });
+      });
+
+      const initial = /^#s\d{2}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : "S01";
+      renderNavigation();
+      showScreen(screens.some(screen => screen.id === initial) ? initial : "S01");
+      if (screens.length !== 60) {
+        document.getElementById("screenCount").textContent = `Lỗi inventory: ${screens.length} màn`;
+      }
+    </script>
+  </body>
+</html>

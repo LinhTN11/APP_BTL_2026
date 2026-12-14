@@ -1,14 +1,14 @@
 import React from 'react';
 import { Alert, AppState, Text, type AppStateStatus } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { Api, type Profile } from '../src/api';
-import { EmptyState } from '../src/Brand';
-import { currentLocation } from '../src/location';
-import Discover from '../src/screens/Discover';
-import MyProfile from '../src/screens/MyProfile';
-import { Button, Field } from '../src/ui';
+import { Api, type Profile } from '../src/shared/api';
+import { EmptyState } from '../src/shared/brand';
+import { currentLocation } from '../src/shared/services/location';
+import Discover from '../src/features/discovery/Discover';
+import MyProfile from '../src/features/profile/MyProfile';
+import { Button, Field } from '../src/shared/ui';
 
-jest.mock('../src/location', () => ({
+jest.mock('../src/shared/services/location', () => ({
   currentLocation: jest.fn(),
   openLocationSettings: jest.fn().mockResolvedValue(undefined),
 }));

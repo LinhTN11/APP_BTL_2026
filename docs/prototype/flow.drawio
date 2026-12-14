@@ -1,57 +1,68 @@
-<?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" version="24.7.17">
-  <diagram id="core-v01" name="v0.1 — Core review">
-    <mxGraphModel dx="1400" dy="1300" grid="1" gridSize="8" page="1" pageWidth="1400" pageHeight="1300">
+  <diagram id="full-v02" name="v0.2 — S01–S60">
+    <mxGraphModel dx="1680" dy="1030" grid="1" gridSize="8" page="1" pageWidth="1680" pageHeight="1030">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="welcome" value="S01–S04 · Chào mừng&#10;&#10;Gặp · Dành cho người 18+&#10;&#10;Bắt đầu khám phá&#10;Tôi đã có tài khoản&#10;&#10;Đồng ý → Auth → Profile" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="40" y="112" width="250" height="400" />
+        <mxCell id="heading" value="GẶP · FULL APP SCREEN MAP&#10;VISUAL ĐÃ DUYỆT D27 · S01–S60 · 02/12/2026" style="text;html=0;align=left;verticalAlign=top;fontFamily=Helvetica;fontSize=22;fontStyle=1;fontColor=#38263D;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="48" y="24" width="1000" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="discover" value="S13–S14 · Khám phá&#10;&#10;Linh, 24 · Cà phê · Triển lãm&#10;&#10;Xem hồ sơ&#10;Bỏ qua  |  Thích&#10;&#10;Ảnh là nội dung; control nổi" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="350" y="112" width="250" height="400" />
+        <mxCell id="note" value="Các nhóm thể hiện luồng và inventory; mở prototype index.html để xem từng screen và state. Mọi hành động trong preview chỉ đổi màn, không gọi API hoặc gửi dữ liệu." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFF4E5;strokeColor=#E8D8B8;fontFamily=Helvetica;fontSize=12;fontColor=#62491D;align=left;spacing=12;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="22" width="552" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="filter" value="S15 · Bộ lọc&#10;&#10;Tuổi · Khoảng cách · Giới tính&#10;&#10;Độ tuổi 18–28&#10;Bán kính 15 km&#10;Áp dụng&#10;&#10;Sheet, có hủy và reset" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="660" y="112" width="250" height="400" />
+        <mxCell id="auth" value="01 · KHỞI TẠO &amp; XÁC MINH&#10;S01 Chào mừng · S02 Chọn đăng nhập&#10;S03 Số điện thoại · S04 OTP&#10;S05 Hồ sơ · S06 Media&#10;S07 Bio/mục đích · S08 Lối sống&#10;S09 Hướng dẫn selfie · S10 Chụp selfie&#10;S11 Trạng thái xác minh · S12 Vị trí" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#D9C6CE;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="48" y="132" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="match" value="S16 · Match mới&#10;&#10;Hai người cùng thích nhau&#10;&#10;Gửi lời chào&#10;Tiếp tục khám phá&#10;&#10;Chỉ sau xác nhận từ server" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="970" y="112" width="250" height="400" />
+        <mxCell id="discovery" value="02 · KHÁM PHÁ &amp; KẾT NỐI&#10;S13 Khám phá · S14 Hồ sơ đối phương&#10;S15 Bộ lọc · S16 Match mới&#10;S17 Kết nối/tin nhắn · S18 Hội thoại&#10;S19 GIF/sticker · S20 Vị trí&#10;S21 Menu hội thoại · S22 Hủy ghép đôi" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#D9C6CE;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="448" y="132" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="profile" value="S23 · Tôi&#10;&#10;Minh, 25 · Chưa xác minh&#10;&#10;Chỉnh hồ sơ&#10;Sở thích / Xác minh&#10;Plus · Gold&#10;&#10;Settings và quyền riêng tư" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="40" y="642" width="250" height="400" />
+        <mxCell id="profile" value="03 · HỒ SƠ &amp; SỞ THÍCH&#10;S23 Tôi · S24 Sinh trắc học&#10;S25 Bộ lọc nâng cao · S26 Quiz&#10;S27 Kết quả · S28 Kết nối nhạc&#10;S29 Gu nhạc · S30 Câu hỏi điều kiện&#10;S31 Trả lời trước Like · S32 Trò chơi&#10;S33 Tâm trạng trong ngày" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#D9C6CE;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="848" y="132" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="chat" value="S17–S22 · Kết nối&#10;&#10;Linh · Hội thoại&#10;&#10;Nhắn tin / GIF / Sticker&#10;Lên kế hoạch&#10;Nhập tin nhắn → Gửi&#10;&#10;Thất bại / retry / unmatch" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="350" y="642" width="250" height="400" />
+        <mxCell id="safety" value="04 · AN TOÀN &amp; TIN CẬY&#10;S34 Trung tâm an toàn · S35 Cảnh báo&#10;S36 Từ khóa cá nhân · S37 Ảnh nhạy cảm&#10;S38 Chặn người/liên hệ&#10;S39 Báo cáo · S40 Review sau hẹn&#10;&#10;Không tự ban từ một keyword.&#10;SOS luôn thể hiện trạng thái mô phỏng." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFF8F6;strokeColor=#E6C7CC;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1248" y="132" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="dates" value="S41–S46 · Hẹn hò&#10;&#10;Kế hoạch cùng Linh&#10;&#10;Địa điểm / Thời gian&#10;Xem nội dung chia sẻ&#10;Trung tâm an toàn&#10;&#10;GPS/Share/SOS có đồng ý" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="660" y="642" width="250" height="400" />
+        <mxCell id="dates" value="05 · ĐỊA ĐIỂM &amp; HẸN HÒ&#10;S41 Địa điểm gợi ý · S42 Chi tiết&#10;S43 Review địa điểm · S44 Kế hoạch&#10;S45 Chia sẻ kế hoạch · S46 SOS&#10;&#10;Consent trước vị trí và chia sẻ.&#10;Không tự gửi tin hoặc gọi cứu hộ." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#D9C6CE;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="48" y="574" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="safety" value="S34–S39 · An toàn&#10;&#10;Bạn luôn có quyền lựa chọn&#10;&#10;Báo cáo / Chặn&#10;Từ khóa cá nhân&#10;SOS mô phỏng&#10;&#10;Không cam kết cứu hộ thật" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#AAAAAA;fontColor=#333333;fontFamily=Helvetica;fontSize=15;align=left;verticalAlign=top;spacing=18;arcSize=10;" vertex="1" parent="1">
-          <mxGeometry as="geometry" x="970" y="642" width="250" height="400" />
+        <mxCell id="ai" value="06 · AI &amp; KHÁM PHÁ NÂNG CAO&#10;S47 AI gợi ý mở lời · S48 Trợ lý chat&#10;S49 Luyện tập với AI · S50 Explore&#10;S51 Tìm Vibe&#10;&#10;Mọi gợi ý là bản nháp.&#10;Không tự gửi hoặc giả provider thật." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#D9C6CE;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="448" y="574" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="edge0" value="Đăng nhập + hồ sơ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="welcome" target="discover">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="plans" value="07 · GÓI &amp; LỊCH&#10;S52 Boost/Super Boost · S53 Plus/Gold&#10;S54 Lượt thích · S55 Quyền Plus&#10;S56 Lịch hẹn trong chat&#10;S57 Đồng bộ lịch&#10;&#10;Thanh toán trả phí mô phỏng.&#10;Phân biệt export và sync hai chiều." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#D9C6CE;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="848" y="574" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="edge1" value="Bộ lọc" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="discover" target="filter">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="settings" value="08 · CÀI ĐẶT &amp; CÔNG CỤ&#10;S58 Cài đặt/quyền riêng tư&#10;S59 Trạng thái bị hạn chế&#10;S60 Công cụ demo BE (development only)&#10;&#10;Fixture/log phải che bí mật.&#10;Không có reset dữ liệu thật." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#D9C6CE;fontFamily=Helvetica;fontSize=13;fontColor=#302A33;align=left;verticalAlign=top;spacing=16;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1248" y="574" width="360" height="320" as="geometry" />
         </mxCell>
-        <mxCell id="edge2" value="Áp dụng / Hủy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="filter" target="discover">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="edge-auth-discovery" value="Đăng nhập / hồ sơ sẵn sàng" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="auth" target="discovery">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edge3" value="Thích hai chiều" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="discover" target="match">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="edge-discovery-profile" value="Xem / chỉnh hồ sơ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="discovery" target="profile">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edge4" value="Lời chào" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="match" target="chat">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="edge-discovery-safety" value="Menu chat / report / block" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="discovery" target="safety">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="1028" y="500" /><mxPoint x="1428" y="500" /></Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge5" value="Lên kế hoạch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="chat" target="dates">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="edge-discovery-dates" value="Match → kế hoạch hẹn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="discovery" target="dates">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="628" y="500" /><mxPoint x="228" y="500" /></Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge6" value="An toàn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="dates" target="safety">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="edge-dates-safety" value="SOS preview" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="dates" target="safety">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="228" y="950" /><mxPoint x="1428" y="950" /></Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="edge7" value="Trung tâm an toàn" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#777777;fontColor=#555555;fontSize=11;" edge="1" parent="1" source="profile" target="safety">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="edge-profile-plans" value="Quyền lợi / lịch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="profile" target="plans">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-ai-discovery" value="Explore → kết quả" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="ai" target="discovery">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-settings-profile" value="Cài đặt / tài khoản" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#A88A98;fontColor=#685562;fontSize=10;endArrow=block;endFill=1;" edge="1" parent="1" source="settings" target="profile">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

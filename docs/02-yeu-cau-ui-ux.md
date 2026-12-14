@@ -165,7 +165,7 @@ Skill dự án: `.agents/skills/wireframes-mockups/SKILL.md` (bản cài cùng r
 
 1. Kiểm tra danh mục S01–S60 với yêu cầu nguồn, hợp nhất/tách màn nếu có lý do; chủ dự án duyệt hành trình và mức ưu tiên.
 2. Xem [sơ đồ luồng sửa được](prototype/flow.drawio), [preview SVG](prototype/flow.svg), rồi [prototype tương tác](prototype/index.html). Mở HTML trực tiếp bằng trình duyệt, không cần npm hay mạng.
-3. Bản hiện tại là draft của 8 màn cốt lõi: chào mừng, khám phá, bộ lọc, match, chat, hồ sơ, kế hoạch hẹn, an toàn. Điều hướng trực tiếp và nút chính chạy mô phỏng trong bộ nhớ; không gọi BE, không gửi dữ liệu ra ngoài.
+3. Bản v0.1 là draft của 8 màn cốt lõi. Bản v0.2 bổ sung preview điều hướng cho inventory S01–S60, biến thể trạng thái, sáng/tối, chữ lớn, giảm trong suốt và giảm chuyển động. Tất cả tương tác chỉ đổi màn hoặc state xem trước; không gọi BE, không gửi dữ liệu ra ngoài.
 4. Duyệt layout, typography, material và tone màu trước. Ghi nhận ngày, người duyệt, phiên bản, screen IDs và thay đổi vào bảng bên dưới; không tự đánh dấu đã duyệt.
 5. FE vẽ hi-fi toàn bộ S01–S60 và state áp dụng theo phase; BE dựng test UI cho những endpoint đang triển khai. Chỉ UI đã được duyệt mới coi là baseline visual.
 6. Sau duyệt, dựng mẫu RN trên **Android trước**; iOS là đối chiếu bổ sung khi có thiết bị. Đo lại accessibility, native glass và frame rate trước nhân rộng; web preview không thay bước này.
@@ -173,6 +173,7 @@ Skill dự án: `.agents/skills/wireframes-mockups/SKILL.md` (bản cài cùng r
 | Phiên bản | Phạm vi | Trạng thái | Người/ngày duyệt |
 |---|---|---|---|
 | v0.1 — 01/11/2026 | Flow tổng + 8 màn review, screen inventory 60 màn | Chờ chủ dự án xem | Chưa có |
+| v0.2 — 02/12/2026 | Prototype tương tác S01–S60, state preview và tùy chọn accessibility | Đã duyệt visual cho S01–S60 | USER, 02/12/2026 |
 
 ## 9. Checklist tách trách nhiệm
 

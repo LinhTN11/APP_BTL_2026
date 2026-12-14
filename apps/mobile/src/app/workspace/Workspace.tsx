@@ -1,0 +1,308 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
+import {
+  DatesScreen,
+  FeatureDetail,
+  FeatureDirectory,
+} from '../../features/catalog/FeatureScreens';
+import type {
+  ScreenId,
+  WorkspaceDestination,
+} from '../../features/catalog/screenCatalog';
+import Chat from '../../features/chat/Chat';
+import Discover from '../../features/discovery/Discover';
+import Matches from '../../features/matches/Matches';
+import MyProfile from '../../features/profile/MyProfile';
+import Safety from '../../features/safety/Safety';
+import { Api, type Match, type Profile } from '../../shared/api';
+import SceneTransition, {
+  ArrivalGreeting,
+} from '../../shared/brand/SceneTransition';
+import GlassTabs, { type WorkspaceScreen } from '../../shared/navigation/GlassTabs';
+import type { SavedSession } from '../../shared/services/session';
+import {
+  Button,
+  Feedback,
+  Label,
+  confirmAction,
+  s,
+  useTask,
+} from '../../shared/ui';
+import { useRealtimeMatches } from '../hooks/useRealtimeMatches';
+import { MatchCelebrationModal } from './MatchCelebrationModal';
+import { WorkspaceHeader } from './WorkspaceHeader';
+
+type Screen = WorkspaceScreen | 'safety' | 'features' | 'feature-detail';
+
+function isWorkspaceScreen(screen: Screen): screen is WorkspaceScreen {
+  return (
+    screen === 'discover' ||
+    screen === 'matches' ||
+    screen === 'dates' ||
+    screen === 'profile'
+  );
+}
+
+export function Workspace({
+  saved,
+  welcome,
+  expire,
+  logout,
+}: {
+  saved: SavedSession;
+  welcome: boolean;
+  expire: () => void;
+  logout: () => Promise<void>;
+}) {
+  const api = useMemo(
+    () => new Api(saved.baseUrl, saved.session.token, expire),
+    [saved, expire],
+  );
+  const userId = saved.session.user.id;
+  const [screen, setScreen] = useState<Screen>('discover');
+  const [featureId, setFeatureId] = useState<ScreenId>('S01');
+  const [featureOrigin, setFeatureOrigin] = useState<'features' | 'dates'>(
+    'features',
+  );
+  const [active, setActive] = useState<Match | null>(null);
+  const [displayName, setDisplayName] = useState(saved.session.user.displayName);
+  const profileDirty = useRef(false);
+  const [version, setVersion] = useState(0);
+  const task = useTask();
+
+  const clearActive = useCallback(() => {
+    setActive(null);
+    setScreen('matches');
+  }, []);
+
+  const realtime = useRealtimeMatches({
+    api,
+    saved,
+    task,
+    active,
+    onClearActive: clearActive,
+  });
+
+  const profileSaved = useCallback((profile?: Profile) => {
+    if (profile) {
+      setDisplayName(profile.displayName);
+    }
+    setVersion(value => value + 1);
+  }, []);
+
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (realtime.celebratedMatch) {
+        realtime.setCelebratedMatch(null);
+        return true;
+      }
+      if (active) {
+        setActive(null);
+        return true;
+      }
+      if (screen === 'feature-detail') {
+        setScreen(featureOrigin);
+        return true;
+      }
+      if (screen === 'features' || screen === 'safety') {
+        setScreen('profile');
+        return true;
+      }
+      if (screen === 'profile' && profileDirty.current) {
+        confirmAction(
+          'Bỏ thay đổi hồ sơ?',
+          'Biểu mẫu chưa lưu sẽ bị bỏ.',
+          () => {
+            profileDirty.current = false;
+            setScreen('discover');
+          },
+        );
+        return true;
+      }
+      if (screen !== 'discover') {
+        setScreen('discover');
+        return true;
+      }
+      return false;
+    });
+    return () => back.remove();
+  }, [screen, active, realtime, featureOrigin]);
+
+  const changeScreen = (next: Screen) => {
+    if (screen === 'profile' && profileDirty.current && next !== 'profile') {
+      confirmAction('Bỏ thay đổi hồ sơ?', 'Biểu mẫu chưa lưu sẽ bị bỏ.', () => {
+        profileDirty.current = false;
+        setScreen(next);
+      });
+    } else {
+      setScreen(next);
+    }
+  };
+
+  const open = (match: Match) => {
+    if (realtime.isEnded(match.id)) {
+      return;
+    }
+    setActive(match);
+    setScreen('matches');
+  };
+
+  const openFeature = (id: ScreenId, origin: 'features' | 'dates') => {
+    setFeatureId(id);
+    setFeatureOrigin(origin);
+    setScreen('feature-detail');
+  };
+
+  const navigateFromFeature = (destination: WorkspaceDestination) => {
+    changeScreen(destination);
+  };
+
+  const isRealtimeReady = realtime.socketState.startsWith('Đã kết nối');
+
+  return (
+    <View style={s.root}>
+      {!active && (
+        <WorkspaceHeader
+          displayName={displayName}
+          isRealtimeReady={isRealtimeReady}
+        />
+      )}
+      <Feedback task={task} />
+      {screen === 'matches' && !active && !isRealtimeReady && (
+        <View style={s.horizontalInset}>
+          <Label muted>
+            Đang kết nối lại. Bạn vẫn có thể tải tin nhắn mới.
+          </Label>
+        </View>
+      )}
+      <SceneTransition
+        sceneKey={active ? `chat:${active.id}` : screen}
+        style={s.root}
+      >
+        {active ? (
+          <Chat
+            key={active.id}
+            api={api}
+            match={active}
+            userId={userId}
+            messages={realtime.chat.messages[active.id] ?? []}
+            draft={realtime.chat.drafts[active.id] ?? ''}
+            failed={realtime.chat.pending[active.id] ?? null}
+            setFailed={value =>
+              realtime.dispatch({
+                type: 'pending',
+                sessionKey: userId,
+                matchId: active.id,
+                value,
+              })
+            }
+            setDraft={text =>
+              realtime.dispatch({
+                type: 'draft',
+                sessionKey: userId,
+                matchId: active.id,
+                text,
+              })
+            }
+            onMessages={messages => realtime.onMessages(active.id, messages)}
+            onEnded={() => realtime.ended(active.id)}
+            onBack={() => setActive(null)}
+          />
+        ) : screen === 'discover' ? (
+          <Discover
+            onEditProfile={() => changeScreen('profile')}
+            key={version}
+            api={api}
+            onMatch={match => {
+              void realtime.loadMatches();
+              realtime.setCelebratedMatch(match);
+            }}
+          />
+        ) : screen === 'matches' ? (
+          <Matches
+            matches={realtime.matches}
+            messagesByMatch={realtime.chat.messages}
+            loaded={realtime.matchesLoaded}
+            error={realtime.matchesError}
+            busy={task.busy}
+            reload={() => {
+              void task.run(async () => {
+                await realtime.loadMatches();
+              });
+            }}
+            open={open}
+          />
+        ) : screen === 'dates' ? (
+          <DatesScreen onOpenScreen={id => openFeature(id, 'dates')} />
+        ) : screen === 'profile' ? (
+          <View style={s.root}>
+            <View style={styles.profileTopBar}>
+              <Button
+                compact
+                label="Đăng xuất"
+                onPress={() =>
+                  confirmAction(
+                    'Đăng xuất?',
+                    'Bạn có thể đăng nhập lại bằng email hoặc Google.',
+                    () => {
+                      void logout();
+                    },
+                  )
+                }
+              />
+            </View>
+            <MyProfile
+              onDirty={value => {
+                profileDirty.current = value;
+              }}
+              api={api}
+              onSaved={profileSaved}
+              onOpenFeatures={() => changeScreen('features')}
+              onOpenSafety={() => changeScreen('safety')}
+            />
+          </View>
+        ) : screen === 'features' ? (
+          <FeatureDirectory
+            onBack={() => changeScreen('profile')}
+            onOpen={id => openFeature(id, 'features')}
+          />
+        ) : screen === 'feature-detail' ? (
+          <FeatureDetail
+            screenId={featureId}
+            onBack={() => setScreen(featureOrigin)}
+            onNavigate={navigateFromFeature}
+            onOpenScreen={id => setFeatureId(id)}
+          />
+        ) : (
+          <Safety api={api} onBack={() => changeScreen('profile')} />
+        )}
+      </SceneTransition>
+      <MatchCelebrationModal
+        match={realtime.celebratedMatch}
+        onClose={() => realtime.setCelebratedMatch(null)}
+        onSayHi={target => {
+          realtime.setCelebratedMatch(null);
+          open(target);
+        }}
+      />
+      {welcome && <ArrivalGreeting name={saved.session.user.displayName} />}
+      {!active && isWorkspaceScreen(screen) && (
+        <GlassTabs
+          selected={screen}
+          onSelect={changeScreen}
+          matchCount={
+            realtime.matches.filter(item => item.status === 'active').length
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  profileTopBar: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    alignItems: 'flex-end',
+  },
+});
