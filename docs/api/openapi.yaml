@@ -46,7 +46,19 @@
     },
     {
       "name": "An toàn",
-      "description": "Block và tiếp nhận report; chưa có moderation API."
+      "description": "Block, chặn danh bạ, tiếp nhận report, tài nguyên và kiểm tra nội dung an toàn."
+    },
+    {
+      "name": "Gói và quyền lợi",
+      "description": "Danh mục gói Plus/Gold, entitlement, curated picks, Super Like và Like đã gửi."
+    },
+    {
+      "name": "Lịch hẹn",
+      "description": "Đặt lịch hẹn trong chat và xuất tệp .ics."
+    },
+    {
+      "name": "Trợ lý AI",
+      "description": "Gợi ý mở lời, trợ lý chat, phòng luyện tập giả lập và thống kê unmatch qua OpenRouter."
     }
   ],
   "security": [
@@ -211,6 +223,11 @@
                           },
                           "reason": {
                             "type": "string"
+                          },
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
                           },
                           "provider": {
                             "const": "firestore",
@@ -5244,6 +5261,4571 @@
                   "error": {
                     "code": "RATE_LIMIT",
                     "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Xem danh sách báo cáo do chính mình đã gửi",
+        "operationId": "getV1Reports",
+        "tags": [
+          "An toàn"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cursor opaque do API trả về. Bỏ qua ở trang đầu; truyền nguyên meta.nextCursor để tải trang tiếp theo tới khi null."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "targetUserId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "matchId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "reasonCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "status": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "targetUserId",
+                          "matchId",
+                          "reasonCode",
+                          "status",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/safety/resources": {
+      "get": {
+        "summary": "Đọc hướng dẫn an toàn, dấu hiệu cảnh báo và mã lý do báo cáo",
+        "operationId": "getV1SafetyResources",
+        "tags": [
+          "An toàn"
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "guides": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "summary": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "tips": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "summary",
+                              "tips"
+                            ]
+                          }
+                        },
+                        "redFlags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "reportReasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label"
+                            ]
+                          }
+                        },
+                        "disclaimer": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        }
+                      },
+                      "required": [
+                        "guides",
+                        "redFlags",
+                        "reportReasons",
+                        "disclaimer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/safety/content-check": {
+      "post": {
+        "summary": "Kiểm tra nội dung văn bản theo quy tắc an toàn (tùy chọn AI có consent)",
+        "operationId": "postV1SafetyContent-check",
+        "tags": [
+          "An toàn"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "useAi": {
+                    "type": "boolean"
+                  },
+                  "consent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "flagged": {
+                          "type": "boolean"
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "medium",
+                            "high"
+                          ]
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "guidance": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "rule",
+                            "ai",
+                            "demo"
+                          ]
+                        },
+                        "aiFallback": {
+                          "type": "boolean"
+                        },
+                        "autoActionTaken": {
+                          "const": false
+                        }
+                      },
+                      "required": [
+                        "flagged",
+                        "severity",
+                        "categories",
+                        "reasons",
+                        "guidance",
+                        "mode",
+                        "aiFallback",
+                        "autoActionTaken"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/contact-blocks": {
+      "get": {
+        "summary": "Xem danh sách liên hệ đã chặn theo mã băm một chiều",
+        "operationId": "getV1MeContact-blocks",
+        "tags": [
+          "An toàn"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cursor opaque do API trả về. Bỏ qua ở trang đầu; truyền nguyên meta.nextCursor để tải trang tiếp theo tới khi null."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "hashPrefix": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "hashPrefix",
+                          "label",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Thêm danh bạ vào danh sách chặn theo consent (chỉ lưu hash một chiều)",
+        "operationId": "postV1MeContact-blocks",
+        "tags": [
+          "An toàn"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "consent": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "contacts": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "phone": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 30
+                        },
+                        "phoneHash": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "required": []
+                    }
+                  }
+                },
+                "required": [
+                  "consent",
+                  "contacts"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "added": {
+                          "type": "integer"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "hashPrefix": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16
+                              },
+                              "label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "hashPrefix",
+                              "label",
+                              "createdAt"
+                            ]
+                          }
+                        },
+                        "notice": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "added",
+                        "items",
+                        "notice"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/contact-blocks/{id}": {
+      "delete": {
+        "summary": "Xóa một mục chặn liên hệ của chính mình",
+        "operationId": "deleteV1MeContact-blocksId",
+        "tags": [
+          "An toàn"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "deleted": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "deleted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plans": {
+      "get": {
+        "summary": "Đọc danh mục gói quyền lợi Free / Plus / Gold và trạng thái thanh toán",
+        "operationId": "getV1Plans",
+        "tags": [
+          "Gói và quyền lợi"
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "billingMode": {
+                          "type": "string",
+                          "enum": [
+                            "demo",
+                            "unavailable"
+                          ]
+                        },
+                        "notice": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "plans": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "enum": [
+                                  "free",
+                                  "plus",
+                                  "gold"
+                                ]
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "durationDays": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "features": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "advancedFilters": {
+                                    "type": "boolean"
+                                  },
+                                  "curatedPicks": {
+                                    "type": "boolean"
+                                  },
+                                  "sentLikes": {
+                                    "type": "boolean"
+                                  },
+                                  "superLikeDailyQuota": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "advancedFilters",
+                                  "curatedPicks",
+                                  "sentLikes",
+                                  "superLikeDailyQuota"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "description",
+                              "durationDays",
+                              "features"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "billingMode",
+                        "notice",
+                        "plans"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/entitlements": {
+      "get": {
+        "summary": "Đọc quyền lợi gói hiện tại và lượt Super Like còn lại trong ngày",
+        "operationId": "getV1MeEntitlements",
+        "tags": [
+          "Gói và quyền lợi"
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "plan": {
+                          "type": "string",
+                          "enum": [
+                            "free",
+                            "plus",
+                            "gold"
+                          ]
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "demo"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "features": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "advancedFilters": {
+                              "type": "boolean"
+                            },
+                            "curatedPicks": {
+                              "type": "boolean"
+                            },
+                            "sentLikes": {
+                              "type": "boolean"
+                            },
+                            "superLikeDailyQuota": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "advancedFilters",
+                            "curatedPicks",
+                            "sentLikes",
+                            "superLikeDailyQuota"
+                          ]
+                        },
+                        "superLikesUsedToday": {
+                          "type": "integer"
+                        },
+                        "superLikesRemaining": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "plan",
+                        "mode",
+                        "expiresAt",
+                        "features",
+                        "superLikesUsedToday",
+                        "superLikesRemaining"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/demo/purchases": {
+      "post": {
+        "summary": "Mua gói mô phỏng trong chế độ demo/emulator (không thu tiền thật)",
+        "operationId": "postV1DemoPurchases",
+        "tags": [
+          "Tài khoản thử nghiệm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "plus",
+                      "gold"
+                    ]
+                  },
+                  "clientPurchaseId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "plan",
+                  "clientPurchaseId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "purchaseId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "plan": {
+                          "type": "string",
+                          "enum": [
+                            "plus",
+                            "gold"
+                          ]
+                        },
+                        "mode": {
+                          "const": "demo",
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "features": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "advancedFilters": {
+                              "type": "boolean"
+                            },
+                            "curatedPicks": {
+                              "type": "boolean"
+                            },
+                            "sentLikes": {
+                              "type": "boolean"
+                            },
+                            "superLikeDailyQuota": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "advancedFilters",
+                            "curatedPicks",
+                            "sentLikes",
+                            "superLikeDailyQuota"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "purchaseId",
+                        "plan",
+                        "mode",
+                        "expiresAt",
+                        "features"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Yêu cầu xung đột với thao tác/dữ liệu đã ghi trước đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MESSAGE_RETRY_CONFLICT",
+                    "message": "Yêu cầu xung đột với dữ liệu đã ghi",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider hoặc chế độ demo không khả dụng trong runtime hiện tại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROVIDER_UNAVAILABLE",
+                    "message": "Provider chưa khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/curated-picks": {
+      "get": {
+        "summary": "Lấy danh sách hồ sơ gợi ý chọn lọc (yêu cầu gói Gold)",
+        "operationId": "getV1MeCurated-picks",
+        "tags": [
+          "Gói và quyền lợi"
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "profile": {
+                            "$ref": "#/components/schemas/PublicProfile"
+                          },
+                          "score": {
+                            "type": "number"
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          }
+                        },
+                        "required": [
+                          "profile",
+                          "score",
+                          "reasons"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Session hợp lệ nhưng thao tác bị từ chối theo quyền/trạng thái.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MATCH_INACTIVE",
+                    "message": "Kết nối đã kết thúc",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/super-likes": {
+      "post": {
+        "summary": "Gửi Super Like theo quota ngày của gói Plus/Gold",
+        "operationId": "postV1Super-likes",
+        "tags": [
+          "Gói và quyền lợi"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "targetUserId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "targetUserId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "swipeId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "action": {
+                          "const": "super_like",
+                          "type": "string"
+                        },
+                        "match": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Match"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "superLikesRemaining": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "swipeId",
+                        "action",
+                        "match",
+                        "superLikesRemaining"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Session hợp lệ nhưng thao tác bị từ chối theo quyền/trạng thái.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MATCH_INACTIVE",
+                    "message": "Kết nối đã kết thúc",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Yêu cầu xung đột với thao tác/dữ liệu đã ghi trước đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MESSAGE_RETRY_CONFLICT",
+                    "message": "Yêu cầu xung đột với dữ liệu đã ghi",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request hợp lệ về cấu trúc nhưng không thỏa quy tắc nghiệp vụ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROFILE_UNAVAILABLE",
+                    "message": "Hồ sơ chưa đầy đủ hoặc không khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/sent-likes": {
+      "get": {
+        "summary": "Xem danh sách Like / Super Like đã gửi (yêu cầu gói Gold; tự lọc block)",
+        "operationId": "getV1MeSent-likes",
+        "tags": [
+          "Gói và quyền lợi"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cursor opaque do API trả về. Bỏ qua ở trang đầu; truyền nguyên meta.nextCursor để tải trang tiếp theo tới khi null."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "targetProfile": {
+                            "$ref": "#/components/schemas/PublicProfile"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "like",
+                              "super_like"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "targetProfile",
+                          "action",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Session hợp lệ nhưng thao tác bị từ chối theo quyền/trạng thái.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MATCH_INACTIVE",
+                    "message": "Kết nối đã kết thúc",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/calendar/status": {
+      "get": {
+        "summary": "Đọc trạng thái xuất lịch .ics và đồng bộ Google/Apple Calendar",
+        "operationId": "getV1MeCalendarStatus",
+        "tags": [
+          "Lịch hẹn"
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "exportIcs": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "mode": {
+                              "const": "real",
+                              "type": "string"
+                            },
+                            "format": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "notice": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "mode",
+                            "format",
+                            "notice"
+                          ]
+                        },
+                        "googleCalendarSync": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "mode": {
+                              "const": "unavailable",
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "mode",
+                            "reason"
+                          ]
+                        },
+                        "appleCalendarSync": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "mode": {
+                              "const": "unavailable",
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "mode",
+                            "reason"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "exportIcs",
+                        "googleCalendarSync",
+                        "appleCalendarSync"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/date-plans": {
+      "get": {
+        "summary": "Lấy danh sách lịch hẹn của chính mình hoặc theo một Match",
+        "operationId": "getV1Date-plans",
+        "tags": [
+          "Lịch hẹn"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cursor opaque do API trả về. Bỏ qua ở trang đầu; truyền nguyên meta.nextCursor để tải trang tiếp theo tới khi null."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "matchId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "proposerId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "scheduledAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "durationMinutes": {
+                            "type": "integer"
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "locationName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "proposed",
+                              "accepted",
+                              "declined",
+                              "cancelled"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "matchId",
+                          "proposerId",
+                          "title",
+                          "scheduledAt",
+                          "durationMinutes",
+                          "timezone",
+                          "locationName",
+                          "notes",
+                          "status",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Đề xuất lịch hẹn trong cuộc trò chuyện theo timezone",
+        "operationId": "postV1Date-plans",
+        "tags": [
+          "Lịch hẹn"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "matchId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "scheduledAt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "durationMinutes": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 480
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "locationName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "clientRequestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "matchId",
+                  "title",
+                  "scheduledAt",
+                  "timezone"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "matchId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "proposerId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "scheduledAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "durationMinutes": {
+                          "type": "integer"
+                        },
+                        "timezone": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "locationName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "proposed",
+                            "accepted",
+                            "declined",
+                            "cancelled"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "matchId",
+                        "proposerId",
+                        "title",
+                        "scheduledAt",
+                        "durationMinutes",
+                        "timezone",
+                        "locationName",
+                        "notes",
+                        "status",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Session hợp lệ nhưng thao tác bị từ chối theo quyền/trạng thái.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MATCH_INACTIVE",
+                    "message": "Kết nối đã kết thúc",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Yêu cầu xung đột với thao tác/dữ liệu đã ghi trước đó.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MESSAGE_RETRY_CONFLICT",
+                    "message": "Yêu cầu xung đột với dữ liệu đã ghi",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/date-plans/{id}": {
+      "get": {
+        "summary": "Đọc chi tiết một lịch hẹn",
+        "operationId": "getV1Date-plansId",
+        "tags": [
+          "Lịch hẹn"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "matchId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "proposerId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "scheduledAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "durationMinutes": {
+                          "type": "integer"
+                        },
+                        "timezone": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "locationName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "proposed",
+                            "accepted",
+                            "declined",
+                            "cancelled"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "matchId",
+                        "proposerId",
+                        "title",
+                        "scheduledAt",
+                        "durationMinutes",
+                        "timezone",
+                        "locationName",
+                        "notes",
+                        "status",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Chấp nhận, từ chối, hủy hoặc đề xuất chỉnh sửa lịch hẹn",
+        "operationId": "patchV1Date-plansId",
+        "tags": [
+          "Lịch hẹn"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "decline",
+                      "cancel"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "scheduledAt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "durationMinutes": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 480
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "locationName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "matchId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "proposerId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "scheduledAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "durationMinutes": {
+                          "type": "integer"
+                        },
+                        "timezone": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "locationName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "proposed",
+                            "accepted",
+                            "declined",
+                            "cancelled"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "matchId",
+                        "proposerId",
+                        "title",
+                        "scheduledAt",
+                        "durationMinutes",
+                        "timezone",
+                        "locationName",
+                        "notes",
+                        "status",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Session hợp lệ nhưng thao tác bị từ chối theo quyền/trạng thái.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MATCH_INACTIVE",
+                    "message": "Kết nối đã kết thúc",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request hợp lệ về cấu trúc nhưng không thỏa quy tắc nghiệp vụ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROFILE_UNAVAILABLE",
+                    "message": "Hồ sơ chưa đầy đủ hoặc không khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/date-plans/{id}/calendar.ics": {
+      "get": {
+        "summary": "Xuất tệp lịch RFC 5545 (.ics) cho lịch hẹn còn hiệu lực",
+        "operationId": "getV1Date-plansIdCalendar.ics",
+        "tags": [
+          "Lịch hẹn"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tệp iCalendar (.ics) theo chuẩn RFC 5545.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request hợp lệ về cấu trúc nhưng không thỏa quy tắc nghiệp vụ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROFILE_UNAVAILABLE",
+                    "message": "Hồ sơ chưa đầy đủ hoặc không khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/openers": {
+      "post": {
+        "summary": "Gợi ý câu mở lời bằng AI từ điểm chung công khai (yêu cầu consent)",
+        "operationId": "postV1AiOpeners",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "targetUserId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "targetUserId",
+                  "consent"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "demo"
+                          ]
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "sharedPoints": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "suggestions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "autoSent": {
+                          "const": false
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "model",
+                        "sharedPoints",
+                        "suggestions",
+                        "autoSent"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request hợp lệ về cấu trúc nhưng không thỏa quy tắc nghiệp vụ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROFILE_UNAVAILABLE",
+                    "message": "Hồ sơ chưa đầy đủ hoặc không khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider hoặc chế độ demo không khả dụng trong runtime hiện tại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROVIDER_UNAVAILABLE",
+                    "message": "Provider chưa khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "API trả lỗi có cấu trúc.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "REQUEST_ERROR",
+                    "message": "Yêu cầu không hoàn tất",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/reply-suggestions": {
+      "post": {
+        "summary": "Gợi ý trả lời tin nhắn bằng AI theo ngữ cảnh gần nhất (yêu cầu consent)",
+        "operationId": "postV1AiReply-suggestions",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "matchId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "tone": {
+                    "type": "string",
+                    "enum": [
+                      "friendly",
+                      "playful",
+                      "thoughtful"
+                    ]
+                  }
+                },
+                "required": [
+                  "matchId",
+                  "consent"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "demo"
+                          ]
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "suggestions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "autoSent": {
+                          "const": false
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "model",
+                        "suggestions",
+                        "autoSent"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Session hợp lệ nhưng thao tác bị từ chối theo quyền/trạng thái.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "MATCH_INACTIVE",
+                    "message": "Kết nối đã kết thúc",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider hoặc chế độ demo không khả dụng trong runtime hiện tại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROVIDER_UNAVAILABLE",
+                    "message": "Provider chưa khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "API trả lỗi có cấu trúc.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "REQUEST_ERROR",
+                    "message": "Yêu cầu không hoàn tất",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/practice/personas": {
+      "get": {
+        "summary": "Liệt kê nhân vật AI hư cấu cho phòng luyện tập giao tiếp",
+        "operationId": "getV1AiPracticePersonas",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "isAiSimulation": {
+                          "const": true
+                        },
+                        "notice": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "personas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "role": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "opener": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "role",
+                              "opener"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "isAiSimulation",
+                        "notice",
+                        "personas"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/practice/sessions": {
+      "post": {
+        "summary": "Tạo phiên luyện tập giao tiếp tách biệt với AI",
+        "operationId": "postV1AiPracticeSessions",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "personaId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "personaId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "userId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "personaId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "personaName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "isAiSimulation": {
+                          "const": true
+                        },
+                        "messages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "user",
+                                  "assistant"
+                                ]
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "role",
+                              "text",
+                              "createdAt"
+                            ]
+                          }
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "userId",
+                        "personaId",
+                        "personaName",
+                        "isAiSimulation",
+                        "messages",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Lấy danh sách phiên luyện tập AI của chính mình",
+        "operationId": "getV1AiPracticeSessions",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cursor opaque do API trả về. Bỏ qua ở trang đầu; truyền nguyên meta.nextCursor để tải trang tiếp theo tới khi null."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "userId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "personaId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "personaName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "isAiSimulation": {
+                            "const": true
+                          },
+                          "messages": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "role": {
+                                  "type": "string",
+                                  "enum": [
+                                    "user",
+                                    "assistant"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "role",
+                                "text",
+                                "createdAt"
+                              ]
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "userId",
+                          "personaId",
+                          "personaName",
+                          "isAiSimulation",
+                          "messages",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "nextCursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/practice/sessions/{id}/messages": {
+      "post": {
+        "summary": "Gửi tin nhắn trong phòng luyện tập AI giả lập",
+        "operationId": "postV1AiPracticeSessionsIdMessages",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "sessionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "userMessage": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "user",
+                                "assistant"
+                              ]
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "role",
+                            "text",
+                            "createdAt"
+                          ]
+                        },
+                        "assistantMessage": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "user",
+                                "assistant"
+                              ]
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "role",
+                            "text",
+                            "createdAt"
+                          ]
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "demo"
+                          ]
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "isAiSimulation": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "sessionId",
+                        "userMessage",
+                        "assistantMessage",
+                        "mode",
+                        "model",
+                        "isAiSimulation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider hoặc chế độ demo không khả dụng trong runtime hiện tại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROVIDER_UNAVAILABLE",
+                    "message": "Provider chưa khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "API trả lỗi có cấu trúc.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "REQUEST_ERROR",
+                    "message": "Yêu cầu không hoàn tất",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/practice/sessions/{id}": {
+      "delete": {
+        "summary": "Xóa một phiên luyện tập AI của chính mình",
+        "operationId": "deleteV1AiPracticeSessionsId",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "deleted": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "deleted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tài nguyên không tồn tại hoặc không được tiết lộ cho người gọi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Không tìm thấy tài nguyên",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai/unmatch-insights": {
+      "post": {
+        "summary": "Phân tích thống kê lý do Unmatch ẩn danh bằng AI (yêu cầu consent)",
+        "operationId": "postV1AiUnmatch-insights",
+        "tags": [
+          "Trợ lý AI"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "consent": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "consent"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "demo"
+                          ]
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "sampleSize": {
+                          "type": "integer"
+                        },
+                        "topReasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "reasonCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "reasonCode",
+                              "count"
+                            ]
+                          }
+                        },
+                        "insights": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "model",
+                        "sampleSize",
+                        "topReasons",
+                        "insights"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu request không qua xác thực schema hoặc quy tắc đầu vào.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu yêu cầu không hợp lệ",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer session thiếu, hết hạn, bị thu hồi hoặc không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SESSION_EXPIRED",
+                    "message": "Phiên đăng nhập không còn hiệu lực",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Vượt giới hạn tần suất; xem header Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "example": "60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT",
+                    "message": "Quá nhiều yêu cầu",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Provider hoặc chế độ demo không khả dụng trong runtime hiện tại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PROVIDER_UNAVAILABLE",
+                    "message": "Provider chưa khả dụng",
+                    "requestId": "req-example-001"
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "API trả lỗi có cấu trúc.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "REQUEST_ERROR",
+                    "message": "Yêu cầu không hoàn tất",
                     "requestId": "req-example-001"
                   }
                 }

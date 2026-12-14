@@ -13,6 +13,7 @@ const zero = "0".repeat(40);
 const githubToken = () => ["ghp_", "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"].join("");
 const fineGrainedToken = () => ["github_pat_", "ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890"].join("");
 const openAiProjectKey = () => ["sk-proj-", "ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890"].join("");
+const openRouterKey = () => ["sk-or-v1-", "1234567890abcdef1234567890abcdef12345678"].join("");
 const stripeSecret = () => ["sk_live_", "1234567890abcdefghijklmn"].join("");
 
 function fixture() {
@@ -180,9 +181,9 @@ test("range mode scans full new history and only commits after a known base", (t
   assert.equal(incremental.status, 0, incremental.stderr);
 });
 
-test("detects GitHub fine-grained and OpenAI project keys", (t) => {
+test("detects GitHub fine-grained, OpenAI project, and OpenRouter keys", (t) => {
   const f = fixture(); t.after(f.close);
-  for (const [path, value] of [["src/github.ts", fineGrainedToken()], ["src/openai.ts", openAiProjectKey()]]) {
+  for (const [path, value] of [["src/github.ts", fineGrainedToken()], ["src/openai.ts", openAiProjectKey()], ["src/openrouter.ts", openRouterKey()]]) {
     put(f.dir, path, `const apiKey = "${value}";\n`);
     f.git(["add", path]);
   }
@@ -190,8 +191,10 @@ test("detects GitHub fine-grained and OpenAI project keys", (t) => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /src\/github\.ts/);
   assert.match(result.stderr, /src\/openai\.ts/);
+  assert.match(result.stderr, /src\/openrouter\.ts/);
   assert.doesNotMatch(result.stderr, new RegExp(fineGrainedToken()));
   assert.doesNotMatch(result.stderr, new RegExp(openAiProjectKey()));
+  assert.doesNotMatch(result.stderr, new RegExp(openRouterKey()));
 });
 
 test("detects renamed service-account JSON and private-key block content", (t) => {

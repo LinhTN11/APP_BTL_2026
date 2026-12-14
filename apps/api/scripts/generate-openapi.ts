@@ -269,12 +269,15 @@ function tagFor(path: string) {
   if (path.startsWith("/v1/auth/otp/")) return "Tài khoản thử nghiệm";
   if (path === "/v1/me") return "Xác thực";
   if (path.startsWith("/v1/auth/")) return "Xác thực";
+  if (path === "/v1/plans" || path.startsWith("/v1/demo/purchases") || path === "/v1/me/entitlements" || path === "/v1/me/curated-picks" || path === "/v1/me/sent-likes" || path === "/v1/super-likes") return "Gói và quyền lợi";
+  if (path.startsWith("/v1/date-plans") || path === "/v1/me/calendar/status") return "Lịch hẹn";
+  if (path.startsWith("/v1/ai/")) return "Trợ lý AI";
   if (path.includes("verification") || path.includes("/media")) return "Hồ sơ và ảnh";
   if (path.includes("profile") || path.includes("preferences")) return "Hồ sơ và khám phá";
   if (path.includes("location") || path === "/v1/discovery") return "Vị trí và khám phá";
   if (path.includes("messages") || path.endsWith("/read") || path.includes("/chat/")) return "Trò chuyện";
   if (path.includes("swipes") || path.includes("matches")) return "Tương tác và Match";
-  if (path.includes("blocks") || path.includes("reports")) return "An toàn";
+  if (path.includes("blocks") || path.includes("reports") || path.startsWith("/v1/safety/")) return "An toàn";
   return "API";
 }
 
@@ -360,6 +363,7 @@ route(
         name: str(),
         mode: enumString(["real", "demo", "unavailable"]),
         reason: { type: "string" },
+        model: str(120),
         provider: { const: "firestore", type: "string" },
         databaseMode: enumString(["cloud", "emulator"]),
         projectId: str(),
@@ -858,6 +862,446 @@ route(
     description: "Tạo biên nhận report riêng tư. API hiện chưa có route review/moderation; report không tự động ban tài khoản.",
   }
 );
+route(
+  "get",
+  "/v1/reports",
+  "Xem danh sách báo cáo do chính mình đã gửi",
+  array(
+    object({
+      id: uuid,
+      targetUserId: uuid,
+      matchId: { type: ["string", "null"], format: "uuid" },
+      reasonCode: str(80),
+      status: str(40),
+      createdAt: date,
+    })
+  ),
+  undefined,
+  { page: true }
+);
+route(
+  "get",
+  "/v1/safety/resources",
+  "Đọc hướng dẫn an toàn, dấu hiệu cảnh báo và mã lý do báo cáo",
+  object({
+    guides: array(
+      object({
+        id: str(),
+        title: str(),
+        summary: str(),
+        tips: array(str()),
+      })
+    ),
+    redFlags: array(str()),
+    reportReasons: array(object({ code: str(), label: str() })),
+    disclaimer: str(400),
+  })
+);
+route(
+  "post",
+  "/v1/safety/content-check",
+  "Kiểm tra nội dung văn bản theo quy tắc an toàn (tùy chọn AI có consent)",
+  object({
+    flagged: { type: "boolean" },
+    severity: enumString(["none", "medium", "high"]),
+    categories: array(str()),
+    reasons: array(str()),
+    guidance: str(400),
+    mode: enumString(["rule", "ai", "demo"]),
+    aiFallback: { type: "boolean" },
+    autoActionTaken: { const: false },
+  }),
+  object(
+    {
+      text: str(2000),
+      useAi: { type: "boolean" },
+      consent: { type: "boolean" },
+    },
+    ["text"]
+  )
+);
+route(
+  "get",
+  "/v1/me/contact-blocks",
+  "Xem danh sách liên hệ đã chặn theo mã băm một chiều",
+  array(
+    object({
+      id: uuid,
+      hashPrefix: str(16),
+      label: { type: ["string", "null"] },
+      createdAt: date,
+    })
+  ),
+  undefined,
+  { page: true }
+);
+route(
+  "post",
+  "/v1/me/contact-blocks",
+  "Thêm danh bạ vào danh sách chặn theo consent (chỉ lưu hash một chiều)",
+  object({
+    added: { type: "integer" },
+    items: array(
+      object({
+        id: uuid,
+        hashPrefix: str(16),
+        label: { type: ["string", "null"] },
+        createdAt: date,
+      })
+    ),
+    notice: str(300),
+  }),
+  object({
+    consent: { type: "boolean", const: true },
+    contacts: {
+      type: "array",
+      minItems: 1,
+      maxItems: 100,
+      items: object(
+        {
+          phone: str(30),
+          phoneHash: { type: "string", pattern: "^[a-f0-9]{64}$" },
+          label: str(80),
+        },
+        []
+      ),
+    },
+  })
+);
+route(
+  "delete",
+  "/v1/me/contact-blocks/{id}",
+  "Xóa một mục chặn liên hệ của chính mình",
+  object({ deleted: { const: true } }),
+  undefined,
+  { errors: [404] }
+);
+
+const planFeaturesSchema = object({
+  advancedFilters: { type: "boolean" },
+  curatedPicks: { type: "boolean" },
+  sentLikes: { type: "boolean" },
+  superLikeDailyQuota: { type: "integer" },
+});
+route(
+  "get",
+  "/v1/plans",
+  "Đọc danh mục gói quyền lợi Free / Plus / Gold và trạng thái thanh toán",
+  object({
+    billingMode: enumString(["demo", "unavailable"]),
+    notice: str(300),
+    plans: array(
+      object({
+        id: enumString(["free", "plus", "gold"]),
+        name: str(80),
+        description: str(300),
+        durationDays: { type: ["integer", "null"] },
+        features: planFeaturesSchema,
+      })
+    ),
+  })
+);
+route(
+  "get",
+  "/v1/me/entitlements",
+  "Đọc quyền lợi gói hiện tại và lượt Super Like còn lại trong ngày",
+  object({
+    plan: enumString(["free", "plus", "gold"]),
+    mode: enumString(["real", "demo"]),
+    expiresAt: { type: ["string", "null"], format: "date-time" },
+    features: planFeaturesSchema,
+    superLikesUsedToday: { type: "integer" },
+    superLikesRemaining: { type: "integer" },
+  })
+);
+route(
+  "post",
+  "/v1/demo/purchases",
+  "Mua gói mô phỏng trong chế độ demo/emulator (không thu tiền thật)",
+  object({
+    purchaseId: uuid,
+    plan: enumString(["plus", "gold"]),
+    mode: { const: "demo", type: "string" },
+    expiresAt: date,
+    features: planFeaturesSchema,
+  }),
+  object({
+    plan: enumString(["plus", "gold"]),
+    clientPurchaseId: uuid,
+  }),
+  { errors: [409, 503] }
+);
+route(
+  "get",
+  "/v1/me/curated-picks",
+  "Lấy danh sách hồ sơ gợi ý chọn lọc (yêu cầu gói Gold)",
+  array(
+    object({
+      profile: ref("PublicProfile"),
+      score: { type: "number" },
+      reasons: array(str()),
+    })
+  ),
+  undefined,
+  { errors: [403] }
+);
+route(
+  "post",
+  "/v1/super-likes",
+  "Gửi Super Like theo quota ngày của gói Plus/Gold",
+  object({
+    swipeId: uuid,
+    action: { const: "super_like", type: "string" },
+    match: { anyOf: [ref("Match"), { type: "null" }] },
+    superLikesRemaining: { type: "integer" },
+  }),
+  object({ targetUserId: uuid }),
+  { errors: [403, 404, 409, 422, 429] }
+);
+route(
+  "get",
+  "/v1/me/sent-likes",
+  "Xem danh sách Like / Super Like đã gửi (yêu cầu gói Gold; tự lọc block)",
+  array(
+    object({
+      targetProfile: ref("PublicProfile"),
+      action: enumString(["like", "super_like"]),
+      createdAt: date,
+    })
+  ),
+  undefined,
+  { page: true, errors: [403] }
+);
+
+const datePlanSchema = object({
+  id: uuid,
+  matchId: uuid,
+  proposerId: uuid,
+  title: str(120),
+  scheduledAt: date,
+  durationMinutes: { type: "integer" },
+  timezone: str(64),
+  locationName: { type: ["string", "null"] },
+  notes: { type: ["string", "null"] },
+  status: enumString(["proposed", "accepted", "declined", "cancelled"]),
+  createdAt: date,
+  updatedAt: date,
+});
+route(
+  "get",
+  "/v1/me/calendar/status",
+  "Đọc trạng thái xuất lịch .ics và đồng bộ Google/Apple Calendar",
+  object({
+    exportIcs: object({
+      mode: { const: "real", type: "string" },
+      format: str(40),
+      notice: str(300),
+    }),
+    googleCalendarSync: object({
+      mode: { const: "unavailable", type: "string" },
+      reason: str(300),
+    }),
+    appleCalendarSync: object({
+      mode: { const: "unavailable", type: "string" },
+      reason: str(300),
+    }),
+  })
+);
+route(
+  "get",
+  "/v1/date-plans",
+  "Lấy danh sách lịch hẹn của chính mình hoặc theo một Match",
+  array(datePlanSchema),
+  undefined,
+  { page: true, errors: [404] }
+);
+route(
+  "post",
+  "/v1/date-plans",
+  "Đề xuất lịch hẹn trong cuộc trò chuyện theo timezone",
+  datePlanSchema,
+  object(
+    {
+      matchId: uuid,
+      title: str(120),
+      scheduledAt: str(40),
+      durationMinutes: { type: "integer", minimum: 15, maximum: 480 },
+      timezone: str(64),
+      locationName: str(160),
+      notes: str(500),
+      clientRequestId: uuid,
+    },
+    ["matchId", "title", "scheduledAt", "timezone"]
+  ),
+  { errors: [403, 404, 409] }
+);
+route(
+  "get",
+  "/v1/date-plans/{id}",
+  "Đọc chi tiết một lịch hẹn",
+  datePlanSchema,
+  undefined,
+  { errors: [404] }
+);
+route(
+  "patch",
+  "/v1/date-plans/{id}",
+  "Chấp nhận, từ chối, hủy hoặc đề xuất chỉnh sửa lịch hẹn",
+  datePlanSchema,
+  object(
+    {
+      action: enumString(["accept", "decline", "cancel"]),
+      title: str(120),
+      scheduledAt: str(40),
+      durationMinutes: { type: "integer", minimum: 15, maximum: 480 },
+      timezone: str(64),
+      locationName: str(160),
+      notes: str(500),
+    },
+    []
+  ),
+  { errors: [403, 404, 422] }
+);
+route(
+  "get",
+  "/v1/date-plans/{id}/calendar.ics",
+  "Xuất tệp lịch RFC 5545 (.ics) cho lịch hẹn còn hiệu lực",
+  {},
+  undefined,
+  { errors: [404, 422] }
+);
+paths["/v1/date-plans/{id}/calendar.ics"].get.responses["200"] = {
+  description: "Tệp iCalendar (.ics) theo chuẩn RFC 5545.",
+  content: {
+    "text/calendar": { schema: { type: "string" } },
+  },
+};
+
+route(
+  "post",
+  "/v1/ai/openers",
+  "Gợi ý câu mở lời bằng AI từ điểm chung công khai (yêu cầu consent)",
+  object({
+    mode: enumString(["real", "demo"]),
+    model: str(120),
+    sharedPoints: array(str()),
+    suggestions: array(str()),
+    autoSent: { const: false },
+  }),
+  object({
+    targetUserId: uuid,
+    consent: { type: "boolean", const: true },
+  }),
+  { errors: [404, 422, 503, 504] }
+);
+route(
+  "post",
+  "/v1/ai/reply-suggestions",
+  "Gợi ý trả lời tin nhắn bằng AI theo ngữ cảnh gần nhất (yêu cầu consent)",
+  object({
+    mode: enumString(["real", "demo"]),
+    model: str(120),
+    suggestions: array(str()),
+    autoSent: { const: false },
+  }),
+  object(
+    {
+      matchId: uuid,
+      consent: { type: "boolean", const: true },
+      tone: enumString(["friendly", "playful", "thoughtful"]),
+    },
+    ["matchId", "consent"]
+  ),
+  { errors: [403, 404, 503, 504] }
+);
+route(
+  "get",
+  "/v1/ai/practice/personas",
+  "Liệt kê nhân vật AI hư cấu cho phòng luyện tập giao tiếp",
+  object({
+    isAiSimulation: { const: true },
+    notice: str(300),
+    personas: array(
+      object({
+        id: str(40),
+        name: str(80),
+        role: str(200),
+        opener: str(500),
+      })
+    ),
+  })
+);
+const practiceMessageSchema = object({
+  id: uuid,
+  role: enumString(["user", "assistant"]),
+  text: str(2000),
+  createdAt: date,
+});
+const practiceSessionSchema = object({
+  id: uuid,
+  userId: uuid,
+  personaId: str(40),
+  personaName: str(80),
+  isAiSimulation: { const: true },
+  messages: array(practiceMessageSchema),
+  createdAt: date,
+  updatedAt: date,
+});
+route(
+  "post",
+  "/v1/ai/practice/sessions",
+  "Tạo phiên luyện tập giao tiếp tách biệt với AI",
+  practiceSessionSchema,
+  object({ personaId: str(40) }),
+  { errors: [400] }
+);
+route(
+  "get",
+  "/v1/ai/practice/sessions",
+  "Lấy danh sách phiên luyện tập AI của chính mình",
+  array(practiceSessionSchema),
+  undefined,
+  { page: true }
+);
+route(
+  "post",
+  "/v1/ai/practice/sessions/{id}/messages",
+  "Gửi tin nhắn trong phòng luyện tập AI giả lập",
+  object({
+    sessionId: uuid,
+    userMessage: practiceMessageSchema,
+    assistantMessage: practiceMessageSchema,
+    mode: enumString(["real", "demo"]),
+    model: str(120),
+    isAiSimulation: { const: true },
+  }),
+  object({ text: str(1000) }),
+  { errors: [404, 429, 503, 504] }
+);
+route(
+  "delete",
+  "/v1/ai/practice/sessions/{id}",
+  "Xóa một phiên luyện tập AI của chính mình",
+  object({ deleted: { const: true } }),
+  undefined,
+  { errors: [404] }
+);
+route(
+  "post",
+  "/v1/ai/unmatch-insights",
+  "Phân tích thống kê lý do Unmatch ẩn danh bằng AI (yêu cầu consent)",
+  object({
+    mode: enumString(["real", "demo"]),
+    model: str(120),
+    sampleSize: { type: "integer" },
+    topReasons: array(
+      object({ reasonCode: str(80), count: { type: "integer" } })
+    ),
+    insights: array(str()),
+  }),
+  object({ consent: { type: "boolean", const: true } }),
+  { errors: [503, 504] }
+);
 const spec = {
   openapi: "3.1.0",
   info: {
@@ -876,7 +1320,10 @@ const spec = {
     { name: "Vị trí và khám phá", description: "Consent vị trí riêng và trang discovery." },
     { name: "Tương tác và Match", description: "Swipe và vòng đời Match." },
     { name: "Trò chuyện", description: "Tin nhắn REST và catalog thử nghiệm." },
-    { name: "An toàn", description: "Block và tiếp nhận report; chưa có moderation API." },
+    { name: "An toàn", description: "Block, chặn danh bạ, tiếp nhận report, tài nguyên và kiểm tra nội dung an toàn." },
+    { name: "Gói và quyền lợi", description: "Danh mục gói Plus/Gold, entitlement, curated picks, Super Like và Like đã gửi." },
+    { name: "Lịch hẹn", description: "Đặt lịch hẹn trong chat và xuất tệp .ics." },
+    { name: "Trợ lý AI", description: "Gợi ý mở lời, trợ lý chat, phòng luyện tập giả lập và thống kê unmatch qua OpenRouter." },
   ],
   security: [{ bearerAuth: [] }],
   paths,

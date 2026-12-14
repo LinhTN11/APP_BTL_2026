@@ -13,7 +13,18 @@ import { constants } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fail } from "../shared.js";
+import {
+  createOpenRouterProvider,
+  type AiProvider,
+} from "../providers/openrouter.js";
 export { ApiError, fail, hash, uid } from "../shared.js";
+
+export interface OpenRouterOptions {
+  apiKey?: string;
+  model?: string;
+  fallbackModel?: string;
+  baseUrl?: string;
+}
 
 export interface FirestoreOptions {
   projectId?: string;
@@ -26,6 +37,8 @@ export interface FirestoreOptions {
   sessionTtlMs?: number;
   otpTtlMs?: number;
   logger?: boolean;
+  openRouter?: OpenRouterOptions;
+  aiProvider?: AiProvider;
 }
 export class FirestoreContext {
   io!: Server;
@@ -33,6 +46,7 @@ export class FirestoreContext {
   readonly root;
   readonly config;
   readonly database;
+  readonly aiProvider?: AiProvider;
   constructor(
     public db: Firestore,
     private adminApp: App,
@@ -41,6 +55,18 @@ export class FirestoreContext {
     this.firebaseAuth = getAuth(adminApp);
     const namespace = options.namespace ?? "app-cuoi-ky";
     this.root = db.collection("projects").doc(namespace);
+    const openRouterApiKey =
+      options.openRouter?.apiKey ?? process.env.OPENROUTER_API_KEY?.trim() ?? "";
+    const openRouterModel =
+      options.openRouter?.model ??
+      (process.env.OPENROUTER_MODEL?.trim() || "openrouter/free");
+    const openRouterFallback =
+      options.openRouter?.fallbackModel ??
+      (process.env.OPENROUTER_FALLBACK_MODEL?.trim() ||
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free");
+    const openRouterBaseUrl =
+      options.openRouter?.baseUrl ??
+      (process.env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1");
     this.config = {
       namespace,
       dataDir: resolve(options.dataDir ?? process.env.DATA_DIR ?? "data"),
@@ -48,7 +74,23 @@ export class FirestoreContext {
       now: options.now ?? Date.now,
       sessionTtlMs: options.sessionTtlMs ?? 86_400_000,
       otpTtlMs: Math.min(options.otpTtlMs ?? 300_000, 300_000),
+      openRouter: {
+        configured: !!openRouterApiKey,
+        model: openRouterModel,
+        fallbackModel: openRouterFallback,
+        baseUrl: openRouterBaseUrl,
+      },
     };
+    this.aiProvider =
+      options.aiProvider ??
+      (openRouterApiKey
+        ? createOpenRouterProvider({
+            apiKey: openRouterApiKey,
+            model: openRouterModel,
+            fallbackModel: openRouterFallback,
+            baseUrl: openRouterBaseUrl,
+          })
+        : undefined);
     this.database = {
       provider: "firestore" as const,
       mode: options.emulatorHost ? ("emulator" as const) : ("cloud" as const),

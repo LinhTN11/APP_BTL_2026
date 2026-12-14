@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { FirestoreContext, fail } from "./context.js";
 import { object, profilePatch, preferencesPatch, coords } from "../schemas.js";
 import { defaultPreferences } from "./auth.js";
+import { getEffectiveEntitlement } from "./entitlements.js";
 import { requireTransactionSession } from "./matching.js";
 
 export async function firestoreProfile(
@@ -137,6 +138,21 @@ export function registerFirestoreProfiles(
           old = (await tx.get(ref)).data() ?? defaultPreferences(),
           body = req.body as any;
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const hasNonNullAdvanced =
+          body.advancedFilters &&
+          Object.values(body.advancedFilters).some(
+            (value) => value !== null && value !== undefined
+          );
+        if (hasNonNullAdvanced) {
+          const entitlement = await getEffectiveEntitlement(ctx, req.actor, tx);
+          if (!entitlement.features.advancedFilters) {
+            fail(
+              403,
+              "ENTITLEMENT_REQUIRED",
+              "Bộ lọc nâng cao yêu cầu gói Gặp Plus hoặc Gold"
+            );
+          }
+        }
         const p = {
           ...old,
           ...body,

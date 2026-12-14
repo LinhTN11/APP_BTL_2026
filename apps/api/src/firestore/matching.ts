@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { DocumentData, Transaction } from "firebase-admin/firestore";
 import { FirestoreContext, fail, uid } from "./context.js";
+import { getEffectiveEntitlement } from "./entitlements.js";
 import { object, uuid, enumString, str } from "../schemas.js";
 
 // Both instances address exactly the same document, including before a match exists.
@@ -181,6 +182,7 @@ export function registerFirestoreMatching(
 ) {
   app.get("/v1/discovery", async (req) => {
     const { limit, cursor } = pagination(req.query);
+    const entitlement = await getEffectiveEntitlement(ctx, req.actor);
     const [preferenceDoc, locationDoc, ownProfileDoc] = await ctx.db.getAll(
       ctx.ref("preferences", req.actor),
       ctx.ref("locations", req.actor),
@@ -253,7 +255,7 @@ export function registerFirestoreMatching(
           excludedByFilter++;
           continue;
         }
-        const filters = preferences.advancedFilters ?? {},
+        const filters = entitlement.features.advancedFilters ? (preferences.advancedFilters ?? {}) : {},
           advanced = profile!.advanced ?? {};
         if (
           filters.datingGoal != null &&
@@ -456,7 +458,7 @@ export function registerFirestoreMatching(
         };
         let savedMatch = match;
         if (!swipe) tx.create(swipeRef, savedSwipe);
-        if (!match && action === "like" && reverseSwipe?.action === "like") {
+        if (!match && action === "like" && (reverseSwipe?.action === "like" || reverseSwipe?.action === "super_like")) {
           savedMatch = {
             id,
             memberIds: [actor, targetUserId].sort(),
