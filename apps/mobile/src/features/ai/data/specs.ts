@@ -1,0 +1,100 @@
+import type { PrototypeScreenSpec } from '../../prototype/types';
+
+export const aiSpecs: readonly PrototypeScreenSpec[] = [
+  {
+    id: 'S47',
+    title: 'AI gợi ý mở lời',
+    feature: 'F29',
+    type: 'ai',
+    summary: 'Điểm chung và bản nháp do user chọn/sửa, không tự gửi.',
+    intro: 'Một vài gợi ý để bạn tự bắt đầu cuộc trò chuyện.',
+    items: [
+      'Điểm chung từ hồ sơ được phép',
+      'Ba bản nháp · nội dung minh họa',
+      'Chỉnh sửa / bỏ qua / tự gửi trong chat',
+    ],
+    next: 'S48',
+    action: 'Xem trợ lý chat',
+    points: [
+      'Demo template không phải model thật',
+      'Không tự gửi tin',
+    ],
+  },
+  {
+    id: 'S48',
+    title: 'AI trợ lý chat',
+    feature: 'F30',
+    type: 'ai',
+    summary: 'Consent context, gợi ý, dùng hoặc bỏ.',
+    intro: 'Chọn đoạn hội thoại bạn đồng ý dùng làm ngữ cảnh.',
+    items: [
+      'Xem trước dữ liệu sẽ dùng',
+      'Ẩn vị trí và thông tin nhạy cảm',
+      'Dùng gợi ý hoặc tiếp tục chat thủ công',
+    ],
+    next: 'S49',
+    action: 'Xem luyện tập với AI',
+    points: [
+      'Không đọc chat của match khác',
+      'Timeout/quota không chặn chat thường',
+    ],
+  },
+  {
+    id: 'S49',
+    title: 'Luyện tập với AI',
+    feature: 'F31',
+    type: 'chat',
+    summary: 'Phòng luyện tập riêng, persona hư cấu, xóa phiên.',
+    intro: 'Thực hành trong không gian tách biệt với kết nối thật.',
+    items: [
+      'ĐANG MÔ PHỎNG · persona hư cấu',
+      'Không tạo match hoặc gửi cho người thật',
+      'Xóa phiên luyện tập',
+    ],
+    next: 'S50',
+    action: 'Xem Explore chủ đề',
+    points: [
+      'Nhãn AI/demo luôn nhìn thấy',
+      'Phiên luyện tập không lẫn vào inbox',
+    ],
+  },
+  {
+    id: 'S50',
+    title: 'Explore chủ đề',
+    feature: 'F32',
+    type: 'explore',
+    summary: 'Chủ đề, nhạc, tính cách và kết quả có phân trang.',
+    intro: 'Tìm người qua những điều bạn quan tâm.',
+    items: [
+      'Chủ đề · sách, âm nhạc, du lịch',
+      'Chế độ nhạc và tính cách khi có consent',
+      'Kết quả dùng cùng safety và visibility policy',
+    ],
+    next: 'S51',
+    action: 'Xem tìm Vibe',
+    points: [
+      'Thiếu dữ liệu có hướng dẫn',
+      'Không bypass block/tuổi/quyền riêng tư',
+    ],
+  },
+  {
+    id: 'S51',
+    title: 'Tìm Vibe',
+    feature: 'F33',
+    type: 'explore',
+    summary: 'Chọn năng lượng/phong cách, xem kết quả hoặc xóa lọc.',
+    intro: 'Chọn điều bạn đang tìm, không suy luận thay bạn.',
+    items: [
+      'Thư giãn',
+      'Năng động',
+      'Thích khám phá',
+      'Xóa lọc và giải thích kết quả rỗng',
+    ],
+    next: 'S52',
+    action: 'Xem Boost',
+    points: [
+      'Taxonomy demo có nhãn',
+      'Không suy luận tâm trạng sức khỏe',
+    ],
+  },
+];

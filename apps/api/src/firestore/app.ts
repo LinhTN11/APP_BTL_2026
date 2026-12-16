@@ -15,6 +15,11 @@ import { registerFirestoreMedia } from "./media.js";
 import { registerFirestoreMatching } from "./matching.js";
 import { registerFirestoreChat, configureFirestoreSocket } from "./chat.js";
 import { registerFirestoreSafety } from "./safety.js";
+import { registerFirestoreEntitlements } from "./entitlements.js";
+import { registerFirestoreDatePlans } from "./date-plans.js";
+import { registerFirestoreAi } from "./ai.js";
+import { registerFirestorePersonalization } from "./personalization.js";
+import { registerFirestoreVenues } from "./venues.js";
 import { registerApiDocs } from "../api-docs.js";
 
 declare module "fastify" {
@@ -180,9 +185,42 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
       },
       { name: "firebase-auth", ...firebaseConfig(ctx) },
       {
+        name: "ai",
+        mode: ctx.aiProvider
+          ? ctx.aiProvider.mode
+          : ctx.config.demoMode
+          ? "demo"
+          : "unavailable",
+        ...(ctx.aiProvider?.model
+          ? { model: ctx.aiProvider.model }
+          : ctx.config.demoMode
+          ? { model: "demo-template" }
+          : {}),
+        reason: ctx.aiProvider
+          ? "OpenRouter free model configured"
+          : ctx.config.demoMode
+          ? "AI template mô phỏng trong emulator"
+          : "Chưa cấu hình OpenRouter API key",
+      },
+      {
+        name: "entitlements",
+        mode: ctx.config.demoMode ? "demo" : "real",
+        reason: ctx.config.demoMode
+          ? "Mua gói demo bật trong emulator"
+          : "Thanh toán thật chưa tích hợp; kiểm tra quyền lợi hoạt động",
+      },
+      {
+        name: "date-plans",
+        mode: "real",
+        reason:
+          "Đặt lịch hẹn trong chat và xuất .ics sẵn sàng; Google/Apple sync hai chiều chưa cấu hình",
+      },
+      { name: "safety-resources", mode: "real" },
+      { name: "contact-blocks", mode: "real" },
+      {
         name: "advanced",
-        mode: "unavailable",
-        reason: "Các tính năng nâng cao chưa được triển khai trong core Firestore",
+        mode: "real",
+        reason: "Các API mở rộng miễn phí (lịch hẹn, an toàn, AI free, Gold entitlements) đã sẵn sàng",
       },
     ],
   }));
@@ -194,6 +232,11 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
     registerFirestoreMatching(app, ctx);
     registerFirestoreChat(app, ctx);
     registerFirestoreSafety(app, ctx);
+    registerFirestoreEntitlements(app, ctx);
+    registerFirestoreDatePlans(app, ctx);
+    registerFirestoreAi(app, ctx);
+    registerFirestorePersonalization(app, ctx);
+    registerFirestoreVenues(app, ctx);
     const stopSockets = configureFirestoreSocket(ctx);
     app.addHook("onClose", async () => {
       await stopSockets?.();

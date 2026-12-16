@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { DocumentData, Transaction } from "firebase-admin/firestore";
 import { FirestoreContext, fail, uid } from "./context.js";
+import { getEffectiveEntitlement } from "./entitlements.js";
+import { EXPLORE_TOPICS, EXPLORE_VIBES } from "./venues.js";
 import { object, uuid, enumString, str } from "../schemas.js";
 
 // Both instances address exactly the same document, including before a match exists.
@@ -181,6 +183,18 @@ export function registerFirestoreMatching(
 ) {
   app.get("/v1/discovery", async (req) => {
     const { limit, cursor } = pagination(req.query);
+    const queryObj = (req.query ?? {}) as Record<string, unknown>;
+    const topicId =
+      typeof queryObj.topic === "string" ? queryObj.topic.trim() : "";
+    const vibeId =
+      typeof queryObj.vibe === "string" ? queryObj.vibe.trim() : "";
+    const activeTopic = topicId
+      ? EXPLORE_TOPICS.find((t) => t.id === topicId)
+      : undefined;
+    const activeVibe = vibeId
+      ? EXPLORE_VIBES.find((v) => v.id === vibeId)
+      : undefined;
+    const entitlement = await getEffectiveEntitlement(ctx, req.actor);
     const [preferenceDoc, locationDoc, ownProfileDoc] = await ctx.db.getAll(
       ctx.ref("preferences", req.actor),
       ctx.ref("locations", req.actor),
@@ -253,7 +267,7 @@ export function registerFirestoreMatching(
           excludedByFilter++;
           continue;
         }
-        const filters = preferences.advancedFilters ?? {},
+        const filters = entitlement.features.advancedFilters ? (preferences.advancedFilters ?? {}) : {},
           advanced = profile!.advanced ?? {};
         if (
           filters.datingGoal != null &&
@@ -289,6 +303,28 @@ export function registerFirestoreMatching(
         ) {
           excludedByFilter++;
           continue;
+        }
+        if (activeTopic) {
+          const interestsLower = ((profile!.interests as string[]) ?? []).map(
+            (x) => x.toLowerCase()
+          );
+          const bioLower = String(profile!.bio ?? "").toLowerCase();
+          const matchesTopic = activeTopic.keywords.some(
+            (kw) =>
+              interestsLower.some((i) => i.includes(kw)) ||
+              bioLower.includes(kw)
+          );
+          if (!matchesTopic) {
+            excludedByFilter++;
+            continue;
+          }
+        }
+        if (activeVibe) {
+          const goals: readonly string[] = activeVibe.datingGoals;
+          if (!goals.includes(String(profile!.datingGoal ?? ""))) {
+            excludedByFilter++;
+            continue;
+          }
         }
         const location = docs[5].data();
         if (
@@ -366,7 +402,7 @@ export function registerFirestoreMatching(
       },
     },
     async (req) => {
-      const { targetUserId, action } = req.body as any,
+      const { targetUserId, action, gateAnswer } = req.body as any,
         actor = req.actor;
       if (actor === targetUserId)
         fail(422, "SELF_ACTION", "Không thể chọn chính mình");
@@ -447,6 +483,23 @@ export function registerFirestoreMatching(
           fail(409, "MATCH_ENDED", "Kết nối đã kết thúc; không tự match lại");
         if (swipe && swipe.action !== action)
           fail(409, "SWIPE_CONFLICT", "Đã chọn hồ sơ này");
+        if (
+          !swipe &&
+          action === "like" &&
+          targetProfile?.likeGate?.answer &&
+          typeof targetProfile.likeGate.answer === "string"
+        ) {
+          const expected = targetProfile.likeGate.answer.trim().toLowerCase();
+          const provided =
+            typeof gateAnswer === "string" ? gateAnswer.trim().toLowerCase() : "";
+          if (!provided || provided !== expected) {
+            fail(
+              422,
+              "GATE_ANSWER_INCORRECT",
+              "Câu trả lời câu hỏi trước khi thích chưa chính xác."
+            );
+          }
+        }
         const savedSwipe = swipe ?? {
           id: uid(),
           actorId: actor,
@@ -456,7 +509,7 @@ export function registerFirestoreMatching(
         };
         let savedMatch = match;
         if (!swipe) tx.create(swipeRef, savedSwipe);
-        if (!match && action === "like" && reverseSwipe?.action === "like") {
+        if (!match && action === "like" && (reverseSwipe?.action === "like" || reverseSwipe?.action === "super_like")) {
           savedMatch = {
             id,
             memberIds: [actor, targetUserId].sort(),

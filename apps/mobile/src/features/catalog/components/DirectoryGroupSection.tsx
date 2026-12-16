@@ -32,9 +32,11 @@ export function DirectoryGroupSection({
         const statusColor =
           screen.status === 'active'
             ? semantic.success
-            : screen.status === 'development'
-              ? p.muted
-              : p.accent;
+            : screen.status === 'partial'
+              ? semantic.warning
+              : screen.status === 'planned'
+                ? p.error
+                : p.muted;
         return (
           <Pressable
             key={screen.id}

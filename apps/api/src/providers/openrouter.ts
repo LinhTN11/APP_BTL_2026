@@ -1,0 +1,141 @@
+import { ApiError } from "../shared.js";
+
+export interface AiChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface AiCompletionRequest {
+  messages: AiChatMessage[];
+  maxTokens?: number;
+  temperature?: number;
+  jsonMode?: boolean;
+}
+
+export interface AiCompletionResult {
+  content: string;
+  model: string;
+  mode: "real" | "demo";
+}
+
+export interface AiProvider {
+  readonly model: string;
+  readonly mode: "real" | "demo";
+  complete(request: AiCompletionRequest): Promise<AiCompletionResult>;
+}
+
+export interface OpenRouterConfig {
+  apiKey: string;
+  model: string;
+  fallbackModel?: string;
+  baseUrl?: string;
+  timeoutMs?: number;
+}
+
+const RETRYABLE_STATUSES = new Set([404, 429, 502, 503]);
+
+async function callOpenRouter(
+  config: OpenRouterConfig,
+  model: string,
+  request: AiCompletionRequest
+): Promise<AiCompletionResult> {
+  const baseUrl = (config.baseUrl ?? "https://openrouter.ai/api/v1").replace(
+    /\/+$/,
+    ""
+  );
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "http://localhost:3000",
+        "X-Title": "Gap Dating App",
+      },
+      body: JSON.stringify({
+        model,
+        messages: request.messages,
+        max_tokens: Math.max(request.maxTokens ?? 700, 700),
+        temperature: request.temperature ?? 0.6,
+      }),
+      signal: AbortSignal.timeout(config.timeoutMs ?? 15_000),
+    });
+  } catch (error: any) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      throw new ApiError(
+        504,
+        "AI_TIMEOUT",
+        "Nhà cung cấp AI phản hồi quá chậm; hãy thử lại sau"
+      );
+    }
+    throw new ApiError(
+      503,
+      "AI_PROVIDER_UNAVAILABLE",
+      "Không thể kết nối tới nhà cung cấp AI"
+    );
+  }
+
+  if (!response.ok) {
+    const err: any = new ApiError(
+      503,
+      "AI_PROVIDER_UNAVAILABLE",
+      `Nhà cung cấp AI tạm thời không khả dụng (HTTP ${response.status})`
+    );
+    err.upstreamStatus = response.status;
+    throw err;
+  }
+
+  let data: any;
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(
+      503,
+      "AI_PROVIDER_UNAVAILABLE",
+      "Phản hồi từ nhà cung cấp AI không hợp lệ"
+    );
+  }
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    const err: any = new ApiError(
+      503,
+      "AI_PROVIDER_UNAVAILABLE",
+      "Nhà cung cấp AI không trả về nội dung"
+    );
+    err.emptyContent = true;
+    throw err;
+  }
+  return {
+    content: content.trim(),
+    model: typeof data?.model === "string" ? data.model : model,
+    mode: "real",
+  };
+}
+
+/**
+ * Creates an OpenRouter chat-completions provider configured with a free model
+ * and an optional single fallback retry on transient provider unavailability.
+ */
+export function createOpenRouterProvider(config: OpenRouterConfig): AiProvider {
+  return {
+    model: config.model,
+    mode: "real",
+    async complete(request) {
+      try {
+        return await callOpenRouter(config, config.model, request);
+      } catch (error: any) {
+        if (
+          config.fallbackModel &&
+          config.fallbackModel !== config.model &&
+          error instanceof ApiError &&
+          (RETRYABLE_STATUSES.has((error as any).upstreamStatus) ||
+            (error as any).emptyContent === true)
+        ) {
+          return callOpenRouter(config, config.fallbackModel, request);
+        }
+        throw error;
+      }
+    },
+  };
+}

@@ -12,7 +12,10 @@ import {
   completeSetupProfile,
   getGoogleSignInConfig,
   getProfileForSetup,
+  requestOtp,
   revokeSession,
+  verifyOtp,
+  type OtpChallenge,
 } from '../authApi';
 
 export function useAuthFlow({
@@ -25,10 +28,14 @@ export function useAuthFlow({
   task: Task;
 }) {
   const [intent, setIntent] = useState<'login' | 'register'>('register');
+  const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
   const [authOpen, setAuthOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [phone, setPhone] = useState('+84');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpChallenge, setOtpChallenge] = useState<OtpChallenge | null>(null);
   const [url, setUrl] = useState(initialUrl);
   const [consent, setConsent] = useState(false);
   const [provider, setProvider] = useState<GoogleSignInConfig | null>(null);
@@ -57,7 +64,7 @@ export function useAuthFlow({
       const value = pendingRef.current;
       if (value) {
         void revokeSession(new Api(value.baseUrl, value.session.token)).catch(
-          () => {},
+          () => { },
         );
       }
     },
@@ -98,7 +105,7 @@ export function useAuthFlow({
     } catch (error) {
       pendingRef.current = null;
       void revokeSession(new Api(value.baseUrl, value.session.token)).catch(
-        () => {},
+        () => { },
       );
       throw error;
     }
@@ -182,9 +189,53 @@ export function useAuthFlow({
       }
     });
 
+  const requestPhoneOtp = () =>
+    task.run(async () => {
+      if (!consent) {
+        throw new Error('Vui lòng xác nhận bạn đủ 18 tuổi để tiếp tục.');
+      }
+      const trimmed = phone.trim();
+      const normalized = trimmed.startsWith('0')
+        ? `+84${trimmed.slice(1)}`
+        : trimmed;
+      const baseUrl = normalizeBaseUrl(url);
+      const { data } = await requestOtp(new Api(baseUrl), normalized);
+      setPhone(normalized);
+      setOtpChallenge(data);
+      setOtpCode('');
+      if (data.demoCode) {
+        task.setNotice(
+          `Chế độ demo (chưa nối SMS gateway) · Mã OTP: ${data.demoCode}`,
+        );
+      }
+    });
+
+  const verifyPhoneOtp = () =>
+    task.run(async () => {
+      if (!otpChallenge) {
+        return;
+      }
+      const baseUrl = normalizeBaseUrl(url);
+      const { data: session } = await verifyOtp(
+        new Api(baseUrl),
+        otpChallenge.challengeId,
+        otpCode.trim(),
+      );
+      setOtpChallenge(null);
+      setOtpCode('');
+      await finish({ baseUrl, session });
+    });
+
+  const resetPhoneOtp = () => {
+    setOtpChallenge(null);
+    setOtpCode('');
+  };
+
   return {
     intent,
     setIntent,
+    authMethod,
+    setAuthMethod,
     authOpen,
     setAuthOpen,
     email,
@@ -193,6 +244,11 @@ export function useAuthFlow({
     setPassword,
     confirmation,
     setConfirmation,
+    phone,
+    setPhone,
+    otpCode,
+    setOtpCode,
+    otpChallenge,
     url,
     setUrl,
     consent,
@@ -209,6 +265,9 @@ export function useAuthFlow({
     connect,
     google,
     emailAuth,
+    requestPhoneOtp,
+    verifyPhoneOtp,
+    resetPhoneOtp,
     submitSetup,
     leaveSetup,
   };

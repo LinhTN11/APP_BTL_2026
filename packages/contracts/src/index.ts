@@ -15,6 +15,7 @@ export interface Capability {
   name: string;
   mode: ProviderMode;
   reason?: string;
+  model?: string;
   provider?: "firestore";
   databaseMode?: "cloud" | "emulator";
   projectId?: string;
@@ -75,8 +76,29 @@ export interface Profile {
   media: Media[];
   verification?: { status: string; mode: ProviderMode };
   advanced?: AdvancedProfile;
-  personality?: null;
-  mood?: null;
+  personality?: {
+    type: string;
+    summary: string;
+    version: string;
+    visible: boolean;
+    answeredAt: string;
+  } | null;
+  mood?: {
+    code: string;
+    label: string;
+    expiresAt: string;
+    updatedAt: string;
+  } | null;
+  music?: {
+    artists: string[];
+    genres: string[];
+    provider: "manual" | "demo_spotify";
+    updatedAt: string;
+  } | null;
+  likeGate?: {
+    question: string;
+    updatedAt: string;
+  } | null;
 }
 export type PublicProfile = Omit<Profile, "dateOfBirth">;
 export interface Preferences {
@@ -160,6 +182,7 @@ export interface LocationInput {
 export interface SwipeInput {
   targetUserId: string;
   action: "like" | "pass";
+  gateAnswer?: string;
 }
 export interface SwipeResult {
   swipeId: string;
@@ -175,7 +198,12 @@ export type MessageInput =
   | {
       clientMessageId: string;
       kind: "location";
-      payload: { latitude: number; longitude: number };
+      payload: {
+        latitude: number;
+        longitude: number;
+        consent?: true;
+        label?: string;
+      };
     };
 export interface ReportInput {
   targetUserId: string;
@@ -193,4 +221,128 @@ export interface MatchEndedEvent {
 /** Notification only; reconcile authorized membership through GET /v1/matches. */
 export interface MatchCreatedEvent {
   matchId: string;
+}
+
+export type PlanTier = "free" | "plus" | "gold";
+
+export interface PlanFeatures {
+  advancedFilters: boolean;
+  curatedPicks: boolean;
+  sentLikes: boolean;
+  superLikeDailyQuota: number;
+}
+
+export interface PlanDefinition {
+  id: PlanTier;
+  name: string;
+  description: string;
+  durationDays: number | null;
+  priceVnd: number;
+  features: PlanFeatures;
+}
+
+export interface EntitlementSummary {
+  plan: PlanTier;
+  mode: "real" | "demo";
+  expiresAt: string | null;
+  features: PlanFeatures;
+  walletBalanceVnd?: number;
+  superLikesUsedToday: number;
+  superLikesRemaining: number;
+}
+
+export interface CuratedPick {
+  profile: PublicProfile;
+  score: number;
+  reasons: string[];
+}
+
+export interface SentLikeItem {
+  targetProfile: PublicProfile;
+  action: "like" | "super_like";
+  createdAt: string;
+}
+
+export type DatePlanStatus = "proposed" | "accepted" | "declined" | "cancelled";
+
+export interface DatePlan {
+  id: string;
+  matchId: string;
+  proposerId: string;
+  title: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  timezone: string;
+  locationName: string | null;
+  notes: string | null;
+  status: DatePlanStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SafetyContentCheckResult {
+  flagged: boolean;
+  severity: "none" | "medium" | "high";
+  categories: string[];
+  reasons: string[];
+  guidance: string;
+  mode: "rule" | "ai" | "demo";
+  aiFallback: boolean;
+  autoActionTaken: false;
+}
+
+export interface ContactBlockItem {
+  id: string;
+  hashPrefix: string;
+  label: string | null;
+  createdAt: string;
+}
+
+export interface AiPracticeMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: string;
+}
+
+export interface AiPracticeSession {
+  id: string;
+  userId: string;
+  personaId: string;
+  personaName: string;
+  isAiSimulation: true;
+  messages: AiPracticeMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VenueItem {
+  id: string;
+  name: string;
+  category: string;
+  district: string;
+  address: string;
+  source: string;
+  safetyNotes: string[];
+  voucher: {
+    mode: "demo";
+    title: string;
+    code: string;
+    notice: string;
+  } | null;
+  reviewCount: number;
+  avgRating: number | null;
+}
+
+export interface SafetyKeywordItem {
+  id: string;
+  keyword: string;
+  createdAt: string;
+}
+
+export interface BoostStatus {
+  active: boolean;
+  tier: "boost" | "super_boost" | null;
+  expiresAt: string | null;
+  mode: "demo" | "unavailable" | "real";
 }

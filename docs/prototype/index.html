@@ -4,26 +4,31 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <title>Gặp — Prototype toàn app S01–S60</title>
+    <title>Gặp — Prototype Tinder-style S01–S60 (v0.3 Draft)</title>
     <style>
       :root {
         color-scheme: light;
-        --page: #f4f3f6;
-        --surface: #fff;
-        --surface-soft: #f8f6f8;
-        --ink: #201e25;
-        --muted: #716d78;
-        --line: #e7e2e8;
-        --accent: #c83c59;
-        --accent-dark: #a92c47;
-        --accent-soft: #fbe9ed;
-        --plum: #38263d;
-        --green: #2f725b;
-        --warn: #9a5c1a;
-        --shadow: 0 22px 65px #2418271a;
-        --glass: #ffffffc9;
+        --page: #f3f4f7;
+        --surface: #ffffff;
+        --surface-soft: #f7f8fb;
+        --ink: #1b1d24;
+        --muted: #696e7c;
+        --line: #e5e8ef;
+        --accent: #fe3c72;
+        --accent-dark: #d9265a;
+        --accent-soft: #ffe8ef;
+        --tinder-grad: linear-gradient(135deg, #fd267a 0%, #ff6036 100%);
+        --gold-grad: linear-gradient(135deg, #f6c963 0%, #d4942a 100%);
+        --plum: #2c2033;
+        --green: #16a36b;
+        --blue: #1890ff;
+        --amber: #f5a623;
+        --purple: #9b51e0;
+        --warn: #b25e09;
+        --shadow: 0 24px 60px rgba(17, 20, 32, 0.16);
+        --glass: rgba(255, 255, 255, 0.78);
         --scale: 1;
-        font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "Be Vietnam Pro", "Segoe UI", Roboto, sans-serif;
         color: var(--ink);
         background: var(--page);
       }
@@ -34,230 +39,409 @@
       button { color: inherit; cursor: pointer; }
       button:focus-visible, input:focus-visible, select:focus-visible {
         outline: 3px solid var(--accent);
-        outline-offset: 3px;
+        outline-offset: 2px;
       }
-      .app { min-height: 100vh; display: grid; grid-template-columns: 280px minmax(390px, 1fr) 300px; }
+
+      .app { min-height: 100vh; display: grid; grid-template-columns: 296px minmax(390px, 1fr) 304px; }
+
+      /* Left Rail */
       .rail {
         position: sticky; top: 0; height: 100vh; overflow-y: auto;
-        padding: 22px 16px 18px; background: var(--surface);
+        padding: 20px 15px 18px; background: var(--surface);
         border-right: 1px solid var(--line);
       }
-      .brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 17px; }
-      .brand img { width: 35px; height: 35px; object-fit: contain; }
-      .brand-name { font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: 25px; font-weight: 800; letter-spacing: -.5px; }
-      .brand-name span { color: var(--accent); }
-      .draft-pill, .tag, .status-pill {
+      .brand { display: flex; align-items: center; gap: 10px; padding: 2px 4px 12px; }
+      .brand img { width: 32px; height: 32px; object-fit: contain; }
+      .brand-name { font-size: 21px; font-weight: 850; letter-spacing: -.5px; }
+      .brand-name span { background: var(--tinder-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .draft-pill {
         display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
-        padding: 6px 10px; font-size: 11px; font-weight: 700;
+        padding: 5px 10px; font-size: 10px; font-weight: 800; letter-spacing: .3px;
+        margin: 0 4px 14px; background: #fff3db; color: #8c5206; border: 1px solid #f6d594;
       }
-      .draft-pill { margin: 0 6px 18px; background: #fff4e5; color: #81500f; }
-      .rail-label { margin: 18px 8px 8px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
-      .search { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-soft); color: var(--ink); }
-      .group { margin-top: 5px; }
+      .rail-label { display: block; margin: 14px 6px 6px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+      .search {
+        width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line);
+        border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: 12px;
+      }
+      .status-filter {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px;
+      }
+      .status-filter button {
+        padding: 6px 4px; border: 1px solid var(--line); border-radius: 9px;
+        background: var(--surface-soft); color: var(--muted); font-size: 10px; font-weight: 700;
+      }
+      .status-filter button[aria-pressed="true"] {
+        border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark);
+      }
+      .group { margin-top: 6px; }
       .group-title {
         width: 100%; display: flex; justify-content: space-between; align-items: center;
-        padding: 10px 9px; border: 0; border-radius: 11px; background: transparent;
+        padding: 9px 8px; border: 0; border-radius: 10px; background: transparent;
         text-align: left; font-size: 12px; font-weight: 750;
       }
       .group-title:hover, .screen-link:hover { background: var(--surface-soft); }
       .group-count { color: var(--muted); font-size: 10px; font-weight: 600; }
-      .screen-list { display: grid; gap: 2px; padding-left: 6px; }
+      .screen-list { display: grid; gap: 2px; padding-left: 4px; }
       .screen-link {
-        width: 100%; display: grid; grid-template-columns: 38px 1fr; gap: 7px;
-        align-items: center; padding: 8px 7px; border: 0; border-radius: 10px;
+        width: 100%; display: grid; grid-template-columns: 34px 1fr auto; gap: 6px;
+        align-items: center; padding: 7px 7px; border: 0; border-radius: 10px;
         background: transparent; text-align: left; font-size: 11px;
       }
       .screen-link[aria-current="page"] { color: var(--accent-dark); background: var(--accent-soft); font-weight: 750; }
-      .screen-id { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 10px; }
+      .screen-id { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 10px; font-weight: 700; }
+      .status-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+      .status-dot.ready { background: var(--green); }
+      .status-dot.partial { background: var(--amber); }
+      .status-dot.planned { background: #ef4444; }
+      .status-dot.demo { background: var(--purple); }
       .empty-search { display: none; padding: 18px 8px; color: var(--muted); font-size: 12px; }
 
-      .workspace { min-width: 0; padding: 26px clamp(18px, 4vw, 58px) 42px; }
-      .workspace-top { max-width: 930px; margin: 0 auto 22px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-      .eyebrow { color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; }
-      .workspace h1 { margin: 6px 0 5px; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.8px; line-height: 1.18; }
-      .workspace-lede { max-width: 560px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
-      .screen-count { flex: 0 0 auto; padding: 8px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 11px; }
-      .stage { display: grid; grid-template-columns: minmax(300px, 390px) minmax(220px, 1fr); gap: clamp(22px, 4vw, 58px); align-items: start; max-width: 930px; margin: auto; }
+      /* Center Workspace */
+      .workspace { min-width: 0; padding: 24px clamp(16px, 3.5vw, 48px) 40px; }
+      .workspace-top { max-width: 940px; margin: 0 auto 20px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+      .eyebrow { color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; }
+      .workspace h1 { margin: 5px 0 4px; font-size: clamp(21px, 2.8vw, 28px); letter-spacing: -.6px; line-height: 1.18; }
+      .workspace-lede { max-width: 580px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+      .screen-count { flex: 0 0 auto; padding: 7px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 700; }
+
+      .stage { display: grid; grid-template-columns: minmax(310px, 390px) minmax(230px, 1fr); gap: clamp(20px, 3.5vw, 46px); align-items: start; max-width: 940px; margin: auto; }
       .device-wrap { display: grid; justify-items: center; }
       .device {
-        width: min(100%, 390px); height: min(76vh, 790px); min-height: 610px;
-        padding: 8px; border: 1px solid #d5ced7; border-radius: 38px;
-        background: #221f26; box-shadow: var(--shadow);
+        width: min(100%, 390px); height: min(78vh, 800px); min-height: 640px;
+        padding: 8px; border: 1px solid #d5d8e2; border-radius: 42px;
+        background: #1b1d24; box-shadow: var(--shadow);
       }
       .device-screen {
         position: relative; display: flex; height: 100%; flex-direction: column;
-        overflow: hidden; border-radius: 30px; background: var(--surface-soft);
+        overflow: hidden; border-radius: 34px; background: var(--surface-soft);
       }
-      .statusbar { height: 34px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 19px; font-size: 10px; font-weight: 750; }
+      .statusbar { height: 32px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 11px; font-weight: 700; }
       .appbar {
-        min-height: 54px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
-        padding: 5px 16px; border-bottom: 1px solid var(--line); background: var(--surface);
+        min-height: 50px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+        padding: 4px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
       }
-      .appbar-brand { display: flex; align-items: center; gap: 8px; font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: 20px; font-weight: 800; }
-      .appbar-brand img { width: 25px; height: 25px; object-fit: contain; }
-      .appbar-brand span { color: var(--accent); }
-      .appbar-caption { color: var(--muted); font-size: 9px; }
-      .mobile-content { min-height: 0; flex: 1; overflow-y: auto; padding: 17px 17px 105px; scrollbar-width: thin; }
-      .route-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 7px; }
-      .route-id { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .8px; }
-      .tag { background: var(--accent-soft); color: var(--accent-dark); }
-      .screen-title { margin: 0 0 7px; font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: calc(27px * var(--scale)); font-weight: 800; letter-spacing: -.45px; line-height: 1.13; }
-      .screen-subtitle { margin: 0 0 16px; color: var(--muted); font-size: calc(12px * var(--scale)); line-height: 1.6; }
-      .hero {
-        position: relative; display: flex; min-height: 190px; align-items: center; justify-content: center;
-        overflow: hidden; margin: 11px 0 17px; border: 1px solid #f0d9df; border-radius: 24px;
-        background: radial-gradient(circle at 74% 27%, #fff 0 10%, transparent 11%), linear-gradient(140deg, #f8dfe5, #fff4ec 54%, #e8e4ed);
+      .appbar-brand { display: flex; align-items: center; gap: 7px; font-size: 21px; font-weight: 900; letter-spacing: -.6px; }
+      .appbar-brand img { width: 24px; height: 24px; object-fit: contain; }
+      .appbar-brand span { background: var(--tinder-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .appbar-actions { display: flex; align-items: center; gap: 6px; }
+      .icon-pill {
+        width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--line);
+        border-radius: 50%; background: var(--surface-soft); color: var(--muted); font-size: 13px; font-weight: 700;
       }
-      .hero::before, .hero::after { position: absolute; content: ""; border: 1px solid #c83c5930; border-radius: 50%; }
-      .hero::before { width: 210px; height: 210px; right: -72px; top: -110px; }
-      .hero::after { width: 150px; height: 150px; left: -62px; bottom: -96px; }
-      .hero img { position: relative; z-index: 1; width: 128px; height: 145px; object-fit: contain; }
-      .hero-copy { position: absolute; z-index: 2; top: 17px; left: 16px; max-width: 56%; font-family: "Baloo 2", "Arial Rounded MT Bold", "Segoe UI", sans-serif; font-size: 23px; font-weight: 800; line-height: 1.08; }
-      .speech { position: absolute; z-index: 3; right: 12px; bottom: 12px; max-width: 64%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; background: var(--surface); box-shadow: 0 5px 15px #38263d12; font-size: 10px; line-height: 1.45; }
-      .solid-card { margin: 11px 0; padding: 14px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); }
-      .profile-art { position: relative; height: 184px; overflow: hidden; margin: -14px -14px 13px; border-radius: 18px 18px 10px 10px; background: linear-gradient(145deg, #f3d9d3, #dfd7e8 55%, #c7d7ce); }
-      .profile-art::before { position: absolute; content: ""; width: 100px; height: 120px; left: calc(50% - 50px); bottom: -18px; border-radius: 48% 48% 20% 20%; background: #f2cdbd; box-shadow: 0 -41px 0 -8px #38263d; }
-      .profile-art::after { position: absolute; content: ""; width: 175px; height: 78px; left: calc(50% - 87px); bottom: -53px; border-radius: 55% 55% 0 0; background: #6a647e; }
-      .photo-caption { position: absolute; right: 10px; bottom: 10px; z-index: 2; padding: 5px 8px; border-radius: 999px; background: #ffffffdb; color: #4b3b45; font-size: 8px; font-weight: 750; }
-      .profile-name { margin: 0; font-size: 17px; font-weight: 800; }
-      .muted { color: var(--muted); }
-      .micro { margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
-      .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-      .chip { display: inline-flex; padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: 9px; }
-      .mini-heading { margin: 13px 0 7px; font-size: 11px; font-weight: 800; }
-      .field { display: block; margin: 10px 0; color: var(--muted); font-size: 10px; font-weight: 700; }
-      .field-box { display: block; margin-top: 5px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 11px; font-weight: 500; }
-      .choice { display: flex; align-items: flex-start; gap: 9px; margin: 7px 0; padding: 10px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 10px; line-height: 1.45; }
+      .appbar-caption { color: var(--muted); font-size: 10px; font-weight: 700; }
+
+      .mobile-content { min-height: 0; flex: 1; overflow-y: auto; padding: 12px 14px 96px; scrollbar-width: thin; }
+      .route-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
+      .route-id { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .5px; }
+      .tag {
+        display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+        padding: 4px 9px; font-size: 10px; font-weight: 800;
+      }
+      .tag.ready { background: #e6f7ef; color: #117a4f; }
+      .tag.partial { background: #fff4dd; color: #9a5b07; }
+      .tag.planned { background: #feeceb; color: #b92b27; }
+      .tag.demo { background: #f3ebff; color: #6c2bd9; }
+
+      .screen-title { margin: 0 0 4px; font-size: calc(23px * var(--scale)); font-weight: 850; letter-spacing: -.4px; line-height: 1.15; }
+      .screen-subtitle { margin: 0 0 12px; color: var(--muted); font-size: calc(12px * var(--scale)); line-height: 1.5; }
+
+      /* Tinder Swipe Card (S13) */
+      .tinder-card {
+        position: relative; height: 392px; border-radius: 22px; overflow: hidden;
+        background: linear-gradient(155deg, #2d2038 0%, #5b2e48 45%, #c83c59 100%);
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22); margin-bottom: 14px;
+        display: flex; flex-direction: column; justify-content: space-between;
+      }
+      .tinder-card.alt-1 { background: linear-gradient(155deg, #1d3549 0%, #2d6073 50%, #e07a5f 100%); }
+      .tinder-card.alt-2 { background: linear-gradient(155deg, #2c243b 0%, #614385 50%, #516395 100%); }
+      .card-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 10px 12px; z-index: 2; }
+      .card-bar { height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.35); }
+      .card-bar.active { background: #ffffff; }
+      .card-silhouette {
+        position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+      }
+      .card-silhouette::before {
+        content: ""; width: 120px; height: 120px; border-radius: 50%;
+        background: rgba(255, 255, 255, 0.14); transform: translateY(-28px);
+      }
+      .card-silhouette::after {
+        content: ""; position: absolute; width: 210px; height: 110px; bottom: 84px;
+        border-radius: 105px 105px 0 0; background: rgba(255, 255, 255, 0.11);
+      }
+      .card-overlay {
+        position: relative; z-index: 2; padding: 48px 16px 16px;
+        background: linear-gradient(to top, rgba(10, 10, 14, 0.92) 0%, rgba(10, 10, 14, 0.55) 60%, transparent 100%);
+        color: #fff;
+      }
+      .card-name-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .card-name { font-size: calc(25px * var(--scale)); font-weight: 850; letter-spacing: -.4px; }
+      .card-name span { font-weight: 500; font-size: calc(21px * var(--scale)); opacity: .92; }
+      .verified-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 20px; height: 20px; border-radius: 50%; background: #1d9bf0; color: #fff;
+        font-size: 11px; font-weight: 900; margin-left: 6px; vertical-align: middle;
+      }
+      .card-info-btn {
+        width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7);
+        background: rgba(0,0,0,.35); color: #fff; font-size: 13px; font-weight: 800;
+      }
+      .card-meta { margin: 4px 0 8px; font-size: calc(11px * var(--scale)); color: rgba(255,255,255,.86); }
+      .card-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+      .card-chip {
+        padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.18);
+        backdrop-filter: blur(8px); font-size: calc(10px * var(--scale)); font-weight: 600; color: #fff;
+      }
+
+      /* Tinder 5-Button Action Dock */
+      .tinder-dock {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 2px 10px 6px; margin-bottom: 10px;
+      }
+      .dock-btn {
+        display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line);
+        background: var(--surface); box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+        transition: transform .12s ease;
+      }
+      .dock-btn:active { transform: scale(0.92); }
+      .dock-btn.sm { width: 44px; height: 44px; font-size: 16px; }
+      .dock-btn.lg { width: 58px; height: 58px; font-size: 24px; }
+      .dock-btn.rewind { color: var(--amber); border-color: #fde6ba; }
+      .dock-btn.nope { color: #fe3c72; border-color: #ffd0de; }
+      .dock-btn.super { color: var(--blue); border-color: #cde7ff; }
+      .dock-btn.like { color: var(--green); border-color: #c4f0dd; }
+      .dock-btn.boost { color: var(--purple); border-color: #e7d4fa; }
+
+      /* Welcome / Auth Hero (S01, S02) */
+      .tinder-hero {
+        position: relative; padding: 24px 18px 20px; border-radius: 24px; overflow: hidden;
+        background: var(--tinder-grad); color: #fff; margin-bottom: 14px;
+        box-shadow: 0 14px 30px rgba(253, 38, 122, 0.28);
+      }
+      .tinder-hero-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+      .tinder-hero-top img { width: 44px; height: 44px; object-fit: contain; background: rgba(255,255,255,0.2); border-radius: 14px; padding: 4px; }
+      .tinder-hero h3 { margin: 0 0 6px; font-size: calc(22px * var(--scale)); font-weight: 850; line-height: 1.15; }
+      .tinder-hero p { margin: 0; font-size: calc(11px * var(--scale)); opacity: .92; line-height: 1.5; }
+      .oauth-stack { display: grid; gap: 8px; margin: 12px 0; }
+      .oauth-btn {
+        display: flex; align-items: center; justify-content: space-between; width: 100%;
+        padding: 12px 14px; border-radius: 999px; border: 1px solid var(--line);
+        background: var(--surface); font-size: calc(12px * var(--scale)); font-weight: 750;
+      }
+      .oauth-btn.primary { background: var(--tinder-grad); border-color: transparent; color: #fff; }
+      .oauth-btn.disabled { opacity: .62; background: var(--surface-soft); }
+      .oauth-badge { font-size: 9px; padding: 3px 7px; border-radius: 999px; background: rgba(0,0,0,0.08); }
+      .oauth-btn.primary .oauth-badge { background: rgba(255,255,255,0.22); color: #fff; }
+
+      /* OTP & Phone (S03, S04) */
+      .otp-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin: 12px 0; }
+      .otp-box {
+        height: 46px; display: grid; place-items: center; border: 1.5px solid var(--line);
+        border-radius: 12px; background: var(--surface); font-size: 18px; font-weight: 800;
+      }
+      .otp-box.filled { border-color: var(--accent); color: var(--accent); }
+
+      /* 3x3 Photo Grid (S06) */
+      .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+      .photo-slot {
+        position: relative; aspect-ratio: 3/4; border-radius: 14px; border: 1.5px dashed #cbd0dc;
+        background: var(--surface-soft); display: grid; place-items: center; overflow: hidden;
+      }
+      .photo-slot.filled { border-style: solid; border-color: transparent; background: linear-gradient(145deg, #f3d9d3, #dfd7e8); }
+      .photo-slot.main { background: var(--tinder-grad); color: #fff; }
+      .photo-slot .slot-badge {
+        position: absolute; bottom: 5px; right: 5px; width: 22px; height: 22px; border-radius: 50%;
+        background: var(--surface); color: var(--accent); display: grid; place-items: center;
+        font-size: 13px; font-weight: 900; box-shadow: 0 2px 6px rgba(0,0,0,.15);
+      }
+
+      /* Matches Carousel & Chat List (S17) */
+      .matches-rail { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px; }
+      .match-avatar-item { flex: 0 0 auto; width: 66px; text-align: center; }
+      .match-ring {
+        width: 60px; height: 60px; margin: 0 auto 5px; padding: 2.5px; border-radius: 50%;
+        background: var(--tinder-grad);
+      }
+      .match-ring.gold { background: var(--gold-grad); }
+      .match-inner {
+        width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--surface);
+        background: linear-gradient(135deg, #f7d6e0, #d8d2ea); display: grid; place-items: center;
+        font-weight: 850; font-size: 14px; color: #3d2438;
+      }
+      .match-ring.gold .match-inner { filter: blur(3px); background: linear-gradient(135deg, #f5d88c, #d99b38); }
+      .match-avatar-item span { display: block; font-size: 10px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+      /* Match Overlay (S16) */
+      .match-screen {
+        padding: 26px 16px; border-radius: 24px; text-align: center; color: #fff;
+        background: radial-gradient(circle at top, #ff6036 0%, #fd267a 52%, #231426 100%);
+        margin-bottom: 12px;
+      }
+      .match-title { font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: -.5px; margin: 0 0 6px; }
+      .match-avatars { display: flex; justify-content: center; align-items: center; margin: 16px 0; }
+      .match-circle {
+        width: 78px; height: 78px; border-radius: 50%; border: 3px solid #fff;
+        background: rgba(255,255,255,.22); display: grid; place-items: center; font-size: 20px; font-weight: 800;
+      }
+      .match-circle:last-child { margin-left: -16px; background: rgba(255,255,255,.32); }
+
+      /* Profile Hub (S23) */
+      .profile-hub { text-align: center; padding: 14px 12px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 12px; }
+      .hub-avatar-wrap { position: relative; width: 92px; height: 92px; margin: 0 auto 10px; padding: 4px; border-radius: 50%; background: conic-gradient(var(--accent) 0% 75%, var(--line) 75% 100%); }
+      .hub-avatar { width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(135deg, #f8d8e0, #e1d9ec); border: 3px solid var(--surface); display: grid; place-items: center; font-size: 26px; font-weight: 850; color: #3d2438; }
+      .hub-pct { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: var(--tinder-grad); color: #fff; font-size: 9px; font-weight: 800; white-space: nowrap; }
+      .hub-actions { display: flex; justify-content: center; gap: 22px; margin-top: 14px; }
+      .hub-action { display: grid; justify-items: center; gap: 5px; font-size: 10px; font-weight: 700; color: var(--muted); }
+      .hub-circle { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-soft); display: grid; place-items: center; font-size: 16px; color: var(--ink); }
+      .hub-circle.primary { background: var(--tinder-grad); color: #fff; border: 0; transform: translateY(4px); }
+
+      /* Explore Tiles (S50, S51) */
+      .explore-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin: 8px 0; }
+      .explore-tile {
+        padding: 16px 12px; border-radius: 18px; color: #fff; min-height: 98px;
+        display: flex; flex-direction: column; justify-content: flex-end;
+        background: linear-gradient(140deg, #fd267a, #ff7854);
+      }
+      .explore-tile:nth-child(2) { background: linear-gradient(140deg, #5e35b1, #8e24aa); }
+      .explore-tile:nth-child(3) { background: linear-gradient(140deg, #00897b, #26a69a); }
+      .explore-tile:nth-child(4) { background: linear-gradient(140deg, #1e88e5, #3949ab); }
+      .explore-tile strong { font-size: 13px; line-height: 1.25; }
+      .explore-tile span { font-size: 9px; opacity: .88; margin-top: 3px; }
+
+      /* Gold / Plus Promo & Blurred Grid (S52-S55) */
+      .gold-banner {
+        padding: 14px; border-radius: 18px; background: var(--gold-grad); color: #2b1d04; margin: 10px 0;
+      }
+      .gold-banner h4 { margin: 0 0 4px; font-size: 14px; font-weight: 850; }
+      .gold-banner p { margin: 0; font-size: 10px; line-height: 1.45; }
+
+      /* Blurred Sensitive Media (S37) */
+      .sensitive-box {
+        position: relative; height: 165px; border-radius: 18px; overflow: hidden;
+        background: linear-gradient(135deg, #3c2a3e, #7b405a); display: grid; place-items: center;
+        color: #fff; text-align: center; padding: 16px; margin-bottom: 10px;
+      }
+      .sensitive-box::before {
+        content: ""; position: absolute; inset: 0; backdrop-filter: blur(18px); background: rgba(16, 14, 20, 0.55);
+      }
+      .sensitive-inner { position: relative; z-index: 2; }
+
+      /* Generic Cards & Components */
+      .solid-card { margin: 10px 0; padding: 13px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+      .micro { margin: 4px 0 0; color: var(--muted); font-size: calc(10px * var(--scale)); line-height: 1.5; }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+      .chip { display: inline-flex; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: calc(10px * var(--scale)); font-weight: 600; }
+      .mini-heading { margin: 11px 0 6px; font-size: calc(11px * var(--scale)); font-weight: 800; }
+      .field { display: block; margin: 9px 0; color: var(--muted); font-size: calc(10px * var(--scale)); font-weight: 700; }
+      .field-box { display: block; margin-top: 4px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--ink); font-size: calc(11px * var(--scale)); font-weight: 500; }
+      .choice { display: flex; align-items: flex-start; gap: 9px; margin: 6px 0; padding: 10px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: calc(10px * var(--scale)); line-height: 1.45; }
       .choice-mark { width: 15px; height: 15px; flex: 0 0 auto; border: 1px solid #c9c1cb; border-radius: 5px; background: var(--surface-soft); }
       .choice-mark.round { border-radius: 50%; }
-      .mini-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 10px; }
+      .mini-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: calc(10px * var(--scale)); }
       .mini-row:last-child { border-bottom: 0; }
       .avatar { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent-dark); font-size: 11px; font-weight: 800; }
       .row-copy { flex: 1; min-width: 0; }
-      .row-copy strong { font-size: 10px; }
-      .row-copy span { display: block; overflow: hidden; margin-top: 3px; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-      .chat-bubble { max-width: 83%; margin: 7px 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; background: var(--surface); font-size: 10px; line-height: 1.5; }
-      .chat-bubble.mine { margin-left: auto; border-color: var(--accent); border-radius: 14px 14px 4px 14px; background: var(--accent); color: #fff; }
-      .notice { margin: 11px 0; padding: 10px 11px; border: 1px solid #ead9b9; border-radius: 12px; background: #fff8eb; color: #664616; font-size: 9px; line-height: 1.55; }
-      .notice.info { border-color: #e4dbe8; background: #f6f1f8; color: var(--plum); }
-      .state-notice { margin: 0 0 12px; padding: 11px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: 10px; line-height: 1.5; }
+      .row-copy strong { font-size: calc(11px * var(--scale)); }
+      .row-copy span { display: block; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: calc(9px * var(--scale)); text-overflow: ellipsis; white-space: nowrap; }
+      .chat-bubble { max-width: 82%; margin: 6px 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; background: var(--surface-soft); font-size: calc(11px * var(--scale)); line-height: 1.45; }
+      .chat-bubble.mine { margin-left: auto; border: 0; border-radius: 16px 16px 4px 16px; background: var(--tinder-grad); color: #fff; }
+      .notice { margin: 10px 0; padding: 10px 11px; border: 1px solid #ead9b9; border-radius: 12px; background: #fff8eb; color: #664616; font-size: calc(10px * var(--scale)); line-height: 1.5; }
+      .notice.info { border-color: #e2e6f0; background: #f3f5fa; color: #363d4e; }
+      .notice.gap { border-color: #f4c7c7; background: #fff3f3; color: #8c2626; }
+      .state-notice { margin: 0 0 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); font-size: calc(10px * var(--scale)); line-height: 1.45; }
       .state-notice[data-state="error"], .state-notice[data-state="offline"], .state-notice[data-state="denied"] { border-color: #e7c7c9; background: #fff3f2; color: #743339; }
       .state-notice[data-state="loading"] { border-color: #d7d1e4; background: #f4f0fa; }
       .state-notice[data-state="empty"] { border-color: #d9e3db; background: #f3f8f3; }
-      .state-notice strong { display: block; margin-bottom: 3px; }
-      .action-row { display: flex; gap: 8px; margin: 13px 0 4px; }
+      .state-notice strong { display: block; margin-bottom: 2px; }
+      .action-row { display: flex; gap: 8px; margin: 12px 0 4px; }
       .action {
         min-height: 42px; flex: 1; display: inline-flex; justify-content: center; align-items: center;
-        padding: 10px 12px; border: 1px solid var(--line); border-radius: 13px;
-        background: var(--surface); color: var(--ink); text-align: center; font-size: 10px; font-weight: 750;
+        padding: 10px 12px; border: 1px solid var(--line); border-radius: 999px;
+        background: var(--surface); color: var(--ink); text-align: center; font-size: calc(11px * var(--scale)); font-weight: 750;
       }
-      .action.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
-      .action:disabled { opacity: .55; cursor: not-allowed; }
-      .prototype-note { margin: 12px 0 0; color: var(--muted); font-size: 9px; line-height: 1.55; }
-      .tabs {
-        position: absolute; z-index: 4; right: 13px; bottom: 12px; left: 13px;
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 5px;
-        border: 1px solid #ffffffa8; border-radius: 22px;
-        background: var(--glass); box-shadow: 0 8px 22px #24182718;
-        backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
-      }
-      .tabs button { min-height: 43px; border: 0; border-radius: 17px; background: transparent; color: var(--muted); font-size: 8px; font-weight: 700; }
-      .tabs button[aria-current="page"] { background: var(--surface); color: var(--accent-dark); box-shadow: 0 1px 5px #24182712; }
-      .tabs svg { display: block; width: 15px; height: 15px; margin: 0 auto 3px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-      .device-footer { width: min(100%, 390px); display: flex; justify-content: space-between; gap: 10px; padding: 10px 4px 0; color: var(--muted); font-size: 9px; }
+      .action.primary { border: 0; background: var(--tinder-grad); color: #fff; box-shadow: 0 6px 16px rgba(253, 38, 122, 0.25); }
+      .prototype-note { margin: 10px 0 0; color: var(--muted); font-size: calc(9px * var(--scale)); line-height: 1.5; }
 
-      .review-panel { padding-top: 13px; }
-      .review-panel h2 { margin: 0 0 8px; font-size: 14px; }
-      .review-panel p { margin: 0 0 14px; color: var(--muted); font-size: 11px; line-height: 1.65; }
-      .review-card { margin: 10px 0; padding: 14px; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); }
-      .review-card h3 { margin: 0 0 7px; font-size: 11px; }
-      .review-card label { display: block; margin: 8px 0 5px; font-size: 10px; font-weight: 750; }
-      .review-card select { width: 100%; min-height: 39px; padding: 0 9px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-soft); color: var(--ink); font-size: 10px; }
-      .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 9px 0; font-size: 10px; }
+      /* Floating Liquid Glass Tab Bar */
+      .tabs {
+        position: absolute; z-index: 4; right: 14px; bottom: 12px; left: 14px;
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 5px;
+        border: 1px solid rgba(255, 255, 255, 0.72); border-radius: 24px;
+        background: var(--glass); box-shadow: 0 10px 26px rgba(20, 22, 34, 0.14);
+        backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+      }
+      .tabs button { min-height: 44px; border: 0; border-radius: 18px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 750; }
+      .tabs button[aria-current="page"] { background: var(--surface); color: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+      .tabs svg { display: block; width: 17px; height: 17px; margin: 0 auto 2px; fill: none; stroke: currentColor; stroke-width: 2; }
+      .device-footer { width: min(100%, 390px); display: flex; justify-content: space-between; gap: 10px; padding: 10px 6px 0; color: var(--muted); font-size: 10px; }
+
+      /* Review Panel */
+      .review-panel { padding-top: 8px; }
+      .review-panel h2 { margin: 0 0 6px; font-size: 16px; }
+      .review-panel p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+      .review-card { margin: 10px 0; padding: 13px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+      .review-card h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+      .review-stamp { display: inline-flex; margin-top: 4px; padding: 5px 9px; border-radius: 8px; background: var(--surface-soft); color: var(--ink); font-size: 10px; font-weight: 750; }
+      .review-list { margin: 0; padding-left: 16px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+      .hint-box { padding: 11px 12px; border-radius: 13px; background: var(--accent-soft); color: #74223a; font-size: 10px; line-height: 1.55; margin-top: 10px; }
+      .hint-box strong { display: block; margin-bottom: 3px; }
+
+      /* Right Controls */
+      .controls { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 24px 18px; border-left: 1px solid var(--line); background: var(--surface); }
+      .controls h2 { margin: 0 0 4px; font-size: 14px; }
+      .controls-intro { margin: 0 0 16px; color: var(--muted); font-size: 10px; line-height: 1.55; }
+      .control-group { padding: 13px 0; border-top: 1px solid var(--line); }
+      .control-title { margin-bottom: 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+      .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+      .segmented button { min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 10px; font-weight: 700; }
+      .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+      .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-size: 11px; }
       .switch-row input { accent-color: var(--accent); }
-      .review-list { margin: 0; padding-left: 15px; color: var(--muted); font-size: 10px; line-height: 1.7; }
-      .review-stamp { display: inline-flex; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: var(--surface-soft); color: var(--muted); font-size: 9px; font-weight: 700; }
-      .toast { position: fixed; z-index: 10; right: 24px; bottom: 24px; max-width: 340px; padding: 13px 16px; border-radius: 14px; background: var(--plum); color: #fff; box-shadow: var(--shadow); font-size: 11px; }
+      .state-select { width: 100%; min-height: 38px; padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); color: var(--ink); font-size: 11px; }
+      .legend { display: grid; gap: 6px; font-size: 10px; color: var(--muted); }
+      .legend-item { display: flex; align-items: center; gap: 7px; }
+
+      .toast { position: fixed; z-index: 10; right: 24px; bottom: 24px; max-width: 340px; padding: 12px 15px; border-radius: 14px; background: #1b1d24; color: #fff; box-shadow: var(--shadow); font-size: 11px; }
       .toast[hidden] { display: none; }
 
-      .controls { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 27px 19px; border-left: 1px solid var(--line); background: var(--surface); }
-      .controls h2 { margin: 0 0 5px; font-size: 14px; }
-      .controls-intro { margin: 0 0 17px; color: var(--muted); font-size: 10px; line-height: 1.6; }
-      .control-group { padding: 14px 0; border-top: 1px solid var(--line); }
-      .control-title { margin-bottom: 8px; font-size: 10px; font-weight: 800; }
-      .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
-      .segmented button { min-height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 9px; font-weight: 700; }
-      .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--accent-dark); box-shadow: 0 1px 5px #24182712; }
-      .state-select { width: 100%; min-height: 39px; padding: 0 9px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-soft); color: var(--ink); font-size: 10px; }
-      .hint-box { padding: 11px; border-radius: 12px; background: var(--accent-soft); color: #693342; font-size: 9px; line-height: 1.6; }
-      .hint-box strong { display: block; margin-bottom: 4px; }
-
+      /* Dark Mode */
       body[data-theme="dark"] {
         color-scheme: dark;
-        --page: #151319; --surface: #201d24; --surface-soft: #29252e;
-        --ink: #f7f4fa; --muted: #b7b0be; --line: #39333e;
-        --accent: #e65d76; --accent-dark: #ff91a4; --accent-soft: #38232d;
-        --green: #83c9ac; --warn: #f3bd72; --shadow: 0 22px 65px #00000052;
-        --glass: #24212acc;
+        --page: #0f1115; --surface: #181a20; --surface-soft: #22252e;
+        --ink: #f5f6fa; --muted: #a6adbd; --line: #2e323d;
+        --accent: #ff4b7f; --accent-dark: #ff85a7; --accent-soft: #3a1f29;
+        --glass: rgba(24, 26, 32, 0.82);
+        --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
       }
-      body[data-theme="dark"] .draft-pill { background: #3d3021; color: #f3c77f; }
-      body[data-theme="dark"] .notice { background: #382f22; color: #f1d39c; border-color: #59472c; }
-      body[data-theme="dark"] .notice.info { background: #302836; color: #e3d3ee; border-color: #493d51; }
-      body[data-theme="dark"] .hero { border-color: #48343d; background: radial-gradient(circle at 74% 27%, #37303b 0 10%, transparent 11%), linear-gradient(140deg, #422b36, #3a3038 54%, #2d303a); }
-      body[data-theme="dark"] .profile-art { background: linear-gradient(145deg, #543942, #433a50 55%, #35473f); }
-      body[data-theme="dark"] .speech { box-shadow: 0 5px 15px #00000025; }
-      body[data-theme="dark"] .device { border-color: #55505a; background: #08080a; }
-      body[data-theme="dark"] .photo-caption { background: #201d24e8; color: var(--ink); }
+      body[data-theme="dark"] .draft-pill { background: #3b2d18; color: #f6c963; border-color: #634922; }
+      body[data-theme="dark"] .notice { background: #322819; color: #f4d397; border-color: #544123; }
+      body[data-theme="dark"] .notice.info { background: #222733; color: #ced6e8; border-color: #343b4d; }
+      body[data-theme="dark"] .notice.gap { background: #381e22; color: #ffb3b8; border-color: #5e2c33; }
+      body[data-theme="dark"] .tag.ready { background: #143627; color: #6ee7b7; }
+      body[data-theme="dark"] .tag.partial { background: #3d2c12; color: #fcd34d; }
+      body[data-theme="dark"] .tag.planned { background: #3e191d; color: #fca5a5; }
+      body[data-theme="dark"] .tag.demo { background: #2d1e46; color: #d8b4fe; }
+      body[data-theme="dark"] .hint-box { background: #3a1f29; color: #ffbfd0; }
+      body[data-theme="dark"] .tabs { border-color: rgba(255, 255, 255, 0.12); }
+
+      /* Accessibility */
       body[data-reduced-transparency="true"] .tabs { background: var(--surface); border-color: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
-      body[data-large-type="true"] { --scale: 2; }
-      body[data-large-type="true"] .mobile-content .route-id,
-      body[data-large-type="true"] .mobile-content .tag { font-size: calc(10px * var(--scale)); }
-      body[data-large-type="true"] .mobile-content .mini-heading { font-size: calc(11px * var(--scale)); }
-      body[data-large-type="true"] .mobile-content .micro,
-      body[data-large-type="true"] .mobile-content .field,
-      body[data-large-type="true"] .mobile-content .choice,
-      body[data-large-type="true"] .mobile-content .mini-row,
-      body[data-large-type="true"] .mobile-content .chat-bubble,
-      body[data-large-type="true"] .mobile-content .state-notice { font-size: calc(10px * var(--scale)); }
-      body[data-large-type="true"] .mobile-content .field-box,
-      body[data-large-type="true"] .mobile-content .row-copy strong { font-size: calc(11px * var(--scale)); }
-      body[data-large-type="true"] .mobile-content .row-copy span,
-      body[data-large-type="true"] .mobile-content .notice,
-      body[data-large-type="true"] .mobile-content .prototype-note { font-size: calc(9px * var(--scale)); }
-      body[data-large-type="true"] .mobile-content .action { font-size: calc(10px * var(--scale)); }
-      body[data-large-type="true"] .mobile-content .chip { font-size: calc(9px * var(--scale)); }
-      body[data-large-type="true"] .mobile-content .photo-caption { font-size: calc(8px * var(--scale)); }
-      body[data-large-type="true"] .tabs button { font-size: calc(8px * var(--scale)); }
-      body[data-large-type="true"] .appbar-caption { font-size: calc(9px * var(--scale)); }
-      body[data-large-type="true"] .statusbar { font-size: calc(10px * var(--scale)); }
+      body[data-large-type="true"] { --scale: 1.5; }
       body[data-motion="reduced"] *, body[data-motion="reduced"] *::before, body[data-motion="reduced"] *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
+
       @media (max-width: 1120px) {
-        .app { grid-template-columns: 250px minmax(390px, 1fr); }
+        .app { grid-template-columns: 260px minmax(390px, 1fr); }
         .controls { position: static; grid-column: 1 / -1; height: auto; border-top: 1px solid var(--line); border-left: 0; }
-        .controls-inner { max-width: 930px; margin: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+        .controls-inner { max-width: 940px; margin: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
         .controls h2, .controls-intro { grid-column: 1 / -1; }
       }
       @media (max-width: 760px) {
         .app { display: flex; flex-direction: column; }
-        .rail { position: static; height: auto; max-height: 46vh; border-right: 0; border-bottom: 1px solid var(--line); }
-        .rail .brand { padding-bottom: 9px; }
-        .rail .draft-pill { margin-bottom: 10px; }
-        .rail .rail-label { margin-top: 10px; }
+        .rail { position: static; height: auto; max-height: 44vh; border-right: 0; border-bottom: 1px solid var(--line); }
         .screen-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .workspace { padding: 20px 12px 26px; }
-        .workspace-top { padding: 0 6px; }
+        .workspace { padding: 18px 12px 24px; }
         .stage { display: flex; flex-direction: column; align-items: center; }
         .review-panel { width: min(100%, 390px); }
-        .device { width: min(100%, 390px); height: 760px; min-height: 620px; }
-        .controls { padding: 20px 16px; }
-        .controls-inner { display: block; }
-      }
-      @media (max-width: 390px) {
-        .workspace { padding-right: 7px; padding-left: 7px; }
-        .device { border-radius: 29px; padding: 5px; }
-        .device-screen { border-radius: 24px; }
-        .mobile-content { padding-right: 13px; padding-left: 13px; }
       }
     </style>
   </head>
@@ -266,11 +450,16 @@
       <aside class="rail" aria-label="Danh mục màn hình prototype">
         <div class="brand">
           <img src="../../apps/mobile/assets/brand/gap-logo.svg" alt="">
-          <div class="brand-name">G<span>ặ</span>p · Prototype</div>
+          <div class="brand-name">G<span>ặ</span>p · Tinder UI</div>
         </div>
-        <div class="draft-pill">VISUAL ĐÃ DUYỆT · D27</div>
+        <div class="draft-pill">BẢN NHÁP v0.3 · CHỜ DUYỆT</div>
         <label class="rail-label" for="screenSearch">Tìm trong 60 màn</label>
-        <input class="search" id="screenSearch" type="search" placeholder="Tên màn hoặc mã S01…" autocomplete="off">
+        <input class="search" id="screenSearch" type="search" placeholder="Tên màn, S01, planned…" autocomplete="off">
+        <div class="status-filter" role="group" aria-label="Lọc theo trạng thái">
+          <button type="button" data-status-filter="all" aria-pressed="true">Tất cả (60)</button>
+          <button type="button" data-status-filter="planned" aria-pressed="false">Planned (4)</button>
+          <button type="button" data-status-filter="partial" aria-pressed="false">Partial (8)</button>
+        </div>
         <nav id="screenNavigation" aria-label="Chọn màn hình"></nav>
         <div class="empty-search" id="emptySearch">Không tìm thấy màn phù hợp.</div>
       </aside>
@@ -278,9 +467,9 @@
       <main class="workspace">
         <header class="workspace-top">
           <div>
-            <div class="eyebrow">T00.02 · Prototype hi-fi · Android-first</div>
-            <h1>Gặp — trải nghiệm từ lời chào đến an toàn</h1>
-            <p class="workspace-lede">Bộ preview tương tác cho toàn bộ inventory S01–S60. Chọn màn bên trái; đổi giao diện và trạng thái bên phải để review cùng một thiết kế.</p>
+            <div class="eyebrow">T00.02 · Prototype v0.3 · Phong cách Tinder + Liquid Glass</div>
+            <h1>Gặp — Giao diện tối ưu theo Tinder &amp; trạng thái thực tế</h1>
+            <p class="workspace-lede">Cập nhật giao diện gần giống Tinder (swipe card, 5 nút action, carousel matches, 3x3 photo grid, Explore tiles, Gold/Plus) và gắn đúng trạng thái Planned / Partial / Gap hiện có.</p>
           </div>
           <div class="screen-count" id="screenCount">S01 / 60</div>
         </header>
@@ -289,38 +478,43 @@
           <section class="device-wrap" aria-label="Màn hình ứng dụng xem trước">
             <div class="device">
               <div class="device-screen">
-                <div class="statusbar"><span>9:41</span><span aria-label="Wi-Fi và pin">● ● ▰</span></div>
+                <div class="statusbar"><span>9:41</span><span aria-label="Wi-Fi và pin">5G · 100%</span></div>
                 <header class="appbar">
                   <div class="appbar-brand"><img src="../../apps/mobile/assets/brand/gap-logo.svg" alt=""><span>Gặp</span></div>
-                  <span class="appbar-caption" id="appbarCaption">Một kết nối cùng nhịp</span>
+                  <div class="appbar-actions">
+                    <span class="appbar-caption" id="appbarCaption">Khám phá</span>
+                    <button type="button" class="icon-pill" title="Bộ lọc (S15)" data-jump="S15">⚙</button>
+                    <button type="button" class="icon-pill" title="An toàn (S34)" data-jump="S34">🛡</button>
+                  </div>
                 </header>
                 <div class="mobile-content" id="mobileContent" tabindex="-1"></div>
                 <nav class="tabs" aria-label="Điều hướng ứng dụng">
-                  <button type="button" data-tab="discover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.8-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.2-8 11-8 11Z"/></svg>Khám phá</button>
-                  <button type="button" data-tab="connect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>Kết nối</button>
-                  <button type="button" data-tab="dates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3"/></svg>Hẹn hò</button>
+                  <button type="button" data-tab="discover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.5-2.8 7-6.5 7-10.5C19 6 15.5 3 12 3c-1.8 0-3.2.8-4.1 2C6.8 6.4 5 8.5 5 11.2 5 15 7.5 18.4 12 21Z"/></svg>Khám phá</button>
+                  <button type="button" data-tab="explore"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Chủ đề</button>
+                  <button type="button" data-tab="connect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z"/></svg>Kết nối</button>
                   <button type="button" data-tab="me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 3.8-6 8-6s6.8 2 8 6"/></svg>Tôi</button>
                 </nav>
               </div>
             </div>
-            <div class="device-footer"><span>Preview tĩnh · không gọi API</span><span id="platformNote">Android · fallback kính đặc</span></div>
+            <div class="device-footer"><span>Preview tĩnh · không gọi API</span><span id="platformNote">Android · Liquid Glass fallback</span></div>
           </section>
 
           <aside class="review-panel" aria-label="Thông tin màn hình">
             <h2 id="reviewTitle">S01 · Chào mừng</h2>
             <p id="reviewSummary"></p>
             <div class="review-card">
-              <h3>Thông tin review</h3>
-              <div class="review-stamp" id="featureTag">F01 · Core</div>
-              <p style="margin:9px 0 0">Thiết kế minh họa theo yêu cầu và contract hiện có. Tương tác trong prototype chỉ đổi màn hoặc state xem trước.</p>
+              <h3>Trạng thái triển khai</h3>
+              <div id="statusBadgeWrap"></div>
+              <div class="review-stamp" id="featureTag">F01 · Khởi tạo</div>
+              <p id="gapNote" style="margin:8px 0 0;font-size:11px;line-height:1.55"></p>
             </div>
             <div class="review-card">
-              <h3>Điểm cần review</h3>
+              <h3>Điểm cần review (Tinder UI &amp; Spec)</h3>
               <ul class="review-list" id="reviewPoints"></ul>
             </div>
             <div class="hint-box">
-              <strong>Baseline visual S01–S60 · D27</strong>
-              Layout và visual đã được duyệt. Prototype không nghiệm thu giao diện native, API, provider, quyền thiết bị, accessibility hay chất lượng trên thiết bị.
+              <strong>Lưu ý duyệt thiết kế (v0.3 Draft)</strong>
+              Đây là bản nháp giao diện theo phong cách Tinder để người dùng duyệt trước khi đồng bộ sang code React Native.
             </div>
           </aside>
         </div>
@@ -329,8 +523,8 @@
       <aside class="controls" aria-label="Tùy chọn preview">
         <div class="controls-inner">
           <div>
-            <h2>Trình điều khiển preview</h2>
-            <p class="controls-intro">Các thay đổi chỉ áp dụng trong trình duyệt này; không lưu profile hoặc gửi dữ liệu.</p>
+            <h2>Trình điều khiển</h2>
+            <p class="controls-intro">Chuyển giao diện Sáng/Tối, trạng thái mạng và khả năng tiếp cận.</p>
           </div>
           <section class="control-group">
             <div class="control-title">Giao diện</div>
@@ -342,7 +536,7 @@
           </section>
           <section class="control-group">
             <div class="control-title">Khả năng tiếp cận</div>
-            <label class="switch-row">Chữ lớn (200%) <input id="largeType" type="checkbox"></label>
+            <label class="switch-row">Chữ lớn (150%) <input id="largeType" type="checkbox"></label>
             <label class="switch-row">Giảm trong suốt <input id="lessGlass" type="checkbox"></label>
             <label class="switch-row">Giảm chuyển động <input id="lessMotion" type="checkbox"></label>
           </section>
@@ -354,19 +548,23 @@
               <option value="empty">Không có dữ liệu</option>
               <option value="error">Lỗi có thể thử lại</option>
               <option value="offline">Ngoại tuyến</option>
-              <option value="denied">Chưa cấp quyền / bị từ chối</option>
+              <option value="denied">Chưa cấp quyền / từ chối</option>
             </select>
           </section>
           <section class="control-group">
-            <div class="hint-box">
-              <strong>Fallback Android</strong>
-              Kính chỉ dùng ở thanh điều hướng. Khi giảm trong suốt, thanh chuyển sang mặt đặc có viền; nội dung vẫn là card và control đặc.
+            <div class="control-title">Chú giải trạng thái</div>
+            <div class="legend">
+              <div class="legend-item"><span class="status-dot ready"></span> Hoạt động / Core đã nối</div>
+              <div class="legend-item"><span class="status-dot partial"></span> Partial (thiếu provider/chi tiết)</div>
+              <div class="legend-item"><span class="status-dot planned"></span> Planned (chưa có luồng riêng)</div>
+              <div class="legend-item"><span class="status-dot demo"></span> Demo / Mô phỏng</div>
             </div>
           </section>
         </div>
       </aside>
     </div>
     <div class="toast" id="toast" role="status" hidden></div>
+
     <script>
       const groups = [
         { name: "01 · Khởi tạo & xác minh", from: 1, to: 12 },
@@ -374,280 +572,416 @@
         { name: "03 · Hồ sơ & sở thích", from: 23, to: 33 },
         { name: "04 · An toàn & tin cậy", from: 34, to: 40 },
         { name: "05 · Địa điểm & hẹn hò", from: 41, to: 46 },
-        { name: "06 · AI & khám phá nâng cao", from: 47, to: 51 },
-        { name: "07 · Gói & lịch", from: 52, to: 57 },
+        { name: "06 · AI & khám phá chủ đề", from: 47, to: 51 },
+        { name: "07 · Gói Plus/Gold & lịch", from: 52, to: 57 },
         { name: "08 · Cài đặt & công cụ", from: 58, to: 60 },
       ];
 
+      const statusMeta = {
+        ready: { label: "Đã nối luồng", cls: "ready" },
+        partial: { label: "Partial · Thiếu chi tiết", cls: "partial" },
+        planned: { label: "Planned · Chưa có luồng", cls: "planned" },
+        demo: { label: "Demo / Mô phỏng", cls: "demo" },
+      };
+
       const screens = [
-        { id:"S01", group:0, title:"Chào mừng", feature:"F01", type:"welcome", summary:"Giới thiệu Gặp, lời chào đầu tiên và xác nhận 18+.", intro:"Một lời chào nhỏ có thể mở ra một câu chuyện thật dễ thương.", items:["Dành cho người từ 18 tuổi","Kết nối theo nhịp của bạn"], next:"S02", action:"Xem cách bắt đầu", points:["Thứ tự ưu tiên giữa logo, lời chào và Mầm","Ngôn từ đồng ý và cách trình bày 18+"] },
-        { id:"S02", group:0, title:"Chọn đăng nhập", feature:"F01", type:"auth", summary:"Các phương thức đăng nhập và trạng thái provider.", intro:"Chọn cách bạn muốn tiếp tục.", items:["Google · trạng thái theo cấu hình thật","Apple · chỉ hiển thị khả dụng khi đã tích hợp","Facebook · chỉ hiển thị khả dụng khi đã tích hợp","Email hoặc số điện thoại theo contract"], next:"S03", action:"Xem biểu mẫu tiếp theo", points:["Provider chưa cấu hình phải có trạng thái rõ","Không thay OAuth bằng tài khoản demo"] },
-        { id:"S03", group:0, title:"Số điện thoại", feature:"F01", type:"form", summary:"Mã quốc gia, số điện thoại và gửi OTP.", intro:"Nhập số điện thoại bạn kiểm soát.", fields:["Mã quốc gia · +84","Số điện thoại"], items:["Có thể đổi số trước khi gửi","Không cam kết SMS đã gửi trong preview"], next:"S04", action:"Xem trạng thái OTP", points:["OTP trả phí cần nhãn mô phỏng","Lỗi validation giữ nguyên số đã nhập"] },
-        { id:"S04", group:0, title:"Nhập mã OTP", feature:"F01", type:"form", summary:"Nhập mã, đếm ngược, gửi lại hoặc đổi số.", intro:"Nhập mã xác thực được gửi tới số đã che.", fields:["Mã xác thực · 6 chữ số"], items:["Mã sai hoặc hết hạn","Gửi lại khi hết thời gian","Quay lại đổi số"], next:"S05", action:"Xem bước hồ sơ", points:["Không tự tạo countdown thành công","Rate limit và lỗi server có nội dung riêng"] },
-        { id:"S05", group:0, title:"Hoàn thiện hồ sơ", feature:"F03–F05", type:"form", summary:"Tên hiển thị, ngày sinh và thông tin cơ bản.", intro:"Bắt đầu bằng những điều bạn muốn chia sẻ.", fields:["Tên hiển thị","Ngày sinh","Giới tính"], items:["Không công khai ngày sinh đầy đủ","Hồ sơ tối thiểu 18+ theo đề xuất"], next:"S06", action:"Xem bước ảnh", points:["Lỗi trường cụ thể và focus đúng field","Không làm mất dữ liệu khi gửi lỗi"] },
-        { id:"S06", group:0, title:"Media hồ sơ", feature:"F03", type:"media", summary:"Thêm, xóa, sắp xếp tối đa chín mục media.", intro:"Chọn những khoảnh khắc bạn muốn chia sẻ.", items:["Ảnh đại diện","Thêm ảnh hoặc video","Giới hạn tối đa 9 mục","Trạng thái upload / lỗi / thử lại"], next:"S07", action:"Xem bio & mục đích", points:["Lỗi MIME, dung lượng và giới hạn 9","Upload thất bại không mất ảnh hiện có"] },
-        { id:"S07", group:0, title:"Bio và mục đích", feature:"F04", type:"form", summary:"Giới thiệu, mục đích quan hệ và sở thích.", intro:"Viết theo cách tự nhiên nhất với bạn.", fields:["Giới thiệu · tối đa 500 ký tự","Mục đích quan hệ"], items:["Chọn tối đa 10 sở thích từ danh mục","Lưu lỗi giữ nguyên bản nháp"], next:"S08", action:"Xem lối sống", points:["Phân biệt trường trống với không muốn công khai","Số ký tự và lựa chọn do server xác thực"] },
-        { id:"S08", group:0, title:"Lối sống", feature:"F05", type:"form", summary:"Các lựa chọn tùy chọn về lối sống.", intro:"Chỉ chọn điều bạn muốn chia sẻ.", items:["Cung hoàng đạo · chưa khai báo","Hút thuốc · chưa khai báo","Đồ uống có cồn · chưa khai báo"], next:"S09", action:"Xem luồng selfie", points:["Giá trị chưa khai không đồng nghĩa “không”","Cho phép xóa từng lựa chọn"] },
-        { id:"S09", group:0, title:"Hướng dẫn selfie", feature:"F02", type:"permission", summary:"Mục đích, consent và quyền camera trước khi chụp.", intro:"Bạn quyết định có tiếp tục hay không.", items:["Giải thích nơi sử dụng ảnh","Consent riêng, có thể từ chối","Không ảnh hưởng quyền chỉnh hồ sơ"], next:"S10", action:"Xem bước chụp", points:["Không gắn nhãn xác minh trước kết quả","Mục đích và lưu trữ còn cần chủ dự án chốt"] },
-        { id:"S10", group:0, title:"Chụp / xem lại selfie", feature:"F02", type:"camera", summary:"Camera, xem lại, chụp lại hoặc gửi ảnh.", intro:"Kiểm tra ảnh trước khi gửi.", items:["Khung xem camera","Chụp lại","Gửi để xử lý"], next:"S11", action:"Xem trạng thái", points:["Từ chối camera có đường thoát rõ","Preview không mở camera hoặc tải ảnh"] },
-        { id:"S11", group:0, title:"Trạng thái xác minh", feature:"F02", type:"status", summary:"Trạng thái chờ, đạt, từ chối hoặc lỗi.", intro:"Trạng thái chỉ phản ánh kết quả từ quy trình xác minh.", items:["Đang chờ xử lý","Đã duyệt mô phỏng · nếu đúng nguồn","Từ chối · lý do và bước tiếp theo","Lỗi tải · thử lại"], next:"S12", action:"Xem thiết lập vị trí", points:["Không hiện tích xanh như xác minh thật nếu là demo","Cung cấp đường xử lý khi bị từ chối"] },
-        { id:"S12", group:0, title:"Quyền vị trí", feature:"F06", type:"permission", summary:"Giải thích lợi ích, quyền từ chối và chọn khu vực.", intro:"Vị trí chỉ dùng theo lựa chọn của bạn.", items:["Cho phép vị trí thiết bị","Từ chối và tiếp tục bằng khu vực chọn tay","Mở cài đặt vị trí khi GPS lỗi"], next:"S13", action:"Xem Khám phá", points:["Không ép cấp quyền","Không hiển thị tọa độ chính xác của người khác"] },
-        { id:"S13", group:1, title:"Khám phá", feature:"F06–F07", type:"discovery", summary:"Hồ sơ, Like/Pass và trạng thái kết quả.", intro:"Gặp một người cùng nhịp với bạn.", items:["Hồ sơ minh họa · An, 24","Cà phê · Đi bộ · Nhiếp ảnh","Bỏ qua hoặc Thích bằng nút rõ ràng"], next:"S14", action:"Mở hồ sơ minh họa", points:["Hướng dẫn hoàn thiện hồ sơ khi chưa đủ điều kiện","Rỗng do bộ lọc/GPS không được giả thành lỗi"] },
-        { id:"S14", group:1, title:"Hồ sơ đối phương", feature:"F03–F05", type:"profile", summary:"Media, sở thích, lifestyle và giải thích badge.", intro:"Chỉ hiển thị nội dung được phép công khai.", items:["Ảnh hồ sơ · minh họa","Bio và mục đích","Sở thích và lối sống","Nguồn badge được giải thích"], next:"S15", action:"Mở bộ lọc", points:["Ẩn trường riêng tư hoặc chưa khai báo","Không suy luận thuộc tính nhạy cảm từ ảnh"] },
-        { id:"S15", group:1, title:"Bộ lọc cơ bản", feature:"F06", type:"form", summary:"Giới tính, tuổi và bán kính.", intro:"Điều chỉnh để tìm người phù hợp hơn.", fields:["Giới tính","Tuổi từ / đến","Bán kính"], items:["Bán kính dựa trên vị trí được đồng ý","Xóa bộ lọc","Bộ lọc quá hẹp có thể không có kết quả"], next:"S13", action:"Trở lại Khám phá", points:["Server áp dụng filter; UI không tự lọc giả","Tuổi đảo/bán kính sai cần báo lỗi field"] },
-        { id:"S16", group:1, title:"Match mới", feature:"F07", type:"match", summary:"Xác nhận match chỉ sau kết quả server.", intro:"Hai người cùng thích nhau.", items:["Lời chào đầu tiên","Tiếp tục khám phá"], next:"S18", action:"Xem hội thoại", points:["Không mở trạng thái match bằng timer","Có thể bỏ qua animation"] },
-        { id:"S17", group:1, title:"Kết nối / tin nhắn", feature:"F07–F09", type:"list", summary:"Danh sách kết nối, hội thoại và chưa đọc.", intro:"Những câu chuyện đang chờ bạn.", items:["An · “Cuối tuần mình đi cà phê nhé?”","Minh · “Bạn thích đọc sách gì?”","Chưa có kết nối · trạng thái rỗng"], next:"S18", action:"Mở hội thoại", points:["Phân trang và trạng thái chưa đọc","Không hiện người đã bị block hoặc match đã kết thúc"] },
-        { id:"S18", group:1, title:"Hội thoại", feature:"F09–F10", type:"chat", summary:"Tin nhắn, gửi/thất bại/thử lại và composer.", intro:"Bắt đầu bằng điều hai bạn cùng quan tâm.", items:["Tin nhắn văn bản","Đang gửi · đã gửi · thất bại","Chia sẻ vị trí của chính người gửi, có consent"], next:"S19", action:"Mở bộ chọn GIF", points:["Retry không tạo tin trùng","Mất mạng không xóa nội dung đang gõ"] },
-        { id:"S19", group:1, title:"Chọn GIF / sticker", feature:"F09", type:"catalog", summary:"Danh mục, tìm kiếm, xem trước và chọn gửi.", intro:"Chọn nội dung từ catalog được phép sử dụng.", items:["GIF · sticker · gần đây","Tìm kiếm","Preview trước khi gửi","Catalog rỗng hoặc nguồn không khả dụng"], next:"S20", action:"Xem chia sẻ vị trí", points:["Không tải URL tùy ý","Nhãn demo nếu catalog là dữ liệu mẫu"] },
-        { id:"S20", group:1, title:"Chia sẻ vị trí", feature:"F10", type:"location", summary:"Preview vị trí của người gửi, độ chính xác và consent.", intro:"Bạn chủ động chia sẻ một điểm tại thời điểm gửi.", items:["Vị trí gần đúng","Người nhận: match hiện tại","Chia sẻ / Hủy","Từ chối GPS vẫn tiếp tục chat"], next:"S21", action:"Xem menu hội thoại", points:["Không theo dõi nền hoặc lấy vị trí đối phương","Hủy không gửi dữ liệu"] },
-        { id:"S21", group:1, title:"Menu hội thoại", feature:"F08–F22", type:"menu", summary:"Đi tới kế hoạch, unmatch, block hoặc report.", intro:"Bạn có thể thay đổi kết nối bất cứ lúc nào.", items:["Xem kế hoạch hẹn","Hủy ghép đôi","Chặn người này","Báo cáo nội dung hoặc người dùng"], next:"S22", action:"Xem xác nhận unmatch", points:["Các hành động có xác nhận phù hợp","Không làm mất lịch sử trước phản hồi server"] },
-        { id:"S22", group:1, title:"Hủy ghép đôi", feature:"F08–F24", type:"confirm", summary:"Xác nhận, lý do tùy chọn và thông tin riêng tư.", intro:"Bạn có chắc muốn kết thúc kết nối này?", items:["Lý do tùy chọn, chỉ phục vụ xử lý riêng tư","Hủy thao tác","Xác nhận hủy ghép đôi"], next:"S34", action:"Xem trung tâm an toàn", points:["Không gửi tin sau khi server thu hồi quyền","Không tiết lộ lý do cho đối phương"] },
-        { id:"S23", group:2, title:"Tôi / hồ sơ của tôi", feature:"F03–F05", type:"profile", summary:"Xem hồ sơ, tiến độ hoàn thiện, xác minh và cài đặt.", intro:"Hồ sơ của bạn, theo cách bạn muốn chia sẻ.", items:["Linh · Hồ sơ minh họa","Thêm ảnh để xuất hiện trong Khám phá","Chỉnh bio và sở thích","Cài đặt quyền riêng tư"], next:"S24", action:"Xem sinh trắc học", points:["Trạng thái thiếu ảnh/bio có đường khắc phục","Không tự sửa dữ liệu tài khoản"] },
-        { id:"S24", group:2, title:"Sinh trắc học", feature:"F12", type:"settings", summary:"Bật/tắt sinh trắc, trạng thái thiết bị và fallback.", intro:"Sinh trắc học do thiết bị của bạn xử lý.", items:["Khả năng thiết bị","Bật sau đăng nhập hợp lệ và consent","Fallback đăng nhập khi không hỗ trợ","Tắt và xóa credential cục bộ"], next:"S25", action:"Xem bộ lọc nâng cao", points:["Không gửi mẫu sinh trắc lên server","Session vẫn chịu expiry/revocation"] },
-        { id:"S25", group:2, title:"Bộ lọc nâng cao", feature:"F13", type:"form", summary:"Quan hệ, con cái, chiều cao, học vấn, tôn giáo, quê.", intro:"Bộ lọc nâng cao có thể làm kết quả ít hơn.", items:["Mục đích quan hệ","Con cái và chiều cao","Học vấn, tôn giáo, quê quán","Trường chưa khai báo không mặc định khớp"], next:"S26", action:"Xem quiz tính cách", points:["Quyền lợi phải kiểm tra tại server","Không suy luận tôn giáo/nguồn gốc"] },
-        { id:"S26", group:2, title:"Trắc nghiệm tính cách", feature:"F14", type:"quiz", summary:"Giới thiệu quiz, câu hỏi, tiến độ và tạm dừng.", intro:"Bài khám phá tính cách tham khảo, không phải chẩn đoán.", items:["24 câu · ví dụ minh họa","Tiến độ và tiếp tục sau","Có thể tạm dừng"], next:"S27", action:"Xem kết quả minh họa", points:["Nội dung câu hỏi cần duyệt quyền sử dụng","Không tự nhận là bài MBTI chính thức"] },
-        { id:"S27", group:2, title:"Kết quả tính cách", feature:"F14", type:"result", summary:"Mã, mô tả, ẩn/hiện và làm lại.", intro:"Kết quả mang tính tham khảo.", items:["Mã kết quả · minh họa","Mô tả xu hướng","Ẩn kết quả khỏi hồ sơ","Làm lại bài"], next:"S28", action:"Xem kết nối âm nhạc", points:["Không phải công cụ chẩn đoán","Người dùng kiểm soát hiển thị"] },
-        { id:"S28", group:2, title:"Kết nối âm nhạc", feature:"F15", type:"integration", summary:"Consent, provider, kết nối hoặc ngắt.", intro:"Bạn chọn provider và quyền muốn cấp.", items:["Spotify · trạng thái cấu hình","Apple Music · trạng thái cấu hình","Nhập tay nếu chưa kết nối","Ngắt kết nối"], next:"S29", action:"Xem gu âm nhạc", points:["Không trình bày fixture như provider thật","Chỉ xin scope tối thiểu"] },
-        { id:"S29", group:2, title:"Gu âm nhạc", feature:"F15", type:"catalog", summary:"Nghệ sĩ, thể loại, tag và đồng bộ lại.", intro:"Chỉnh những gì bạn muốn xuất hiện trên hồ sơ.", items:["Nghệ sĩ yêu thích","Thể loại","Ẩn hoặc xóa tag","Đồng bộ lại khi được cấp quyền"], next:"S30", action:"Xem câu hỏi điều kiện", points:["Có thể chỉnh dữ liệu nhập tay","Ngắt provider thu hồi credential"] },
-        { id:"S30", group:2, title:"Tạo câu hỏi điều kiện", feature:"F16", type:"form", summary:"Chọn câu hỏi, đáp án và bật/tắt gate trước Like.", intro:"Một câu hỏi để bắt đầu đúng điều bạn quan tâm.", fields:["Câu hỏi từ danh mục","Đáp án riêng tư"], items:["Bật hoặc tắt câu hỏi","Đáp án không xuất hiện trong profile công khai"], next:"S31", action:"Xem trả lời trước Like", points:["Server xác thực câu trả lời hiện hành","Đổi câu hỏi cần tải cấu hình mới"] },
-        { id:"S31", group:2, title:"Trả lời trước Like", feature:"F16", type:"quiz", summary:"Câu hỏi, gửi đáp án và lỗi sai có thử lại.", intro:"Trả lời câu hỏi trước khi gửi lượt thích.", items:["Câu hỏi từ hồ sơ","Nhập câu trả lời","Phản hồi chung nếu chưa đúng"], next:"S13", action:"Trở lại Khám phá", points:["Không gửi đáp án đúng về client","Không dùng cờ passed tự khai"] },
-        { id:"S32", group:2, title:"Trò chơi phá băng", feature:"F17", type:"game", summary:"Mời, đồng ý, bỏ qua câu hoặc kết thúc trò chơi.", intro:"Chỉ bắt đầu khi cả hai cùng đồng ý.", items:["Truth or Dare · câu mẫu an toàn","Mời match","Đồng ý / Bỏ qua / Kết thúc"], next:"S18", action:"Trở lại hội thoại", points:["Tách biệt với chat AI cá nhân","Unmatch/block đóng phiên chơi"] },
-        { id:"S33", group:2, title:"Tâm trạng trong ngày", feature:"F18", type:"form", summary:"Chọn nhãn, thời hạn hiển thị và gỡ.", intro:"Chia sẻ tâm trạng nếu bạn muốn.", items:["Chọn nhãn có sẵn","Hết hạn theo giờ server","Gỡ hoặc đổi trước hạn"], next:"S23", action:"Trở lại hồ sơ", points:["Không hiển thị sau expiry","Không diễn giải thành trạng thái sức khỏe"] },
-        { id:"S34", group:3, title:"Trung tâm an toàn", feature:"F19–F22", type:"safety", summary:"Hướng dẫn, cảnh báo, blocklist và đường tới hỗ trợ.", intro:"Bạn luôn có lựa chọn để giữ an toàn.", items:["Báo cáo người hoặc nội dung","Danh sách đã chặn","Quyền riêng tư","SOS preview có nhãn mô phỏng"], next:"S35", action:"Xem cảnh báo nội dung", points:["Không tự ban người bằng một keyword","Không hứa SOS gọi cứu hộ"] },
-        { id:"S35", group:3, title:"Cảnh báo nội dung", feature:"F19", type:"warning", summary:"Ngữ cảnh, lựa chọn bỏ qua hoặc báo cáo.", intro:"Cảnh báo hỗ trợ bạn quyết định, không kết luận thay bạn.", items:["Lý do cảnh báo thử nghiệm","Tiếp tục đọc có chủ đích","Bỏ qua hoặc báo cáo"], next:"S36", action:"Xem từ khóa cá nhân", points:["Không gọi rule demo là AI hiểu ngữ cảnh","Không tự gửi thông tin ra ngoài"] },
-        { id:"S36", group:3, title:"Từ khóa cá nhân", feature:"F20", type:"settings", summary:"Thêm/xóa từ khóa, phạm vi và tác dụng.", intro:"Cá nhân hóa cách bạn xem nội dung.", items:["Từ khóa đang theo dõi","Thêm từ hoặc cụm từ","Phạm vi: chỉ tài khoản của bạn","Danh sách trống không chặn chat"], next:"S37", action:"Xem xử lý ảnh nhạy cảm", points:["Chỉ chủ sở hữu xem danh sách","Giải thích giới hạn dấu tiếng Việt"] },
-        { id:"S37", group:3, title:"Ảnh nhạy cảm", feature:"F21", type:"media", summary:"Ảnh làm mờ, lý do, báo cáo và mở xem theo policy.", intro:"Bạn chủ động chọn xem nội dung đang bị làm mờ.", items:["Ảnh preview bị che","Lý do/trạng thái kiểm tra","Mở xem có chủ đích","Báo cáo nếu cần"], next:"S38", action:"Xem chặn người", points:["Ảnh bị giữ không được phát URL gốc","Chính sách review/appeal cần được chốt"] },
-        { id:"S38", group:3, title:"Chặn người / liên hệ", feature:"F22", type:"settings", summary:"Chặn user, bỏ chặn hoặc chọn contact với consent.", intro:"Quản lý danh sách chặn của bạn.", items:["Chặn theo tài khoản","Bỏ chặn có xác nhận","Danh bạ chỉ đọc sau khi cấp quyền riêng","Không tải toàn bộ danh bạ ngầm"], next:"S39", action:"Xem gửi báo cáo", points:["Block có hiệu lực trên server","Unblock không tự nối lại match cũ"] },
-        { id:"S39", group:3, title:"Báo cáo", feature:"F19–F22", type:"report", summary:"Chọn lý do, bằng chứng tùy chọn và gửi báo cáo.", intro:"Chia sẻ điều đã xảy ra để đội ngũ xem xét.", fields:["Lý do báo cáo","Mô tả tùy chọn"], items:["Chọn nội dung liên quan","Không hiển thị danh tính người báo cáo","Mã tiếp nhận chỉ có sau phản hồi server"], next:"S40", action:"Xem đánh giá sau hẹn", points:["Không hiển thị thành công trước API","Báo cáo trùng có trạng thái phù hợp"] },
-        { id:"S40", group:3, title:"Đánh giá sau hẹn", feature:"F23", type:"review", summary:"Đúng giờ, giống ảnh, lịch sự; giải thích quyền riêng tư.", intro:"Chia sẻ phản hồi sau một cuộc hẹn đã kết thúc.", items:["Đúng giờ","Hồ sơ giống thực tế","Giao tiếp lịch sự","Có thể bỏ qua từng tiêu chí"], next:"S41", action:"Xem địa điểm gợi ý", points:["Chỉ người tham gia đủ điều kiện gửi","Không hứa ẩn danh tuyệt đối hoặc bảo đảm an toàn"] },
-        { id:"S41", group:4, title:"Địa điểm gợi ý", feature:"F25", type:"places", summary:"Danh sách hoặc bản đồ, khu vực trung gian và bộ lọc.", intro:"Chọn nơi công cộng phù hợp với cả hai.", items:["Danh sách / bản đồ","Khu vực gần giữa · minh họa","Lọc theo loại địa điểm","Không dùng tọa độ nhà riêng"], next:"S42", action:"Xem chi tiết địa điểm", points:["Dữ liệu mẫu có nhãn rõ","Không gọi địa điểm là an toàn tuyệt đối"] },
-        { id:"S42", group:4, title:"Chi tiết địa điểm", feature:"F25–F26", type:"places", summary:"Địa chỉ, giờ, thông tin cập nhật và voucher có điều kiện.", intro:"Kiểm tra thông tin trước khi thêm vào kế hoạch.", items:["Tên và địa chỉ · minh họa","Giờ hoạt động và nguồn cập nhật","Voucher mẫu · có điều kiện và hạn dùng"], next:"S43", action:"Xem đánh giá địa điểm", points:["Không giả đối tác hoặc ưu đãi thật","Thông tin có nguồn và thời điểm"] },
-        { id:"S43", group:4, title:"Đánh giá địa điểm", feature:"F26", type:"review", summary:"Đọc, thêm hoặc báo cáo đánh giá theo quyền.", intro:"Đánh giá trải nghiệm theo tiêu chí rõ ràng.", items:["Mức độ đông người","Nhân viên hỗ trợ","Nguồn và thời điểm","Báo cáo nội dung không phù hợp"], next:"S44", action:"Tạo kế hoạch hẹn", points:["Chống gửi trùng và lạm dụng","Không gọi nơi này được bảo đảm an toàn"] },
-        { id:"S44", group:4, title:"Kế hoạch hẹn", feature:"F27", type:"date", summary:"Người tham gia, giờ, địa điểm, ghi chú, sửa/hủy.", intro:"Thống nhất kế hoạch với người bạn đang kết nối.", fields:["Ngày và giờ · có timezone","Địa điểm","Ghi chú chỉ chia sẻ khi chọn"], items:["Đề xuất / chấp nhận / hủy","Sửa kế hoạch theo quyền"], next:"S45", action:"Xem preview chia sẻ", points:["Quyền chỉ dành cho match tham gia","Sửa/hủy phải được server xác nhận"] },
-        { id:"S45", group:4, title:"Chia sẻ kế hoạch", feature:"F27", type:"share", summary:"Preview nội dung và mở system share sheet khi xác nhận.", intro:"Bạn chọn rõ nội dung và người nhận.", items:["Thời gian và địa điểm đã chọn","Thông tin tối thiểu cần chia sẻ","Chia sẻ qua sheet của hệ điều hành","Hủy không được ghi là đã gửi"], next:"S46", action:"Xem SOS preview", points:["Không tự gửi SMS/email","Link nếu có cần TTL và thu hồi"] },
-        { id:"S46", group:4, title:"SOS", feature:"F28", type:"sos", summary:"Xác nhận, vị trí tùy chọn, người nhận và trạng thái gửi.", intro:"Đây là bản xem trước quy trình an toàn.", items:["MÔ PHỎNG · không gọi cứu hộ","Xem lại thông tin trước khi rời app","Chọn chia sẻ vị trí nếu được cấp quyền","Không ghi đã gửi nếu chưa có xác nhận thực"], next:"S47", action:"Xem gợi ý mở lời", points:["Không tự gửi hoặc gọi khi mở màn","Không hứa cơ quan chức năng đã nhận"] },
-        { id:"S47", group:5, title:"AI gợi ý mở lời", feature:"F29", type:"ai", summary:"Điểm chung và bản nháp do user chọn/sửa, không tự gửi.", intro:"Một vài gợi ý để bạn tự bắt đầu cuộc trò chuyện.", items:["Điểm chung từ hồ sơ được phép","Ba bản nháp · nội dung minh họa","Chỉnh sửa / bỏ qua / tự gửi trong chat"], next:"S48", action:"Xem trợ lý chat", points:["Demo template không phải model thật","Không tự gửi tin"] },
-        { id:"S48", group:5, title:"AI trợ lý chat", feature:"F30", type:"ai", summary:"Consent context, gợi ý, dùng hoặc bỏ.", intro:"Chọn đoạn hội thoại bạn đồng ý dùng làm ngữ cảnh.", items:["Xem trước dữ liệu sẽ dùng","Ẩn vị trí và thông tin nhạy cảm","Dùng gợi ý hoặc tiếp tục chat thủ công"], next:"S49", action:"Xem luyện tập với AI", points:["Không đọc chat của match khác","Timeout/quota không chặn chat thường"] },
-        { id:"S49", group:5, title:"Luyện tập với AI", feature:"F31", type:"chat", summary:"Phòng luyện tập riêng, persona hư cấu, xóa phiên.", intro:"Thực hành trong không gian tách biệt với kết nối thật.", items:["ĐANG MÔ PHỎNG · persona hư cấu","Không tạo match hoặc gửi cho người thật","Xóa phiên luyện tập"], next:"S50", action:"Xem Explore chủ đề", points:["Nhãn AI/demo luôn nhìn thấy","Phiên luyện tập không lẫn vào inbox"] },
-        { id:"S50", group:5, title:"Explore chủ đề", feature:"F32", type:"explore", summary:"Chủ đề, nhạc, tính cách và kết quả có phân trang.", intro:"Tìm người qua những điều bạn quan tâm.", items:["Chủ đề · sách, âm nhạc, du lịch","Chế độ nhạc và tính cách khi có consent","Kết quả dùng cùng safety và visibility policy"], next:"S51", action:"Xem tìm Vibe", points:["Thiếu dữ liệu có hướng dẫn","Không bypass block/tuổi/quyền riêng tư"] },
-        { id:"S51", group:5, title:"Tìm Vibe", feature:"F33", type:"explore", summary:"Chọn năng lượng/phong cách, xem kết quả hoặc xóa lọc.", intro:"Chọn điều bạn đang tìm, không suy luận thay bạn.", items:["Thư giãn","Năng động","Thích khám phá","Xóa lọc và giải thích kết quả rỗng"], next:"S52", action:"Xem Boost", points:["Taxonomy demo có nhãn","Không suy luận tâm trạng sức khỏe"] },
-        { id:"S52", group:6, title:"Boost / Super Boost", feature:"F34", type:"plan", summary:"Quyền, thời hạn, trạng thái kích hoạt và lịch sử.", intro:"Xem quyền lợi và thời gian áp dụng.", items:["Boost · mô phỏng","Super Boost · mô phỏng","Bắt đầu / hết hạn theo thời gian server","Không cam kết có thêm match"], next:"S53", action:"Xem Plus và Gold", points:["Không thu tiền trong demo","Quota/expiry phải do server kiểm tra"] },
-        { id:"S53", group:6, title:"So sánh Plus / Gold", feature:"F35–F36", type:"plan", summary:"So sánh quyền lợi, chu kỳ và trạng thái mua/khôi phục demo.", intro:"So sánh quyền trước khi chọn.", items:["Plus · quyền lợi theo entitlement","Gold · curated picks và quyền mở rộng","Thanh toán · mô phỏng, không thu tiền","Mua pending / hủy / lỗi / khôi phục"], next:"S54", action:"Xem lượt thích", points:["Không có giao dịch thật trong preview","Không mở quyền chỉ bằng đổi badge client"] },
-        { id:"S54", group:6, title:"Lượt thích / lựa chọn", feature:"F36", type:"list", summary:"Lượt thích đã gửi và curated picks theo quyền.", intro:"Danh sách chỉ hiển thị hồ sơ bạn có quyền xem.", items:["Đã gửi lượt thích","Curated picks · trạng thái entitlement","Super Like · quota do server xác nhận","Ẩn profile đã block hoặc bị thu hồi quyền"], next:"S55", action:"Xem quyền Plus", points:["Không tiết lộ hồ sơ bị block/ẩn","Server kiểm tra entitlement"] },
-        { id:"S55", group:6, title:"Quyền Plus", feature:"F35", type:"settings", summary:"Undo, incognito, giới hạn Like và quảng cáo.", intro:"Quản lý quyền Plus khi gói còn hiệu lực.", items:["Undo · theo quota","Ẩn danh · không vượt qua block","Giới hạn Like","Không quảng cáo · mô phỏng"], next:"S56", action:"Xem lịch hẹn trong chat", points:["Hết hạn phải thu hồi quyền","UI không tự mở khóa tính năng"] },
-        { id:"S56", group:6, title:"Lịch hẹn trong chat", feature:"F37", type:"date", summary:"Đề xuất, nhận/từ chối, xung đột và timezone.", intro:"Đề xuất một thời điểm để hai bạn cùng xác nhận.", fields:["Ngày và giờ · timezone","Địa điểm hoặc phương án gặp"], items:["Đề xuất","Chấp nhận / từ chối","Đổi lịch hoặc hủy","Trạng thái đồng bộ riêng"], next:"S57", action:"Xem đồng bộ lịch", points:["Chỉ match active mới có quyền","Retry không tạo lịch trùng"] },
-        { id:"S57", group:6, title:"Đồng bộ lịch", feature:"F37", type:"integration", summary:"Provider, consent, lịch đích và ngắt kết nối.", intro:"Chọn lịch và cấp quyền cần thiết.", items:["Google Calendar · cấu hình thực tế","Apple Calendar · theo khả năng thiết bị","Xuất một chiều / đồng bộ hai chiều phải ghi rõ","Ngắt quyền bất cứ lúc nào"], next:"S58", action:"Xem cài đặt", points:["Không gọi export một chiều là sync hai chiều","Lịch nội bộ vẫn giữ khi provider lỗi"] },
-        { id:"S58", group:7, title:"Cài đặt & quyền riêng tư", feature:"F01–F37", type:"settings", summary:"Theme, session, permissions, tài khoản và đăng xuất.", intro:"Điều chỉnh ứng dụng theo lựa chọn của bạn.", items:["Giao diện: theo thiết bị / sáng / tối","Quyền vị trí và thông báo","Phiên đăng nhập và tài khoản","Đăng xuất có xác nhận"], next:"S59", action:"Xem trạng thái hạn chế", points:["Theme lưu trên máy, tách session","Lỗi revoke cần thông báo rõ"] },
-        { id:"S59", group:7, title:"Trạng thái bị hạn chế", feature:"F21", type:"status", summary:"Lý do, phạm vi ảnh hưởng và khiếu nại nếu được chốt.", intro:"Thông tin về trạng thái tài khoản của bạn.", items:["Phạm vi tính năng bị ảnh hưởng","Nguồn quyết định và thời gian","Kênh khiếu nại nếu policy hỗ trợ","Không suy ra ban vĩnh viễn từ một keyword"], next:"S60", action:"Xem công cụ demo", points:["Policy ban/appeal còn cần quyết định","Thông báo không tiết lộ dữ liệu người báo cáo"] },
-        { id:"S60", group:7, title:"Công cụ demo BE", feature:"Dev-only", type:"devtools", summary:"Fixture, log request đã che bí mật và thao tác dev có xác nhận.", intro:"Chỉ dành cho development; không xuất hiện trong sản phẩm.", items:["Chọn fixture test có nhãn","Log request đã che token/secret","Reset dev cần xác nhận rõ phạm vi","Không có reset dữ liệu thật trong prototype"], next:"S01", action:"Quay về chào mừng", points:["Ẩn khỏi build production","Không bao giờ in credential hoặc token"] },
+        { id:"S01", group:0, status:"partial", title:"Chào mừng", feature:"F01", type:"welcome", summary:"Giới thiệu Gặp theo phong cách Tinder và xác nhận 18+.", intro:"Gặp nhau theo nhịp của bạn — vuốt để khám phá, chạm để kết nối.", gap:"Chưa kiểm chứng Google Sign-In thật trên 2 máy Android; chưa có Apple/Facebook.", items:["Xác nhận đủ 18 tuổi","Điều khoản & Quyền riêng tư"], next:"S02", action:"Bắt đầu đăng nhập", points:["Hero gradient Tinder kết hợp mascot Mầm","Nút CTA pill lớn dễ bấm một tay"] },
+        { id:"S02", group:0, status:"partial", title:"Chọn đăng nhập", feature:"F01", type:"auth", summary:"Các phương thức đăng nhập: Google, SĐT/OTP, Apple, Facebook.", intro:"Chọn cách tiếp tục tài khoản của bạn.", gap:"Apple & Facebook chưa tích hợp; Google Sign-In chưa kiểm chứng bằng tài khoản thật trên thiết bị.", items:["Google Sign-In (đã nối, cần QA máy thật)","Số điện thoại & OTP (S03–S04 · Planned)","Apple (Chưa tích hợp)","Facebook (Chưa tích hợp)"], next:"S03", action:"Thử luồng SĐT (Planned)", points:["Nút OAuth xếp dọc dạng pill chuẩn Tinder","Hiển thị rõ trạng thái provider chưa tích hợp"] },
+        { id:"S03", group:0, status:"planned", title:"Số điện thoại", feature:"F01 · F11", type:"phone", summary:"Nhập mã quốc gia và số điện thoại để yêu cầu OTP.", intro:"Số của bạn là gì?", gap:"BE đã có /v1/auth/otp/request ở chế độ demo (cloud trả 503 vì chưa có SMS gateway); LoginScreen chưa gắn form SĐT.", fields:["Mã quốc gia · VN +84","Số điện thoại · 0912 345 678"], items:["Giữ nguyên số khi có lỗi validation","Nhãn rõ chế độ demo / chưa có SMS gateway"], next:"S04", action:"Tiếp tục nhập OTP", points:["Form nhập số cỡ lớn kiểu Tinder","Thông báo rõ trạng thái cloud 503 / demo"] },
+        { id:"S04", group:0, status:"planned", title:"Nhập mã OTP", feature:"F01 · F11", type:"otp", summary:"Nhập 6 chữ số OTP, đếm ngược và gửi lại.", intro:"Nhập mã xác minh gồm 6 chữ số.", gap:"BE đã có /v1/auth/otp/verify demo; LoginScreen chưa gắn UI nhập mã OTP.", items:["Đếm ngược 60s trước khi gửi lại","Đổi số điện thoại nếu nhập nhầm"], next:"S05", action:"Xác minh & tạo hồ sơ", points:["6 ô nhập mã tách biệt dễ nhìn","Không tự động điền thành công khi chưa có response"] },
+        { id:"S05", group:0, status:"partial", title:"Hoàn thiện hồ sơ", feature:"F03–F05", type:"form", summary:"Tên hiển thị, ngày sinh, giới tính khi onboarding.", intro:"Hãy cho mọi người biết bạn là ai.", gap:"Onboarding mới thu thập tên, ngày sinh, giới tính; ảnh và bio hiện phải hoàn thiện ở tab Tôi.", fields:["Tên hiển thị","Ngày sinh (18+)","Giới tính"], items:["Thanh tiến độ onboarding trên cùng","Nhắc bổ sung ảnh/bio để xuất hiện trong Khám phá"], next:"S06", action:"Tiếp tục thêm ảnh", points:["Bố cục từng bước kiểu Tinder onboarding","Nút Tiếp tục pill gradient nổi bật"] },
+        { id:"S06", group:0, status:"partial", title:"Media hồ sơ (0–9)", feature:"F03", type:"media", summary:"Grid 3x3 quản lý tối đa 9 ảnh hồ sơ.", intro:"Thêm ảnh để hồ sơ của bạn nổi bật hơn.", gap:"Video hồ sơ đang unavailable ở BE (chỉ hỗ trợ tối đa 9 ảnh); ảnh lưu filesystem local chưa dùng Firebase Storage/S3.", items:["Tối đa 9 ảnh · kéo để sắp xếp","Video hồ sơ: Chưa khả dụng ở BE","Lưu cục bộ BE (chưa đồng bộ đa máy)"], next:"S07", action:"Viết bio & sở thích", points:["Grid 3x3 chuẩn Tinder với slot #1 chính","Nút + và × rõ ràng ở từng ô"] },
+        { id:"S07", group:0, status:"ready", title:"Bio và mục đích", feature:"F04", type:"form", summary:"Giới thiệu bản thân, mục đích tìm kiếm và sở thích.", intro:"Viết vài dòng thật tự nhiên về bạn.", fields:["Bio (tối đa 500 ký tự)","Đang tìm kiếm (Hẹn hò lâu dài / Gặp gỡ / Bạn bè)"], items:["Chọn tối đa 5–10 chip sở thích","Lưu nháp an toàn khi mất mạng"], next:"S08", action:"Tiếp tục lối sống", points:["Chip sở thích bo tròn kiểu Tinder","Phân biệt rõ trường trống và ẩn"] },
+        { id:"S08", group:0, status:"ready", title:"Lối sống", feature:"F05", type:"form", summary:"Cung hoàng đạo, hút thuốc, đồ uống và thói quen.", intro:"Thêm chi tiết về lối sống của bạn.", items:["Cung hoàng đạo","Thói quen uống / hút thuốc","Thú cưng & tập luyện"], next:"S09", action:"Tiếp tục xác minh", points:["Cho phép bỏ qua hoặc xóa từng mục","Không ép buộc điền đủ"] },
+        { id:"S09", group:0, status:"partial", title:"Hướng dẫn selfie", feature:"F02", type:"permission", summary:"Giải thích và xin consent trước khi chụp selfie.", intro:"Xác minh ảnh để tăng độ tin cậy.", gap:"Chỉ tiếp nhận ảnh và trả trạng thái pending ở chế độ demo; cloud tắt provider và chưa có AI so khớp khuôn mặt / liveness thật.", items:["Chụp theo tư thế mẫu","Chưa có AI liveness / face-match thật"], next:"S10", action:"Mở khung chụp", points:["Giải thích rõ dữ liệu demo pending","Có nút Bỏ qua để làm sau"] },
+        { id:"S10", group:0, status:"partial", title:"Chụp / xem lại selfie", feature:"F02", type:"camera", summary:"Khung camera selfie, chụp lại hoặc gửi.", intro:"Đảm bảo khuôn mặt nằm gọn trong khung.", gap:"Chưa có kiểm chứng camera/GPS trên 2 thiết bị Android thật; BE trả pending demo.", items:["Chụp lại","Gửi ảnh xác minh (Demo pending)"], next:"S11", action:"Xem trạng thái xác minh", points:["Khung oval hướng dẫn khuôn mặt","Có lối thoát khi từ chối quyền camera"] },
+        { id:"S11", group:0, status:"partial", title:"Trạng thái xác minh", feature:"F02", type:"status", summary:"Hiển thị trạng thái pending / verified / rejected.", intro:"Tình trạng xác minh hồ sơ.", gap:"Cloud tắt provider; chỉ trả pending ở chế độ demo, không cấp tích xanh thật khi chưa duyệt.", items:["Đang chờ xử lý (Demo)","Chưa cấp tích xanh thật"], next:"S12", action:"Thiết lập vị trí", points:["Tách biệt badge demo và tích xanh thật","Có hướng dẫn thử lại nếu bị từ chối"] },
+        { id:"S12", group:0, status:"ready", title:"Quyền vị trí", feature:"F06", type:"permission", summary:"Xin quyền GPS hoặc chọn khu vực thủ công.", intro:"Bật vị trí để tìm người ở gần bạn.", gap:"Cần QA thực tế GPS trên thiết bị Android thật.", items:["Cho phép vị trí chính xác","Mở Cài đặt vị trí khi GPS lỗi","Chọn khu vực thủ công (Demo)"], next:"S13", action:"Vào Khám phá", points:["Không chặn cứng app nếu từ chối GPS","Đường mở Cài đặt vị trí rõ ràng"] },
+
+        { id:"S13", group:1, status:"ready", title:"Khám phá (Swipe)", feature:"F06–F07", type:"discovery", summary:"Card swipe toàn màn hình kiểu Tinder + 5 nút hành động.", intro:"Vuốt phải để Thích, vuốt trái để Bỏ qua.", gap:"Incognito (Plus) chưa có logic lọc ở discovery; cần QA thiết bị thật.", items:["Card ảnh full-bleed + thanh tiến độ ảnh","5 nút: Hoàn tác · Bỏ qua · Super Like · Thích · Boost"], next:"S14", action:"Xem chi tiết hồ sơ", points:["Card full-bleed giống Tinder, chữ trắng trên scrim tối","5 nút tròn màu đặc trưng (Vàng, Đỏ, Xanh dương, Xanh lá, Tím)"] },
+        { id:"S14", group:1, status:"ready", title:"Hồ sơ đối phương", feature:"F03–F05", type:"profile", summary:"Xem đầy đủ ảnh, bio, sở thích, lifestyle và nút Chặn/Báo cáo.", intro:"Thông tin chi tiết của An, 24.", items:["Ảnh & thanh tiến độ","Bio & Đang tìm kiếm","Sở thích & Lối sống","Chặn / Báo cáo ở cuối trang"], next:"S15", action:"Mở bộ lọc cơ bản", points:["Sheet cuộn dọc giống Tinder profile detail","Nút Thích / Bỏ qua nổi ở đáy"] },
+        { id:"S15", group:1, status:"ready", title:"Bộ lọc cơ bản", feature:"F06", type:"form", summary:"Lọc theo giới tính, độ tuổi và bán kính.", intro:"Tùy chỉnh đối tượng bạn muốn gặp.", fields:["Khoảng cách tối đa · 15 km","Độ tuổi · 20 – 28","Hiển thị · Tất cả"], items:["Áp dụng bộ lọc trên server","Xóa bộ lọc về mặc định"], next:"S13", action:"Quay lại Khám phá", points:["Slider bán kính và khoảng tuổi trực quan","Phản hồi rõ khi bộ lọc quá hẹp"] },
+        { id:"S16", group:1, status:"ready", title:"Match mới", feature:"F07", type:"match", summary:"Màn chúc mừng khi hai người cùng thích nhau.", intro:"It's a Match! Hai bạn đã thích nhau.", items:["Gửi lời chào nhanh ngay tại màn","Tiếp tục khám phá"], next:"S18", action:"Mở hội thoại ngay", points:["Overlay gradient Tinder nổi bật","Nút Bỏ qua / Tiếp tục quẹt tức thì"] },
+        { id:"S17", group:1, status:"ready", title:"Kết nối / Tin nhắn", feature:"F07–F09", type:"list", summary:"Hàng avatar Matches ngang phía trên + danh sách tin nhắn bên dưới.", intro:"Các kết nối và cuộc trò chuyện của bạn.", items:["Hàng Lượt thích mới (có thẻ Gold làm mờ)","Danh sách hội thoại theo thời gian thực"], next:"S18", action:"Mở phòng chat", points:["Bố cục 2 tầng chuẩn Tinder: Matches carousel + Messages","Hiển thị chấm chưa đọc màu coral"] },
+        { id:"S18", group:1, status:"partial", title:"Hội thoại (Chat)", feature:"F09–F10", type:"chat", summary:"Chat realtime Socket.IO, GIF, vị trí và cảnh báo an toàn.", intro:"Trò chuyện cùng An.", gap:"ChatScreen chưa tự động đối chiếu từ khóa cá nhân (S36) để làm mờ/cảnh báo; chưa có gửi ảnh (S37); cần QA Socket.IO 2 máy thật.", items:["Tin nhắn realtime + trạng thái gửi/lỗi/retry","Nút GIF (S19) · Vị trí (S20) · Ảnh (S37 Planned)"], next:"S19", action:"Mở chọn GIF / Sticker", points:["Bubble mine gradient Tinder, theirs nền xám nhạt","Banner nhắc gap từ khóa cá nhân S36"] },
+        { id:"S19", group:1, status:"partial", title:"Chọn GIF / Sticker", feature:"F09", type:"catalog", summary:"Picker GIF và Sticker trong khung chat.", intro:"Chọn GIF hoặc sticker để gửi nhanh.", gap:"Chỉ dùng catalog mẫu ở chế độ demo; cloud báo unavailable vì chưa tích hợp Giphy/Tenor API thật.", items:["Tab GIF / Sticker / Gần đây","Catalog mẫu (Demo — chưa nối Giphy/Tenor)"], next:"S20", action:"Xem chia sẻ vị trí", points:["Grid 2 cột preview GIF giống Tinder","Nhãn Demo rõ ràng khi chưa có API ngoài"] },
+        { id:"S20", group:1, status:"ready", title:"Chia sẻ vị trí", feature:"F10", type:"location", summary:"Chia sẻ vị trí hiện tại một lần có consent.", intro:"Gửi vị trí gần đúng của bạn trong chat.", items:["Chỉ gửi vị trí của chính bạn","Hủy bất cứ lúc nào"], next:"S21", action:"Mở menu hội thoại", points:["Preview bản đồ mini trước khi gửi","Không theo dõi vị trí nền"] },
+        { id:"S21", group:1, status:"ready", title:"Menu hội thoại", feature:"F08–F22", type:"menu", summary:"Đi tới Kế hoạch hẹn, Hủy ghép đôi, Chặn hoặc Báo cáo.", intro:"Tùy chọn an toàn cho cuộc trò chuyện.", items:["Lên kế hoạch hẹn (S44)","Hủy ghép đôi (S22)","Chặn người dùng (S38)","Báo cáo (S39)"], next:"S22", action:"Xem hủy ghép đôi", points:["Action sheet gọn, phân cấp màu đỏ cho hành động rủi ro"] },
+        { id:"S22", group:1, status:"ready", title:"Hủy ghép đôi", feature:"F08–F24", type:"confirm", summary:"Xác nhận unmatch và lý do tùy chọn.", intro:"Bạn muốn hủy ghép đôi với An?", items:["Lý do tùy chọn (riêng tư)","Không thể gửi tin nhắn sau khi hủy"], next:"S34", action:"Đến Trung tâm an toàn", points:["Xác nhận 2 bước tránh bấm nhầm"] },
+
+        { id:"S23", group:2, status:"ready", title:"Tôi / Hồ sơ của tôi", feature:"F03–F05", type:"profile_hub", summary:"Profile Hub chuẩn Tinder: vòng % hoàn thiện, 3 nút tròn và banner Plus/Gold.", intro:"Quản lý hồ sơ và quyền lợi của bạn.", gap:"Ảnh và bio hoàn thiện ở đây (chưa đưa hết vào onboarding S05).", items:["Vòng tròn tiến độ hoàn thiện 75%","3 nút: Cài đặt · Sửa hồ sơ · An toàn","Banner Plus / Gold & Ví Demo 500.000đ"], next:"S24", action:"Mở Sinh trắc học (Planned)", points:["Layout Profile Hub đặc trưng của Tinder","3 nút tròn nổi bật dưới avatar"] },
+        { id:"S24", group:2, status:"planned", title:"Sinh trắc học", feature:"F12", type:"settings", summary:"Mở khóa ứng dụng bằng FaceID / Vân tay.", intro:"Bảo vệ phiên đăng nhập bằng sinh trắc học.", gap:"Chưa tích hợp module native FaceID / Vân tay để mở khóa session lưu trong Keychain.", items:["FaceID / Vân tay thiết bị (Planned)","Lưu session an toàn trong Keychain","Fallback về đăng nhập thông thường"], next:"S25", action:"Xem Bộ lọc nâng cao", points:["Toggle bật/tắt kèm nhãn Planned","Giải thích dữ liệu sinh trắc không rời thiết bị"] },
+        { id:"S25", group:2, status:"ready", title:"Bộ lọc nâng cao", feature:"F13", type:"form", summary:"Lọc theo mục đích, chiều cao, học vấn, tôn giáo, quê quán.", intro:"Bộ lọc nâng cao (quyền lợi Plus).", items:["Mục đích quan hệ","Chiều cao & Học vấn","Con cái & Tôn giáo"], next:"S26", action:"Mở Trắc nghiệm tính cách", points:["Gắn nhãn quyền lợi Plus kiểm tra tại server"] },
+        { id:"S26", group:2, status:"ready", title:"Trắc nghiệm tính cách", feature:"F14", type:"quiz", summary:"Quiz 20–30 câu hỏi tham khảo tính cách.", intro:"Khám phá xu hướng tính cách của bạn.", items:["Tiến độ 08 / 24 câu","Có thể tạm dừng và làm tiếp"], next:"S27", action:"Xem kết quả mẫu", points:["Card câu hỏi lớn dễ chọn đáp án"] },
+        { id:"S27", group:2, status:"ready", title:"Kết quả tính cách", feature:"F14", type:"result", summary:"Hiển thị mã kết quả, mô tả và bật/tắt hiển thị.", intro:"Kết quả tham khảo của bạn.", items:["Mã tham khảo: ENFP","Ẩn khỏi hồ sơ công khai","Làm lại bài"], next:"S28", action:"Kết nối âm nhạc", points:["Nhấn mạnh tính chất tham khảo, không chẩn đoán"] },
+        { id:"S28", group:2, status:"demo", title:"Kết nối âm nhạc", feature:"F15", type:"integration", summary:"Kết nối Spotify / Apple Music hoặc tìm nghệ sĩ.", intro:"Chia sẻ gu âm nhạc trên hồ sơ.", gap:"Mới hỗ trợ tìm nghệ sĩ qua Spotify Client Credentials hoặc catalog demo; chưa có đăng nhập OAuth vào tài khoản Spotify/Apple Music cá nhân.", items:["Spotify · Tìm nghệ sĩ / Demo catalog","Spotify / Apple Music OAuth cá nhân: Chưa khả dụng"], next:"S29", action:"Chỉnh Gu âm nhạc", points:["Tách bạch tìm kiếm công khai và OAuth cá nhân"] },
+        { id:"S29", group:2, status:"demo", title:"Gu âm nhạc", feature:"F15", type:"catalog", summary:"Chọn nghệ sĩ và thể loại yêu thích.", intro:"Chọn bài hát & nghệ sĩ đại diện cho bạn.", gap:"Dùng Spotify Client Credentials hoặc catalog demo khi chưa có OAuth cá nhân.", items:["Nghệ sĩ yêu thích","Thể loại: Indie · Pop · Acoustic"], next:"S30", action:"Tạo câu hỏi điều kiện", points:["Hiển thị dạng card bài hát/nghệ sĩ kiểu Tinder"] },
+        { id:"S30", group:2, status:"ready", title:"Tạo câu hỏi điều kiện", feature:"F16", type:"form", summary:"Đặt câu hỏi trước khi người khác có thể Like.", intro:"Tạo câu hỏi mở đầu trước lượt Thích.", fields:["Câu hỏi","Đáp án mong muốn (ẩn)"], items:["Bật / Tắt gate trước Like"], next:"S31", action:"Xem màn trả lời", points:["Đáp án không lộ ra ngoài hồ sơ"] },
+        { id:"S31", group:2, status:"ready", title:"Trả lời trước Like", feature:"F16", type:"quiz", summary:"Người xem trả lời câu hỏi để gửi Like.", intro:"Trả lời câu hỏi của An trước khi Thích.", items:["Nhập câu trả lời","Kiểm tra hợp lệ tại server"], next:"S13", action:"Quay lại Khám phá", points:["Không lộ đáp án đúng ở client"] },
+        { id:"S32", group:2, status:"ready", title:"Trò chơi phá băng", feature:"F17", type:"game", summary:"Truth or Dare / 20 câu hỏi trong phòng chat.", intro:"Chọn trò chơi để phá băng cùng nhau.", items:["Mời chơi khi cả hai đồng ý","Bỏ qua câu hỏi bất kỳ lúc nào"], next:"S18", action:"Quay lại chat", points:["Card câu hỏi nổi bật trong chat"] },
+        { id:"S33", group:2, status:"ready", title:"Tâm trạng trong ngày", feature:"F18", type:"form", summary:"Chọn nhãn tâm trạng ngắn hạn trong ngày.", intro:"Hôm nay bạn đang thấy thế nào?", items:["Muốn đi cà phê","Tìm người trò chuyện","Tự động hết hạn theo giờ server"], next:"S23", action:"Quay lại Hồ sơ", points:["Chip chọn nhanh kèm thời hạn hiển thị"] },
+
+        { id:"S34", group:3, status:"ready", title:"Trung tâm an toàn", feature:"F19–F22", type:"safety", summary:"Tổng hợp công cụ bảo vệ, từ khóa cá nhân, chặn, báo cáo và SOS.", intro:"An toàn của bạn là ưu tiên hàng đầu.", items:["Từ khóa cá nhân (S36)","Ảnh nhạy cảm (S37 · Planned)","Danh sách đã chặn (S38)","SOS mô phỏng (S46)"], next:"S35", action:"Xem cảnh báo nội dung", points:["Truy cập nhanh từ icon Khiên trên AppBar"] },
+        { id:"S35", group:3, status:"ready", title:"Cảnh báo nội dung", feature:"F19", type:"warning", summary:"Cảnh báo tin nhắn nhạy cảm và lựa chọn xử lý.", intro:"Tin nhắn này có thể chứa nội dung không phù hợp.", items:["Tiếp tục xem","Báo cáo hoặc Chặn"], next:"S36", action:"Quản lý Từ khóa cá nhân", points:["Cảnh báo trung lập, không tự khóa tài khoản"] },
+        { id:"S36", group:3, status:"partial", title:"Từ khóa cá nhân", feature:"F20", type:"settings", summary:"Thêm/xóa từ khóa muốn ẩn hoặc cảnh báo.", intro:"Tự bảo vệ khỏi những từ ngữ bạn không muốn thấy.", gap:"Đã thêm/xóa được từ khóa trong Trung tâm an toàn, nhưng ChatScreen (S18) chưa tự động đối chiếu để làm mờ/cảnh báo tin nhắn đến chứa từ khóa đó.", items:["Danh sách từ khóa đang lưu trên BE","Gap: ChatScreen chưa tự lọc tin nhắn đến"], next:"S37", action:"Xem Ảnh nhạy cảm (Planned)", points:["CRUD từ khóa rõ ràng","Ghi chú gap đối chiếu ở ChatScreen"] },
+        { id:"S37", group:3, status:"planned", title:"Ảnh nhạy cảm", feature:"F21", type:"sensitive", summary:"Làm mờ ảnh nhạy cảm trong chat và cho phép mở xem hoặc báo cáo.", intro:"Ảnh này đã được làm mờ để bảo vệ bạn.", gap:"App chưa có tính năng gửi ảnh trong chat và chưa có bộ kiểm duyệt/làm mờ ảnh nhạy cảm.", items:["Khung ảnh bị làm mờ toàn phần","Nút Mở xem có chủ đích / Báo cáo"], next:"S38", action:"Xem Chặn người", points:["Không rò rỉ thumbnail gốc trước khi bấm mở","Gắn nhãn Planned rõ ràng"] },
+        { id:"S38", group:3, status:"ready", title:"Chặn người / liên hệ", feature:"F22", type:"settings", summary:"Quản lý danh sách tài khoản/liên hệ đã chặn.", intro:"Những người bạn đã chặn.", items:["Chặn theo tài khoản","Bỏ chặn có xác nhận"], next:"S39", action:"Xem Báo cáo", points:["Không tự động nối lại match cũ khi bỏ chặn"] },
+        { id:"S39", group:3, status:"ready", title:"Báo cáo", feature:"F19–F22", type:"report", summary:"Chọn lý do và gửi báo cáo vi phạm.", intro:"Báo cáo hành vi không phù hợp.", fields:["Lý do báo cáo","Chi tiết bổ sung"], items:["Bảo mật danh tính người báo cáo"], next:"S40", action:"Xem Đánh giá sau hẹn", points:["Chọn lý do dạng danh sách radio rõ ràng"] },
+        { id:"S40", group:3, status:"ready", title:"Đánh giá sau hẹn", feature:"F23", type:"review", summary:"Phản hồi sau buổi hẹn (đúng giờ, giống ảnh, lịch sự).", intro:"Buổi hẹn của bạn thế nào?", items:["Đúng giờ","Hồ sơ giống thực tế","Giao tiếp lịch sự"], next:"S41", action:"Xem Địa điểm gợi ý", points:["Đánh giá nhanh bằng chip chọn"] },
+
+        { id:"S41", group:4, status:"ready", title:"Địa điểm gợi ý", feature:"F25", type:"places", summary:"Danh sách/bản đồ quán cà phê, không gian công cộng trung gian.", intro:"Gợi ý điểm hẹn công cộng gần giữa hai bạn.", items:["The Note Coffee · 1.2 km","Công viên Thống Nhất · 2.1 km"], next:"S42", action:"Xem chi tiết địa điểm", points:["Card địa điểm có khoảng cách & giờ mở cửa"] },
+        { id:"S42", group:4, status:"ready", title:"Chi tiết địa điểm", feature:"F25–F26", type:"places", summary:"Địa chỉ, giờ mở cửa và voucher mẫu.", intro:"Chi tiết điểm hẹn được đề xuất.", items:["Địa chỉ & giờ hoạt động","Voucher trải nghiệm (Mẫu)"], next:"S43", action:"Xem đánh giá địa điểm", points:["Nút Thêm vào kế hoạch hẹn nổi bật"] },
+        { id:"S43", group:4, status:"ready", title:"Đánh giá địa điểm", feature:"F26", type:"review", summary:"Xem và thêm đánh giá về mức độ phù hợp của địa điểm.", intro:"Nhận xét từ cộng đồng.", items:["Không gian thoáng, dễ trò chuyện","Nhân viên thân thiện"], next:"S44", action:"Tạo kế hoạch hẹn", points:["Hiển thị thời điểm cập nhật đánh giá"] },
+        { id:"S44", group:4, status:"ready", title:"Kế hoạch hẹn", feature:"F27", type:"date", summary:"Tạo/sửa/hủy lịch hẹn với match.", intro:"Lên kế hoạch gặp mặt.", fields:["Thời gian · Thứ 7, 19:30","Địa điểm · The Note Coffee"], items:["Đề xuất / Chấp nhận / Hủy"], next:"S45", action:"Chia sẻ kế hoạch", points:["Xác nhận 2 chiều giữa hai match"] },
+        { id:"S45", group:4, status:"ready", title:"Chia sẻ kế hoạch", feature:"F27", type:"share", summary:"Chia sẻ thông tin buổi hẹn cho người thân qua OS share sheet.", intro:"Gửi lịch hẹn cho người bạn tin tưởng.", items:["Preview nội dung trước khi chia sẻ","Mở Share Sheet của hệ điều hành"], next:"S46", action:"Xem SOS mô phỏng", points:["Không tự gửi ngầm SMS/Email"] },
+        { id:"S46", group:4, status:"demo", title:"SOS (Mô phỏng)", feature:"F28", type:"sos", summary:"Màn SOS mô phỏng, không gọi cứu hộ thật.", intro:"Quy trình hỗ trợ khẩn cấp (Mô phỏng).", items:["MÔ PHỎNG · Không gọi 113/cứu hộ","Gửi kèm vị trí nếu được cấp quyền"], next:"S47", action:"Xem AI gợi ý mở lời", points:["Nhãn MÔ PHỎNG lớn, không gây hiểu nhầm"] },
+
+        { id:"S47", group:5, status:"demo", title:"AI gợi ý mở lời", feature:"F29", type:"ai", summary:"3 gợi ý mở lời dựa trên điểm chung (Demo template).", intro:"Gợi ý câu mở đầu cho bạn.", items:["\"Thấy bạn cũng thích cà phê sáng…\"","Chèn vào ô chat để tự sửa trước khi gửi"], next:"S48", action:"Xem AI trợ lý chat", points:["Không tự động gửi tin nhắn"] },
+        { id:"S48", group:5, status:"demo", title:"AI trợ lý chat", feature:"F30", type:"ai", summary:"Gợi ý trả lời khi được cấp consent ngữ cảnh.", intro:"Trợ lý gợi ý hội thoại (Demo).", items:["Xem trước đoạn chat được dùng","Dùng hoặc bỏ qua gợi ý"], next:"S49", action:"Xem Luyện tập với AI", points:["Tôn trọng quyền riêng tư ngữ cảnh"] },
+        { id:"S49", group:5, status:"demo", title:"Luyện tập với AI", feature:"F31", type:"chat", summary:"Phòng chat luyện tập tách biệt với người thật.", intro:"Luyện tập mở lời với nhân vật AI mô phỏng.", items:["Nhãn ĐANG MÔ PHỎNG luôn hiển thị","Xóa phiên luyện tập"], next:"S50", action:"Mở Explore Chủ đề", points:["Tách biệt hoàn toàn khỏi inbox thật"] },
+        { id:"S50", group:5, status:"ready", title:"Explore chủ đề", feature:"F32", type:"explore", summary:"Grid chủ đề trực quan kiểu Tinder Explore.", intro:"Khám phá theo sở thích chung.", items:["Cà phê cuối tuần","Cùng nghe nhạc","Yêu thú cưng","Du lịch & Nhiếp ảnh"], next:"S51", action:"Xem Tìm Vibe", points:["Tile màu gradient 2 cột chuẩn Tinder Explore"] },
+        { id:"S51", group:5, status:"ready", title:"Tìm Vibe", feature:"F33", type:"explore", summary:"Chọn năng lượng / phong cách hẹn hò.", intro:"Hôm nay bạn muốn tìm vibe nào?", items:["Thư giãn & Trò chuyện","Năng động & Khám phá"], next:"S52", action:"Xem Boost", points:["Tile trực quan, dễ xóa bộ lọc"] },
+
+        { id:"S52", group:6, status:"demo", title:"Boost / Super Boost", feature:"F34", type:"plan", summary:"Tăng hiển thị hồ sơ (Mô phỏng).", intro:"Đưa hồ sơ lên đầu danh sách trong 30 phút.", items:["Ví trải nghiệm 500.000đ (Demo)","Boost 30 phút · Mô phỏng"], next:"S53", action:"So sánh Plus / Gold", points:["Màu tím đặc trưng Boost của Tinder"] },
+        { id:"S53", group:6, status:"demo", title:"So sánh Plus / Gold", feature:"F35–F36", type:"plan", summary:"So sánh gói Plus và Gold với Ví trải nghiệm Demo.", intro:"Nâng cấp trải nghiệm Gặp.", gap:"Đã có Ví trải nghiệm 500.000đ (Demo), Bộ lọc nâng cao, Super Like và Hoàn tác; thanh toán thật Google Play / App Store chưa tích hợp.", items:["Gặp Plus · Hoàn tác, Bộ lọc nâng cao, Ẩn danh","Gặp Gold · Xem ai thích bạn, Curated Picks","Thanh toán thật: Chưa tích hợp"], next:"S54", action:"Xem Lượt thích", points:["Thẻ Gold & Plus phân cấp màu sắc chuẩn Tinder"] },
+        { id:"S54", group:6, status:"demo", title:"Lượt thích / Lựa chọn", feature:"F36", type:"list", summary:"Lượt thích đã gửi, Super Like và Curated Picks.", intro:"Những người đã thích bạn & Lựa chọn nổi bật.", items:["Grid ảnh làm mờ (cần Gold để mở)","Lượt Super Like đã gửi"], next:"S55", action:"Quản lý Quyền Plus", points:["Teaser grid kiểu Tinder Gold"] },
+        { id:"S55", group:6, status:"partial", title:"Quyền Plus", feature:"F35", type:"settings", summary:"Quản lý Hoàn tác, Giới hạn Like và Ẩn danh.", intro:"Quyền lợi gói Plus đang kích hoạt (Demo).", gap:"Incognito (Ẩn danh) chưa có logic lọc ở discovery.", items:["Hoàn tác (Rewind) · Đã có","Super Like & Bộ lọc nâng cao · Đã có","Ẩn danh (Incognito) · Chưa có logic lọc ở discovery"], next:"S56", action:"Xem Lịch hẹn trong chat", points:["Hiển thị rõ tính năng nào đã chạy và chưa có logic lọc"] },
+        { id:"S56", group:6, status:"ready", title:"Lịch hẹn trong chat", feature:"F37", type:"date", summary:"Thẻ lời mời hẹn trực tiếp trong hội thoại.", intro:"Lời mời hẹn hò trong chat.", items:["Đề xuất / Chấp nhận / Đổi lịch","Xuất tệp .ics một chiều"], next:"S57", action:"Xem Đồng bộ lịch", points:["Card lời mời gọn trong luồng chat"] },
+        { id:"S57", group:6, status:"partial", title:"Đồng bộ lịch", feature:"F37", type:"integration", summary:"Xuất .ics hoạt động thật; Google/Apple Calendar đang unavailable.", intro:"Đồng bộ lịch hẹn vào thiết bị.", gap:"Xuất tệp .ics 1 chiều hoạt động thật; Google Calendar OAuth và Apple Calendar EventKit vẫn đang unavailable.", items:["Xuất tệp .ics (1 chiều · Hoạt động thật)","Google Calendar OAuth (Unavailable)","Apple Calendar EventKit (Unavailable)"], next:"S58", action:"Mở Cài đặt", points:["Phân biệt rõ xuất .ics 1 chiều và sync 2 chiều"] },
+
+        { id:"S58", group:7, status:"partial", title:"Cài đặt & quyền riêng tư", feature:"F01–F37", type:"settings", summary:"Theme, quyền thông báo, ẩn danh, tài khoản và đăng xuất.", intro:"Cài đặt ứng dụng và quyền riêng tư.", gap:"Mới có chọn giao diện (Sáng/Tối/Theo thiết bị) và đăng xuất; chưa có cài đặt thông báo hay bật/tắt chế độ ẩn danh.", items:["Giao diện: Thiết bị / Sáng / Tối (Đã có)","Đăng xuất (Đã có)","Cài đặt thông báo (Chưa có)","Bật/tắt chế độ ẩn danh (Chưa có)"], next:"S59", action:"Xem Trạng thái hạn chế", points:["Nhóm cài đặt rõ ràng kiểu Tinder Settings","Gắn nhãn các mục chưa nối"] },
+        { id:"S59", group:7, status:"ready", title:"Trạng thái bị hạn chế", feature:"F21", type:"status", summary:"Thông báo khi tài khoản bị giới hạn tính năng.", intro:"Tài khoản của bạn đang tạm bị giới hạn.", items:["Phạm vi hạn chế & thời gian","Kênh gửi khiếu nại"], next:"S60", action:"Xem Công cụ demo BE", points:["Thông báo minh bạch, không lộ người báo cáo"] },
+        { id:"S60", group:7, status:"demo", title:"Công cụ demo BE", feature:"Dev-only", type:"devtools", summary:"Chọn fixture, xem môi trường Firestore / Emulator.", intro:"Công cụ phát triển (ẩn ở bản phát hành).", gap:"Máy hiện chưa có secrets/team-config.json nên chạy qua Firestore Emulator (.\\start-emulator.bat / npm run demo:emulator).", items:["Môi trường: Firestore Emulator (thiếu team-config.json)","Tài khoản test mẫu & Log đã che secret"], next:"S01", action:"Quay về Chào mừng", points:["Chỉ dùng cho Dev/BE kiểm thử"] },
       ];
 
       const stateCopy = {
         default: null,
-        loading: ["Đang tải", "Đây là trạng thái minh họa. Prototype không gửi request."],
-        empty: ["Chưa có dữ liệu", "Hiển thị hướng đi tiếp theo mà không tạo nội dung giả."],
-        error: ["Chưa thể hoàn tất", "Giữ input và cho phép thử lại sau khi có kết nối."],
-        offline: ["Đang ngoại tuyến", "Không gửi thay đổi; nếu có dữ liệu lưu gần nhất, ghi rõ thời điểm."],
-        denied: ["Chưa có quyền", "Bạn có thể mở cài đặt hoặc tiếp tục bằng lựa chọn khác khi được hỗ trợ."],
+        loading: ["Đang tải dữ liệu…", "Trạng thái skeleton / loading minh họa."],
+        empty: ["Chưa có dữ liệu", "Hiển thị hướng dẫn tiếp theo mà không tạo dữ liệu giả."],
+        error: ["Không thể kết nối", "Giữ nguyên dữ liệu đã nhập và cho phép thử lại."],
+        offline: ["Đang ngoại tuyến", "Kiểm tra kết nối mạng trước khi gửi thao tác."],
+        denied: ["Chưa cấp quyền", "Mở cài đặt thiết bị hoặc chọn phương án thay thế."],
       };
+
+      const sampleProfiles = [
+        { name: "An", age: 24, dist: "Cách 3 km · Hà Nội", bio: "Thích cà phê sáng, chụp ảnh phim và đi bộ cuối tuần.", chips: ["Cà phê", "Nhiếp ảnh", "Đi bộ"], cls: "" },
+        { name: "Minh Anh", age: 23, dist: "Cách 5 km · Cầu Giấy", bio: "Tìm một người cùng gu nhạc Indie và thích đọc sách.", chips: ["Indie", "Đọc sách", "Mèo"], cls: "alt-1" },
+        { name: "Thảo", age: 25, dist: "Cách 2 km · Hoàn Kiếm", bio: "Cuối tuần hay lang thang quán nhỏ, thích nấu ăn.", chips: ["Ẩm thực", "Du lịch", "Yoga"], cls: "alt-2" },
+      ];
+
+      let profileIdx = 0;
+      let activeId = "S01";
+      let statusFilter = "all";
+      let toastTimer;
+
       const navigation = document.getElementById("screenNavigation");
       const content = document.getElementById("mobileContent");
       const search = document.getElementById("screenSearch");
       const stateChoice = document.getElementById("stateChoice");
-      let activeId = "S01";
-      let toastTimer;
 
-      function escapeHtml(value) {
-        return String(value).replace(/[&<>"']/g, char => ({
-          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-        })[char]);
+      function escapeHtml(v) {
+        return String(v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
       }
 
-      function groupFor(screen) {
-        return groups[screen.group];
-      }
-
-      function renderNavigation(filter = "") {
-        const query = filter.trim().toLocaleLowerCase("vi");
-        let visibleCount = 0;
-        navigation.innerHTML = groups.map((group, groupIndex) => {
-          const entries = screens.filter(screen => screen.group === groupIndex &&
-            (!query || `${screen.id} ${screen.title} ${screen.summary} ${screen.feature}`.toLocaleLowerCase("vi").includes(query)));
+      function renderNavigation() {
+        const q = search.value.trim().toLocaleLowerCase("vi");
+        let count = 0;
+        navigation.innerHTML = groups.map((group, gIdx) => {
+          const entries = screens.filter(s =>
+            s.group === gIdx &&
+            (statusFilter === "all" || s.status === statusFilter) &&
+            (!q || `${s.id} ${s.title} ${s.summary} ${s.feature} ${s.status}`.toLocaleLowerCase("vi").includes(q))
+          );
           if (!entries.length) return "";
-          visibleCount += entries.length;
+          count += entries.length;
           return `<section class="group">
             <button type="button" class="group-title" aria-expanded="true">
-              <span>${escapeHtml(group.name)}</span><span class="group-count">${entries.length} màn</span>
+              <span>${escapeHtml(group.name)}</span><span class="group-count">${entries.length}</span>
             </button>
-            <div class="screen-list">${entries.map(screen => `
-              <button type="button" class="screen-link" data-screen="${screen.id}" aria-current="${screen.id === activeId ? "page" : "false"}">
-                <span class="screen-id">${screen.id}</span><span>${escapeHtml(screen.title)}</span>
+            <div class="screen-list">${entries.map(s => `
+              <button type="button" class="screen-link" data-screen="${s.id}" aria-current="${s.id === activeId ? "page" : "false"}">
+                <span class="screen-id">${s.id}</span>
+                <span>${escapeHtml(s.title)}</span>
+                <span class="status-dot ${s.status}" title="${statusMeta[s.status].label}"></span>
               </button>`).join("")}</div>
           </section>`;
         }).join("");
-        document.getElementById("emptySearch").style.display = visibleCount ? "none" : "block";
-        navigation.querySelectorAll("[data-screen]").forEach(button => {
-          button.addEventListener("click", () => showScreen(button.dataset.screen));
+        document.getElementById("emptySearch").style.display = count ? "none" : "block";
+        navigation.querySelectorAll("[data-screen]").forEach(btn => {
+          btn.addEventListener("click", () => showScreen(btn.dataset.screen));
         });
-        navigation.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
       }
 
       function renderVisual(screen) {
         if (screen.type === "welcome") {
-          return `<div class="hero"><div class="hero-copy">Gieo lời<br>chào.</div>
-            <img src="../../apps/mobile/assets/brand/mam-welcome.png" alt="Mầm, minh họa thương hiệu">
-            <div class="speech">Mình là Mầm. Gặp nhau theo nhịp của bạn nhé?</div></div>`;
+          return `<div class="tinder-hero">
+            <div class="tinder-hero-top">
+              <img src="../../apps/mobile/assets/brand/mam-welcome.png" alt="Mầm">
+              <div><div style="font-size:11px;font-weight:700;opacity:.9">GẶP · 18+</div><div style="font-size:18px;font-weight:900">Gặp nhau theo nhịp của bạn</div></div>
+            </div>
+            <p>Vuốt để khám phá những người gần bạn, trò chuyện an toàn và lên kế hoạch hẹn hò.</p>
+          </div>`;
         }
-        if (screen.type === "discovery" || screen.type === "profile") {
-          return `<article class="solid-card"><div class="profile-art"><span class="photo-caption">HỒ SƠ MINH HỌA</span></div>
-            <p class="profile-name">${screen.type === "discovery" ? "An, 24" : "Linh · hồ sơ mẫu"}</p>
-            <p class="micro">${screen.type === "discovery" ? "Hà Nội · Tìm mối quan hệ lâu dài" : "Cứ là bạn, theo cách riêng."}</p>
-            <div class="chip-row"><span class="chip">Cà phê</span><span class="chip">Đi bộ</span><span class="chip">Nhiếp ảnh</span></div>
-            <p class="micro">Ảnh và dữ liệu ở đây chỉ minh họa bố cục.</p></article>`;
+        if (screen.type === "auth") {
+          return `<div class="oauth-stack">
+            <button type="button" class="oauth-btn primary" data-next="S13"><span>Tiếp tục với Google</span><span class="oauth-badge">Đã nối · Cần QA</span></button>
+            <button type="button" class="oauth-btn" data-next="S03"><span>Tiếp tục với Số điện thoại</span><span class="oauth-badge">Planned</span></button>
+            <button type="button" class="oauth-btn disabled" data-preview-action><span>Tiếp tục với Apple</span><span class="oauth-badge">Chưa tích hợp</span></button>
+            <button type="button" class="oauth-btn disabled" data-preview-action><span>Tiếp tục với Facebook</span><span class="oauth-badge">Chưa tích hợp</span></button>
+          </div>`;
         }
-        if (screen.type === "chat") {
-          return `<div class="solid-card"><p class="micro" style="text-align:center">HÔM NAY · 10:24</p>
-            <div class="chat-bubble">Chào bạn! Mình cũng thích tìm những quán cà phê nhỏ.</div>
-            <div class="chat-bubble mine">Vậy là có ngay một điểm chung rồi.</div>
-            <div class="chat-bubble">Cuối tuần đi cà phê nhé?</div>
-            <div class="field-box">Gieo một lời chào…</div></div>`;
+        if (screen.type === "phone") {
+          return `<div class="solid-card">
+            <div style="display:flex;gap:8px;align-items:center">
+              <div class="field-box" style="margin:0;width:82px;text-align:center;font-weight:800">VN +84</div>
+              <div class="field-box" style="margin:0;flex:1;font-size:15px;font-weight:750">0912 345 678</div>
+            </div>
+            <p class="micro" style="margin-top:8px">BE đã có <code>/v1/auth/otp/request</code> demo (cloud 503 vì chưa có SMS gateway).</p>
+          </div>`;
         }
-        if (screen.type === "match") {
-          return `<div class="hero"><div class="hero-copy">Cùng<br>thích nhau.</div><img src="../../apps/mobile/assets/brand/mam-celebrate.png" alt="Mầm chúc mừng, minh họa"></div>`;
-        }
-        if (screen.type === "safety" || screen.type === "sos") {
-          return `<div class="solid-card"><div class="avatar">!</div><p class="mini-heading">${screen.type === "sos" ? "MÔ PHỎNG" : "Bạn luôn có lựa chọn"}</p><p class="micro">${screen.type === "sos" ? "Không gửi SOS hoặc gọi cứu hộ từ preview." : "Kiểm soát kết nối, báo cáo và quyền riêng tư."}</p></div>`;
-        }
-        if (screen.type === "places" || screen.type === "date") {
-          return `<div class="solid-card"><div class="field-box" style="min-height:92px;display:grid;place-items:center;background:linear-gradient(135deg,#e7eee6,#f6e8df)">BẢN ĐỒ / KẾ HOẠCH · MINH HỌA</div></div>`;
-        }
-        if (screen.type === "camera") {
-          return `<div class="solid-card"><div class="field-box" style="height:175px;display:grid;place-items:center;background:#29252e;color:#fff">CAMERA PREVIEW · KHÔNG MỞ CAMERA</div></div>`;
+        if (screen.type === "otp") {
+          return `<div class="solid-card">
+            <div class="otp-grid">
+              <div class="otp-box filled">4</div><div class="otp-box filled">8</div><div class="otp-box filled">2</div>
+              <div class="otp-box">•</div><div class="otp-box">•</div><div class="otp-box">•</div>
+            </div>
+            <p class="micro" style="text-align:center">Gửi lại mã sau <strong>00:45</strong> · Đổi số điện thoại</p>
+          </div>`;
         }
         if (screen.type === "media") {
-          return `<div class="solid-card"><div class="chip-row">${Array.from({ length: 6 }, (_, index) => `<span class="choice-mark" aria-hidden="true" style="width:58px;height:68px;border-radius:12px;background:${index === 0 ? "linear-gradient(140deg,#f3d9d3,#dfd7e8)" : "var(--surface-soft)"}"></span>`).join("")}</div><p class="micro">0–9 mục · ảnh/video do người dùng chọn</p></div>`;
+          return `<div class="solid-card">
+            <div class="photo-grid">${Array.from({ length: 9 }, (_, i) => `
+              <div class="photo-slot ${i === 0 ? "filled main" : i < 3 ? "filled" : ""}">
+                ${i === 0 ? "<span style='font-size:11px;font-weight:800'>Ảnh chính</span>" : i < 3 ? "<span style='font-size:10px;font-weight:700;color:#4a3342'>Ảnh " + (i + 1) + "</span>" : ""}
+                <span class="slot-badge">${i < 3 ? "×" : "+"}</span>
+              </div>`).join("")}</div>
+            <p class="micro">Tối đa 9 ảnh · Video hồ sơ hiện unavailable ở BE.</p>
+          </div>`;
+        }
+        if (screen.type === "discovery") {
+          const p = sampleProfiles[profileIdx % sampleProfiles.length];
+          return `<div class="tinder-card ${p.cls}">
+            <div class="card-bars"><div class="card-bar active"></div><div class="card-bar"></div><div class="card-bar"></div><div class="card-bar"></div></div>
+            <div class="card-silhouette"></div>
+            <div class="card-overlay">
+              <div class="card-name-row">
+                <div class="card-name">${escapeHtml(p.name)} <span>${p.age}</span><span class="verified-badge" title="Xác minh">✓</span></div>
+                <button type="button" class="card-info-btn" data-next="S14" aria-label="Chi tiết hồ sơ">i</button>
+              </div>
+              <div class="card-meta">${escapeHtml(p.dist)}</div>
+              <p style="margin:0 0 8px;font-size:11px;line-height:1.4;opacity:.92">${escapeHtml(p.bio)}</p>
+              <div class="card-chips">${p.chips.map(c => `<span class="card-chip">${escapeHtml(c)}</span>`).join("")}</div>
+            </div>
+          </div>
+          <div class="tinder-dock" aria-label="Thao tác khám phá">
+            <button type="button" class="dock-btn sm rewind" data-swipe="rewind" title="Hoàn tác (Plus)">↺</button>
+            <button type="button" class="dock-btn lg nope" data-swipe="nope" title="Bỏ qua">✕</button>
+            <button type="button" class="dock-btn sm super" data-swipe="super" title="Super Like">★</button>
+            <button type="button" class="dock-btn lg like" data-swipe="like" title="Thích">♥</button>
+            <button type="button" class="dock-btn sm boost" data-next="S52" title="Boost">⚡</button>
+          </div>`;
+        }
+        if (screen.type === "match") {
+          return `<div class="match-screen">
+            <div class="match-title">IT'S A MATCH!</div>
+            <p style="margin:0;font-size:11px;opacity:.9">Bạn và An đã thích nhau</p>
+            <div class="match-avatars"><div class="match-circle">L</div><div class="match-circle">A</div></div>
+            <div class="field-box" style="background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff;text-align:left">Gửi lời chào đầu tiên…</div>
+          </div>`;
+        }
+        if (screen.id === "S17") {
+          return `<div class="solid-card">
+            <div class="mini-heading" style="margin-top:0;color:var(--accent)">Lượt thích mới</div>
+            <div class="matches-rail">
+              <div class="match-avatar-item"><div class="match-ring gold"><div class="match-inner">99+</div></div><span>Ai thích bạn</span></div>
+              <div class="match-avatar-item"><div class="match-ring"><div class="match-inner">A</div></div><span>An</span></div>
+              <div class="match-avatar-item"><div class="match-ring"><div class="match-inner">M</div></div><span>Minh</span></div>
+              <div class="match-avatar-item"><div class="match-ring"><div class="match-inner">T</div></div><span>Thảo</span></div>
+            </div>
+          </div>`;
+        }
+        if (screen.type === "chat") {
+          return `<div class="solid-card">
+            <p class="micro" style="text-align:center;margin-bottom:8px">HÔM NAY · SOCKET.IO REALTIME</p>
+            <div class="chat-bubble">Chào bạn! Cuối tuần bạn hay đi cà phê khu nào?</div>
+            <div class="chat-bubble mine">Mình hay ngồi quanh Hồ Tây, quán yên tĩnh.</div>
+            <div class="chat-bubble">Tuyệt quá, hôm nào mình hẹn nhé!</div>
+            <div style="display:flex;gap:6px;margin-top:10px;align-items:center">
+              <button type="button" class="icon-pill" data-next="S19" title="GIF">GIF</button>
+              <button type="button" class="icon-pill" data-next="S20" title="Vị trí">📍</button>
+              <div class="field-box" style="margin:0;flex:1">Nhập tin nhắn…</div>
+            </div>
+          </div>`;
+        }
+        if (screen.type === "profile_hub") {
+          return `<div class="profile-hub">
+            <div class="hub-avatar-wrap"><div class="hub-avatar">L</div><div class="hub-pct">75% HOÀN THIỆN</div></div>
+            <div style="font-size:18px;font-weight:850">Linh, 24 <span class="verified-badge">✓</span></div>
+            <p class="micro">Thêm 1 ảnh nữa để hồ sơ nổi bật hơn</p>
+            <div class="hub-actions">
+              <div class="hub-action"><button type="button" class="hub-circle" data-next="S58">⚙</button><span>Cài đặt</span></div>
+              <div class="hub-action"><button type="button" class="hub-circle primary" data-next="S06">✎</button><span>Sửa hồ sơ</span></div>
+              <div class="hub-action"><button type="button" class="hub-circle" data-next="S34">🛡</button><span>An toàn</span></div>
+            </div>
+          </div>
+          <div class="gold-banner">
+            <h4>Gặp Gold · Ví Demo 500.000đ</h4>
+            <p>Xem ai đã thích bạn, Hoàn tác, Bộ lọc nâng cao. (Thanh toán thật chưa tích hợp)</p>
+          </div>`;
+        }
+        if (screen.type === "explore") {
+          return `<div class="explore-grid">
+            <div class="explore-tile"><strong>Cà phê cuối tuần</strong><span>124 người đang online</span></div>
+            <div class="explore-tile"><strong>Gu âm nhạc</strong><span>Spotify / Demo</span></div>
+            <div class="explore-tile"><strong>Tìm Vibe thư giãn</strong><span>Trò chuyện nhẹ nhàng</span></div>
+            <div class="explore-tile"><strong>Cùng đọc sách</strong><span>Hẹn hò tri thức</span></div>
+          </div>`;
+        }
+        if (screen.type === "sensitive") {
+          return `<div class="sensitive-box">
+            <div class="sensitive-inner">
+              <div style="font-size:24px;margin-bottom:6px">👁‍🗨</div>
+              <strong style="font-size:13px">Ảnh nhạy cảm · Đã làm mờ</strong>
+              <p style="font-size:10px;opacity:.9;margin:4px 0 10px">Planned: Chưa có gửi ảnh trong chat và bộ lọc kiểm duyệt.</p>
+              <button type="button" class="action" style="background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.4);min-height:34px" data-preview-action>Mở xem có chủ đích</button>
+            </div>
+          </div>`;
+        }
+        if (screen.type === "places" || screen.type === "date") {
+          return `<div class="solid-card"><div class="field-box" style="min-height:86px;display:grid;place-items:center;background:linear-gradient(135deg,#e4efe9,#fce8ef);font-weight:750">BẢN ĐỒ / ĐỊA ĐIỂM HẸN · MINH HỌA</div></div>`;
+        }
+        if (screen.type === "camera") {
+          return `<div class="solid-card"><div class="field-box" style="height:155px;display:grid;place-items:center;background:#1b1d24;color:#fff;border-radius:16px">KHUNG CAMERA SELFIE (DEMO)</div></div>`;
         }
         return "";
       }
 
-      function renderItems(screen) {
-        if (!screen.items?.length) return "";
-        const heading = screen.type === "chat" ? "" : `<h3 class="mini-heading">Nội dung chính</h3>`;
-        if (["list", "catalog", "places", "explore", "settings", "safety", "plan", "integration", "devtools", "review", "result", "status", "warning", "game", "share", "report", "confirm", "permission", "location", "quiz", "camera"].includes(screen.type)) {
-          return `${heading}<div class="solid-card">${screen.items.map((item, index) => `<div class="mini-row"><span class="avatar">${index === 0 ? "•" : String(index + 1).padStart(2, "0")}</span><div class="row-copy"><strong>${escapeHtml(item)}</strong><span>${index === 0 ? "Thông tin minh họa · xem trạng thái" : "Tùy chọn / trạng thái theo contract"}</span></div></div>`).join("")}</div>`;
-        }
-        return `${heading}${screen.items.map((item, index) => `<div class="choice"><span class="choice-mark ${screen.type === "form" || screen.type === "auth" ? "round" : ""}"></span><span>${escapeHtml(item)}</span></div>`).join("")}`;
-      }
-
       function renderFields(screen) {
         if (!screen.fields?.length) return "";
-        return `<div class="solid-card"><h3 class="mini-heading">Thông tin</h3>${screen.fields.map((field, index) => `<label class="field">${escapeHtml(field)}<span class="field-box">${index === 0 ? "Nhập hoặc chọn…" : "Chưa chọn"}</span></label>`).join("")}</div>`;
+        return `<div class="solid-card"><h3 class="mini-heading">Thông tin nhập</h3>${screen.fields.map((f, i) => `
+          <label class="field">${escapeHtml(f)}<span class="field-box">${i === 0 ? "Nhập hoặc chọn…" : "Chưa chọn"}</span></label>`).join("")}</div>`;
       }
 
-      function renderState(state) {
-        const message = stateCopy[state];
-        if (!message) return "";
-        return `<div class="state-notice" data-state="${state}" role="status"><strong>${escapeHtml(message[0])}</strong>${escapeHtml(message[1])}</div>`;
+      function renderItems(screen) {
+        if (!screen.items?.length) return "";
+        return `<div class="solid-card"><h3 class="mini-heading" style="margin-top:0">Chi tiết &amp; Trạng thái</h3>${screen.items.map((item, idx) => `
+          <div class="mini-row">
+            <span class="avatar">${String(idx + 1).padStart(2, "0")}</span>
+            <div class="row-copy"><strong>${escapeHtml(item)}</strong><span>Theo thiết kế &amp; contract hiện tại</span></div>
+          </div>`).join("")}</div>`;
       }
 
       function renderScreen(screen) {
         const state = stateChoice.value;
-        const tab = screen.group === 1 ? "connect" : screen.group === 4 || screen.group === 6 ? "dates" : screen.group === 2 || screen.group === 3 || screen.group === 7 ? "me" : "discover";
-        const emptyState = state === "empty";
-        const deniedLocation = state === "denied" && ["S13", "S41"].includes(screen.id);
-        document.querySelectorAll("[data-tab]").forEach(button => {
-          button.setAttribute("aria-current", button.dataset.tab === tab ? "page" : "false");
-        });
-        const isWelcome = screen.id === "S01";
-        document.getElementById("appbarCaption").textContent = isWelcome ? "Một kết nối cùng nhịp" : screen.feature;
+        const tab = screen.group === 1 ? "connect" : (screen.id === "S50" || screen.id === "S51") ? "explore" : (screen.group === 2 || screen.group === 3 || screen.group === 6 || screen.group === 7) ? "me" : "discover";
+        document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
+
+        const st = statusMeta[screen.status];
+        document.getElementById("appbarCaption").textContent = `${screen.id} · ${screen.feature}`;
         document.getElementById("screenCount").textContent = `${screen.id} / 60`;
         document.getElementById("reviewTitle").textContent = `${screen.id} · ${screen.title}`;
         document.getElementById("reviewSummary").textContent = screen.summary;
-        document.getElementById("featureTag").textContent = `${screen.feature} · ${groupFor(screen).name.split(" · ")[1]}`;
-        document.getElementById("reviewPoints").innerHTML = screen.points.map(point => `<li>${escapeHtml(point)}</li>`).join("");
+        document.getElementById("statusBadgeWrap").innerHTML = `<span class="tag ${st.cls}">${st.label}</span>`;
+        document.getElementById("featureTag").textContent = `${screen.feature} · ${groups[screen.group].name.split(" · ")[1]}`;
+        document.getElementById("gapNote").textContent = screen.gap ? `Gap hiện tại: ${screen.gap}` : "Luồng chính đã có; tiếp tục hoàn thiện UI Tinder và QA thiết bị thật.";
+        document.getElementById("reviewPoints").innerHTML = screen.points.map(p => `<li>${escapeHtml(p)}</li>`).join("");
+
+        const stateMsg = stateCopy[state];
+        const stateHtml = stateMsg ? `<div class="state-notice" data-state="${state}" role="status"><strong>${escapeHtml(stateMsg[0])}</strong>${escapeHtml(stateMsg[1])}</div>` : "";
+        const emptyOrDenied = state === "empty" || (state === "denied" && ["S13", "S41"].includes(screen.id));
+
         content.innerHTML = `
-          ${renderState(state)}
-          <div class="route-label"><span class="route-id">${screen.id} · ${escapeHtml(screen.feature)}</span><span class="tag">VISUAL ĐÃ DUYỆT</span></div>
+          ${stateHtml}
+          <div class="route-label">
+            <span class="route-id">${screen.id} · ${escapeHtml(screen.feature)}</span>
+            <span class="tag ${st.cls}">${st.label}</span>
+          </div>
           <h2 class="screen-title">${escapeHtml(screen.title)}</h2>
           <p class="screen-subtitle">${escapeHtml(screen.intro)}</p>
-          ${emptyState || deniedLocation
-            ? `<div class="solid-card"><div class="avatar">—</div><h3 class="mini-heading">${deniedLocation ? "Chưa chọn khu vực" : "Chưa có nội dung"}</h3><p class="micro">${deniedLocation ? "Không hiển thị hồ sơ cho tới khi bạn cấp quyền vị trí hoặc tự chọn khu vực." : "Đây là biến thể rỗng để review. Không có dữ liệu hoặc thao tác thành công nào được tạo."}</p></div>`
+          ${emptyOrDenied
+            ? `<div class="solid-card"><div class="avatar">—</div><h3 class="mini-heading">${state === "denied" ? "Chưa cấp quyền vị trí" : "Chưa có dữ liệu"}</h3><p class="micro">Biến thể trạng thái để review UI khi rỗng hoặc từ chối quyền.</p></div>`
             : `${renderVisual(screen)}${renderFields(screen)}${renderItems(screen)}`}
-          <div class="notice ${screen.type === "sos" || screen.type === "plan" || screen.type === "ai" ? "" : "info"}">${escapeHtml(screen.summary)} Prototype chỉ minh họa UI; không gọi API, camera, provider, lịch hoặc dịch vụ ngoài.</div>
+          ${screen.gap ? `<div class="notice gap"><strong>Ghi chú hiện trạng:</strong> ${escapeHtml(screen.gap)}</div>` : ""}
           <div class="action-row">
-            ${screen.next ? `<button type="button" class="action primary" data-next="${screen.next}">${escapeHtml(screen.action)}</button>` : `<button type="button" class="action primary" data-preview-action>Thao tác trong prototype</button>`}
-            <button type="button" class="action" data-preview-action>Đóng / quay lại</button>
+            ${screen.next ? `<button type="button" class="action primary" data-next="${screen.next}">${escapeHtml(screen.action)}</button>` : `<button type="button" class="action primary" data-preview-action>Thao tác mẫu</button>`}
+            <button type="button" class="action" data-preview-action>Quay lại</button>
           </div>
-          <p class="prototype-note">Bản xem trước S01–S60 · không lưu dữ liệu · không đại diện cho trạng thái triển khai BE.</p>`;
-        content.querySelectorAll("[data-next]").forEach(button => {
-          button.addEventListener("click", () => showScreen(button.dataset.next));
+          <p class="prototype-note">Prototype Tinder-style v0.3 (Bản nháp chờ duyệt) · Không gọi API thật.</p>
+        `;
+
+        content.querySelectorAll("[data-next]").forEach(btn => btn.addEventListener("click", () => showScreen(btn.dataset.next)));
+        content.querySelectorAll("[data-preview-action]").forEach(btn => btn.addEventListener("click", () => showToast("Prototype tĩnh: minh họa giao diện & trạng thái, không gửi dữ liệu.")));
+        content.querySelectorAll("[data-swipe]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const act = btn.dataset.swipe;
+            if (act === "rewind") { profileIdx = (profileIdx + sampleProfiles.length - 1) % sampleProfiles.length; showToast("Hoàn tác hồ sơ trước (Plus)"); }
+            else if (act === "super") { showToast("Đã gửi Super Like! Chuyển sang màn Match mẫu…"); showScreen("S16"); return; }
+            else if (act === "like") { profileIdx++; showToast("Đã Thích hồ sơ!"); }
+            else { profileIdx++; showToast("Đã Bỏ qua hồ sơ."); }
+            renderScreen(screen);
+          });
         });
-        content.querySelectorAll("[data-preview-action]").forEach(button => {
-          button.addEventListener("click", () => showToast("Prototype chỉ trình bày giao diện; không có thao tác gửi hoặc lưu dữ liệu."));
-        });
-        document.querySelectorAll("[data-screen]").forEach(button => {
-          button.setAttribute("aria-current", button.dataset.screen === screen.id ? "page" : "false");
-        });
+
+        document.querySelectorAll("[data-screen]").forEach(b => b.setAttribute("aria-current", b.dataset.screen === screen.id ? "page" : "false"));
         content.scrollTop = 0;
       }
 
       function showScreen(id) {
-        const screen = screens.find(item => item.id === id);
-        if (!screen) return;
+        const s = screens.find(item => item.id === id);
+        if (!s) return;
         activeId = id;
-        renderNavigation(search.value);
-        renderScreen(screen);
+        renderNavigation();
+        renderScreen(s);
         history.replaceState(null, "", `#${id.toLowerCase()}`);
       }
 
-      function showToast(message) {
-        const toast = document.getElementById("toast");
-        toast.textContent = message;
-        toast.hidden = false;
-        window.clearTimeout(toastTimer);
-        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3500);
+      function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
       }
 
-      navigation.addEventListener("click", event => {
-        const heading = event.target.closest(".group-title");
-        if (!heading) return;
-        const list = heading.nextElementSibling;
-        const expanded = heading.getAttribute("aria-expanded") === "true";
-        heading.setAttribute("aria-expanded", String(!expanded));
-        list.hidden = expanded;
+      navigation.addEventListener("click", e => {
+        const h = e.target.closest(".group-title");
+        if (!h) return;
+        const list = h.nextElementSibling;
+        const exp = h.getAttribute("aria-expanded") === "true";
+        h.setAttribute("aria-expanded", String(!exp));
+        list.hidden = exp;
       });
-      search.addEventListener("input", () => renderNavigation(search.value));
-      stateChoice.addEventListener("change", () => renderScreen(screens.find(item => item.id === activeId)));
-      document.querySelectorAll("[data-theme-choice]").forEach(button => {
-        button.addEventListener("click", () => {
-          const theme = button.dataset.themeChoice;
-          const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-          document.body.dataset.theme = theme === "device" ? (prefersDark ? "dark" : "light") : theme;
-          document.querySelectorAll("[data-theme-choice]").forEach(choice => choice.setAttribute("aria-pressed", String(choice === button)));
+      search.addEventListener("input", renderNavigation);
+      stateChoice.addEventListener("change", () => renderScreen(screens.find(s => s.id === activeId)));
+      document.querySelectorAll("[data-status-filter]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          statusFilter = btn.dataset.statusFilter;
+          document.querySelectorAll("[data-status-filter]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+          renderNavigation();
         });
       });
-      document.getElementById("largeType").addEventListener("change", event => {
-        document.body.dataset.largeType = String(event.target.checked);
-      });
-      document.getElementById("lessGlass").addEventListener("change", event => {
-        document.body.dataset.reducedTransparency = String(event.target.checked);
-      });
-      document.getElementById("lessMotion").addEventListener("change", event => {
-        document.body.dataset.motion = event.target.checked ? "reduced" : "full";
-      });
-      document.querySelectorAll("[data-tab]").forEach(button => {
-        button.addEventListener("click", () => {
-          const targetId = { discover: "S13", connect: "S17", dates: "S41", me: "S23" }[button.dataset.tab];
-          if (targetId) showScreen(targetId);
+      document.querySelectorAll("[data-theme-choice]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const th = btn.dataset.themeChoice;
+          const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          document.body.dataset.theme = th === "device" ? (dark ? "dark" : "light") : th;
+          document.querySelectorAll("[data-theme-choice]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
         });
       });
+      document.getElementById("largeType").addEventListener("change", e => { document.body.dataset.largeType = String(e.target.checked); });
+      document.getElementById("lessGlass").addEventListener("change", e => { document.body.dataset.reducedTransparency = String(e.target.checked); });
+      document.getElementById("lessMotion").addEventListener("change", e => { document.body.dataset.motion = e.target.checked ? "reduced" : "full"; });
+      document.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const map = { discover: "S13", explore: "S50", connect: "S17", me: "S23" };
+          if (map[btn.dataset.tab]) showScreen(map[btn.dataset.tab]);
+        });
+      });
+      document.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => showScreen(btn.dataset.jump)));
 
-      const initial = /^#s\d{2}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : "S01";
+      const initial = /^#s\d{2}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : "S13";
       renderNavigation();
-      showScreen(screens.some(screen => screen.id === initial) ? initial : "S01");
-      if (screens.length !== 60) {
-        document.getElementById("screenCount").textContent = `Lỗi inventory: ${screens.length} màn`;
-      }
+      showScreen(screens.some(s => s.id === initial) ? initial : "S13");
     </script>
   </body>
 </html>

@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { FirestoreContext, fail } from "./context.js";
 import { object, profilePatch, preferencesPatch, coords } from "../schemas.js";
 import { defaultPreferences } from "./auth.js";
+import { getEffectiveEntitlement } from "./entitlements.js";
 import { requireTransactionSession } from "./matching.js";
 
 export async function firestoreProfile(
@@ -44,8 +45,32 @@ export async function firestoreProfile(
       hometown: null,
       ...p.advanced,
     },
-    personality: null,
-    mood: null,
+    personality:
+      p.personality && (own || p.personality.visible !== false)
+        ? {
+            type: p.personality.type,
+            title: p.personality.title,
+            summary: p.personality.summary,
+            description: p.personality.description,
+            traits: p.personality.traits,
+            version: p.personality.version,
+            visible: p.personality.visible !== false,
+            answeredAt: p.personality.answeredAt,
+          }
+        : null,
+    mood:
+      p.mood &&
+      typeof p.mood.expiresAt === "string" &&
+      Date.parse(p.mood.expiresAt) > ctx.config.now()
+        ? p.mood
+        : null,
+    music: p.music ?? null,
+    likeGate: p.likeGate
+      ? {
+          question: p.likeGate.question,
+          updatedAt: p.likeGate.updatedAt,
+        }
+      : null,
     media,
     verification: p.verification
       ? { status: p.verification.status, mode: p.verification.mode }
@@ -137,6 +162,21 @@ export function registerFirestoreProfiles(
           old = (await tx.get(ref)).data() ?? defaultPreferences(),
           body = req.body as any;
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const hasNonNullAdvanced =
+          body.advancedFilters &&
+          Object.values(body.advancedFilters).some(
+            (value) => value !== null && value !== undefined
+          );
+        if (hasNonNullAdvanced) {
+          const entitlement = await getEffectiveEntitlement(ctx, req.actor, tx);
+          if (!entitlement.features.advancedFilters) {
+            fail(
+              403,
+              "ENTITLEMENT_REQUIRED",
+              "Bộ lọc nâng cao yêu cầu gói Gặp Plus hoặc Gold"
+            );
+          }
+        }
         const p = {
           ...old,
           ...body,

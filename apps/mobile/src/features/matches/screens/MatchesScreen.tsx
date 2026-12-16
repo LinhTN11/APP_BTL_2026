@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Match, Message } from '../../../shared/api';
-import { EmptyState, Mascot, SpeechBubble } from '../../../shared/brand';
+import { EmptyState } from '../../../shared/brand';
 import { Button, Page, SectionHeader } from '../../../shared/ui';
 import { ConversationList } from '../components/ConversationList';
 import { NewMatchesRail } from '../components/NewMatchesRail';
@@ -14,6 +14,7 @@ export default function Matches({
   error,
   reload,
   open,
+  onOpenAiPractice,
 }: {
   matches: Match[];
   messagesByMatch?: Record<string, Message[]>;
@@ -22,6 +23,7 @@ export default function Matches({
   error?: string;
   reload: () => void;
   open: (match: Match) => void;
+  onOpenAiPractice?: () => void;
 }) {
   const active = matches.filter(match => match.status === 'active');
 
@@ -36,13 +38,24 @@ export default function Matches({
               : 'Những lời chào đang chờ bạn.'
           }
           action={
-            <Button
-              compact
-              pill
-              label="Làm mới kết nối"
-              disabled={busy}
-              onPress={reload}
-            />
+            <View style={styles.headerActions}>
+              {onOpenAiPractice && (
+                <Button
+                  compact
+                  pill
+                  secondary
+                  label="Luyện tập AI"
+                  onPress={onOpenAiPractice}
+                />
+              )}
+              <Button
+                compact
+                pill
+                label="Làm mới kết nối"
+                disabled={busy}
+                onPress={reload}
+              />
+            </View>
           }
         />
       </View>
@@ -64,15 +77,6 @@ export default function Matches({
             messagesByMatch={messagesByMatch}
             onOpen={open}
           />
-          <View style={styles.hintRow}>
-            <Mascot size={62} pose="point" />
-            <View style={styles.hintBubble}>
-              <SpeechBubble>
-                Hỏi về một sở thích chung trên hồ sơ — đôi khi chỉ thế là đủ để
-                câu chuyện bắt đầu!
-              </SpeechBubble>
-            </View>
-          </View>
         </>
       )}
     </Page>
@@ -81,12 +85,6 @@ export default function Matches({
 
 const styles = StyleSheet.create({
   headerRow: { marginBottom: 2 },
+  headerActions: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   emptyWrap: { paddingVertical: 16 },
-  hintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  hintBubble: { flex: 1 },
 });

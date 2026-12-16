@@ -14,16 +14,28 @@ export function ChatHeader({
   match,
   busy,
   menuOpen,
+  aiOpen,
+  dateOpen,
+  gameOpen,
   onBack,
   onReload,
   onToggleMenu,
+  onToggleAi,
+  onToggleDate,
+  onToggleGame,
 }: {
   match: Match;
   busy: boolean;
   menuOpen: boolean;
+  aiOpen?: boolean;
+  dateOpen?: boolean;
+  gameOpen?: boolean;
   onBack: () => void;
   onReload: () => void;
   onToggleMenu: () => void;
+  onToggleAi?: () => void;
+  onToggleDate?: () => void;
+  onToggleGame?: () => void;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
@@ -55,6 +67,15 @@ export function ChatHeader({
             </Text>
           </View>
         </View>
+        {onToggleGame && (
+          <Button
+            compact
+            pill
+            secondary={gameOpen}
+            label={gameOpen ? 'Đóng game' : 'Phá băng'}
+            onPress={onToggleGame}
+          />
+        )}
         <Button
           compact
           pill
@@ -64,6 +85,33 @@ export function ChatHeader({
         />
       </View>
       <View style={styles.headerToolsRow}>
+        {onToggleDate && (
+          <Button
+            compact
+            pill
+            secondary={dateOpen}
+            label={dateOpen ? 'Đóng lịch hẹn' : 'Lịch hẹn'}
+            onPress={onToggleDate}
+          />
+        )}
+        {onToggleAi && (
+          <Button
+            compact
+            pill
+            secondary={aiOpen}
+            label={aiOpen ? 'Đóng trợ lý AI' : 'Trợ lý AI'}
+            onPress={onToggleAi}
+          />
+        )}
+        {onToggleGame && (
+          <Button
+            compact
+            pill
+            secondary={gameOpen}
+            label={gameOpen ? 'Đóng game' : 'Phá băng'}
+            onPress={onToggleGame}
+          />
+        )}
         <Button
           compact
           pill
@@ -92,7 +140,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  headerToolsRow: { flexDirection: 'row', justifyContent: 'flex-end' },
+  headerToolsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
   headerPartner: {
     flexDirection: 'row',
     alignItems: 'center',

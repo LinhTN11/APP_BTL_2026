@@ -101,6 +101,79 @@ export function ProfileFormSections({
           />
         ))}
       </Panel>
+
+      <Panel style={styles.sectionCard}>
+        <Title>Thông tin mở rộng</Title>
+        <Field
+          label="Chiều cao (cm, tuỳ chọn)"
+          numeric
+          value={
+            profile.advanced?.heightCm != null
+              ? String(profile.advanced.heightCm)
+              : ''
+          }
+          editable={!busy}
+          onChangeText={value => {
+            const trimmed = value.trim();
+            const parsed = trimmed ? Number(trimmed) : null;
+            onEdit({
+              advanced: {
+                ...profile.advanced,
+                heightCm:
+                  parsed !== null && Number.isFinite(parsed) ? parsed : null,
+              },
+            });
+          }}
+        />
+        <Field
+          label="Quê quán (tuỳ chọn)"
+          value={profile.advanced?.hometown ?? ''}
+          editable={!busy}
+          onChangeText={value =>
+            onEdit({
+              advanced: { ...profile.advanced, hometown: value },
+            })
+          }
+        />
+        <Field
+          label="Học vấn (tuỳ chọn)"
+          value={profile.advanced?.education ?? ''}
+          editable={!busy}
+          onChangeText={value =>
+            onEdit({
+              advanced: { ...profile.advanced, education: value },
+            })
+          }
+        />
+        <Field
+          label="Tôn giáo (tuỳ chọn)"
+          value={profile.advanced?.religion ?? ''}
+          editable={!busy}
+          onChangeText={value =>
+            onEdit({
+              advanced: { ...profile.advanced, religion: value },
+            })
+          }
+        />
+        <Choice
+          label="Con cái (tuỳ chọn)"
+          value={profile.advanced?.children ?? ''}
+          disabled={busy}
+          options={[
+            ['', 'Chưa chọn'],
+            ['none', 'Chưa có con'],
+            ['have', 'Đã có con'],
+            ['want', 'Muốn có con'],
+            ['unsure', 'Chưa chắc chắn'],
+            ['prefer_not_to_say', 'Không chia sẻ'],
+          ]}
+          onChange={value =>
+            onEdit({
+              advanced: { ...profile.advanced, children: value || null },
+            })
+          }
+        />
+      </Panel>
     </>
   );
 }

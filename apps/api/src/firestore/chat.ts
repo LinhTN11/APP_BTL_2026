@@ -32,20 +32,34 @@ function messageContent(body: any, demoMode: boolean) {
   }
   const payload = body.payload;
   if (body.kind === "location") {
+    const keys = payload ? Object.keys(payload) : [];
+    const allowedKeys = new Set(["latitude", "longitude", "consent", "label"]);
     if (
       body.text !== undefined ||
       !payload ||
-      Object.keys(payload).sort().join(",") !== "latitude,longitude" ||
       typeof payload.latitude !== "number" ||
       typeof payload.longitude !== "number" ||
       !Number.isFinite(payload.latitude) ||
       !Number.isFinite(payload.longitude) ||
       Math.abs(payload.latitude) > 90 ||
-      Math.abs(payload.longitude) > 180
+      Math.abs(payload.longitude) > 180 ||
+      keys.some((k) => !allowedKeys.has(k)) ||
+      (payload.consent !== undefined && payload.consent !== true) ||
+      (payload.label !== undefined &&
+        (typeof payload.label !== "string" ||
+          !payload.label.trim() ||
+          payload.label.trim().length > 120))
     )
       fail(400, "LOCATION_INVALID", "Cần vị trí do chính người gửi chia sẻ");
     return {
-      payload: { latitude: payload.latitude, longitude: payload.longitude },
+      payload: {
+        latitude: payload.latitude,
+        longitude: payload.longitude,
+        ...(payload.consent === true ? { consent: true } : {}),
+        ...(typeof payload.label === "string"
+          ? { label: payload.label.trim() }
+          : {}),
+      },
     };
   }
   const allowed = body.kind === "gif" ? catalog.gifs : catalog.stickers;

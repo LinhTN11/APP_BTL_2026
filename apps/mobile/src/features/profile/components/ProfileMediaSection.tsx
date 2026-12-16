@@ -80,15 +80,21 @@ export function ProfileMediaSection({
 }
 
 const styles = StyleSheet.create({
-  sectionCard: { padding: 18, gap: 14, borderRadius: 20 },
-  mediaGrid: { gap: 14 },
-  mediaItemCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 12,
+  sectionCard: { padding: 16, gap: 12, borderRadius: 22 },
+  mediaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
+  },
+  mediaItemCard: {
+    width: '31%',
+    minWidth: 94,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 6,
+    gap: 6,
     alignItems: 'center',
   },
-  mediaThumb: { width: 120, height: 120, borderRadius: 14 },
-  mediaActions: { width: '100%', gap: 8 },
+  mediaThumb: { width: '100%', aspectRatio: 0.8, borderRadius: 10 },
+  mediaActions: { width: '100%', gap: 4 },
 });

@@ -3,6 +3,9 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Api, type Match, type Message } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import { Feedback, Label, Palette, s, useTask } from '../../../shared/ui';
+import { AiChatAssistantPanel } from '../../ai/components/AiChatAssistantPanel';
+import { ChatDatePlanPanel } from '../../dates/components/ChatDatePlanPanel';
+import { IcebreakerPanel } from '../../personalization/components/IcebreakerPanel';
 import { CatalogPicker } from '../components/CatalogPicker';
 import { ChatComposer } from '../components/ChatComposer';
 import { ChatHeader } from '../components/ChatHeader';
@@ -39,6 +42,9 @@ export default function Chat({
 }) {
   const p = React.useContext(Palette);
   const [menu, setMenu] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const task = useTask();
@@ -62,9 +68,15 @@ export default function Chat({
         match={match}
         busy={task.busy}
         menuOpen={menu}
+        aiOpen={aiOpen}
+        dateOpen={dateOpen}
+        gameOpen={gameOpen}
         onBack={onBack}
         onReload={() => task.run(thread.load)}
         onToggleMenu={() => setMenu(value => !value)}
+        onToggleAi={() => setAiOpen(value => !value)}
+        onToggleDate={() => setDateOpen(value => !value)}
+        onToggleGame={() => setGameOpen(value => !value)}
       />
 
       <ScrollView
@@ -103,6 +115,35 @@ export default function Chat({
             disabled={task.busy || !!failed}
             onShareLocation={thread.shareLocation}
             onEnded={onEnded}
+          />
+        )}
+
+        {dateOpen && (
+          <ChatDatePlanPanel
+            api={api}
+            match={match}
+            userId={userId}
+            disabled={task.busy || !!failed}
+          />
+        )}
+
+        {gameOpen && (
+          <IcebreakerPanel
+            api={api}
+            match={match}
+            disabled={task.busy || !!failed}
+          />
+        )}
+
+        {aiOpen && (
+          <AiChatAssistantPanel
+            api={api}
+            match={match}
+            hasMessages={messages.length > 0}
+            onSelectSuggestion={text => {
+              thread.updateDraft(text);
+              setAiOpen(false);
+            }}
           />
         )}
 

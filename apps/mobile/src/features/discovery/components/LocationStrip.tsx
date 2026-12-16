@@ -98,18 +98,18 @@ export function LocationStrip({
 }
 
 const styles = StyleSheet.create({
-  locationPanel: { padding: 14, gap: 10, borderRadius: 20 },
-  locationHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  locationPanel: { padding: 10, gap: 6, borderRadius: 18 },
+  locationHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   locationIconBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  locationHeaderTextWrap: { flex: 1, gap: 2 },
-  locationRadiusTitle: { fontFamily: fonts.strong, fontSize: 14 },
-  locationMetaText: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18 },
-  locationButtonsRow: { flexDirection: 'row', gap: 8 },
+  locationHeaderTextWrap: { flex: 1, gap: 1 },
+  locationRadiusTitle: { fontFamily: fonts.strong, fontSize: 13 },
+  locationMetaText: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
+  locationButtonsRow: { flexDirection: 'row', gap: 6 },
   flexBtn: { flex: 1 },
 });

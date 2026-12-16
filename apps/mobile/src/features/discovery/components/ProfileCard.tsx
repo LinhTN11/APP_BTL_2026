@@ -91,9 +91,11 @@ export function ProfileCard({
   const semantic = useSemanticColors();
   const photos = profile.media.filter(item => item.kind === 'image');
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     setPhotoIndex(0);
+    setExpanded(false);
   }, [profile.userId]);
 
   const safeIndex = photos.length ? Math.min(photoIndex, photos.length - 1) : 0;
@@ -180,26 +182,43 @@ export function ProfileCard({
               <Text style={styles.previewCornerText}>{previewBadge}</Text>
             </View>
           )}
-          <View pointerEvents="none" style={styles.photoOverlayInfo}>
-            <View style={styles.nameAgeRow}>
-              <Text style={styles.heroName}>
-                {`${profile.displayName}, ${profile.age}`}
-              </Text>
-              {isVerified && (
-                <View style={styles.heroVerifiedBadge}>
-                  <CheckIcon size={12} color="#FFFFFF" />
-                  <Text style={styles.heroVerifiedText}>Đã xác minh</Text>
-                </View>
-              )}
-            </View>
-            <View style={styles.subheadRow}>
-              <View style={styles.heroTagPill}>
-                <Text style={styles.heroTagText}>{gender}</Text>
+          <View style={styles.photoOverlayInfo}>
+            <View style={styles.overlayHeaderRow}>
+              <View style={styles.nameAgeRow}>
+                <Text style={styles.heroName}>
+                  {`${profile.displayName} ${profile.age}`}
+                </Text>
+                {isVerified && (
+                  <View style={styles.heroVerifiedBadge}>
+                    <CheckIcon size={12} color="#FFFFFF" />
+                  </View>
+                )}
               </View>
-              <View style={styles.heroTagPill}>
-                <Text style={styles.heroTagText}>{goal}</Text>
-              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  expanded ? 'Thu gọn chi tiết hồ sơ' : 'Mở rộng chi tiết hồ sơ'
+                }
+                onPress={() => setExpanded(v => !v)}
+                style={({ pressed }) => [
+                  styles.expandArrowBtn,
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <Text style={styles.expandArrowText}>
+                  {expanded ? '↓' : '↑'}
+                </Text>
+              </Pressable>
             </View>
+
+            {!!profile.bio && (
+              <View style={styles.overlayQuoteCard}>
+                <Text style={styles.overlayQuoteEyebrow}>❝ {goal}</Text>
+                <Text style={styles.overlayQuoteText} numberOfLines={2}>
+                  {profile.bio}
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       )}
@@ -231,56 +250,164 @@ export function ProfileCard({
         </View>
       )}
 
-      <View style={styles.cardBody}>
-        {!!profile.bio && (
+      {expanded && (
+        <View style={styles.modularStack}>
+          <View style={[styles.expandedTopBar, { borderColor: p.border }]}>
+            <View style={styles.nameAgeRow}>
+              <Text style={[styles.expandedName, { color: p.ink }]}>
+                {`${profile.displayName} ${profile.age}`}
+              </Text>
+              {isVerified && (
+                <View style={styles.heroVerifiedBadge}>
+                  <CheckIcon size={12} color="#FFFFFF" />
+                </View>
+              )}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Thu gọn hồ sơ"
+              onPress={() => setExpanded(false)}
+              style={({ pressed }) => [
+                styles.collapseRedBtn,
+                { backgroundColor: p.primary },
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Text style={[styles.expandArrowText, { color: p.onPrimary }]}>
+                ↓
+              </Text>
+            </Pressable>
+          </View>
+
           <View
             style={[
-              styles.bioBox,
+              styles.blockCard,
               { backgroundColor: p.soft, borderColor: p.border },
             ]}
           >
-            <Text style={[styles.bioLabel, { color: p.accent }]}>
-              GIỚI THIỆU
+            <Text style={[styles.blockEyebrow, { color: p.muted }]}>
+              ĐANG TÌM KIẾM
             </Text>
-            <Text style={[styles.bioText, { color: p.ink }]}>
-              {profile.bio}
+            <Text style={[styles.blockHighlight, { color: p.ink }]}>
+              {goal}
             </Text>
           </View>
-        )}
 
-        {profile.interests && profile.interests.length > 0 && (
-          <View style={styles.sectionWrap}>
-            <Text style={[styles.sectionEyebrow, { color: p.muted }]}>
-              SỞ THÍCH
-            </Text>
-            <View style={styles.chipRow}>
-              {profile.interests.map((interest, idx) => (
-                <Chip key={`${interest}-${idx}`} label={interest} selected />
-              ))}
+          {!!profile.bio && (
+            <View
+              style={[
+                styles.blockCard,
+                { backgroundColor: p.soft, borderColor: p.border },
+              ]}
+            >
+              <Text style={[styles.blockEyebrow, { color: p.muted }]}>
+                ❝ GIỚI THIỆU BẢN THÂN
+              </Text>
+              <Text style={[styles.blockQuote, { color: p.ink }]}>
+                {profile.bio}
+              </Text>
             </View>
-          </View>
-        )}
+          )}
 
-        {(lifestyleItems.length > 0 || advancedItems.length > 0) && (
-          <View style={styles.sectionWrap}>
-            <Text style={[styles.sectionEyebrow, { color: p.muted }]}>
-              LỐI SỐNG & THÔNG TIN THÊM
-            </Text>
-            <View style={styles.chipRow}>
-              {[...lifestyleItems, ...advancedItems].map((item, idx) => (
-                <Chip key={`${item}-${idx}`} label={item} />
-              ))}
+          {profile.interests && profile.interests.length > 0 && (
+            <View
+              style={[
+                styles.blockCard,
+                { backgroundColor: p.soft, borderColor: p.border },
+              ]}
+            >
+              <Text style={[styles.blockEyebrow, { color: p.muted }]}>
+                SỞ THÍCH
+              </Text>
+              <View style={styles.chipRow}>
+                {profile.interests.map((interest, idx) => (
+                  <Chip key={`${interest}-${idx}`} label={interest} selected />
+                ))}
+              </View>
             </View>
-          </View>
-        )}
-      </View>
+          )}
+
+          {(advancedItems.length > 0 || gender) && (
+            <View
+              style={[
+                styles.blockCard,
+                { backgroundColor: p.soft, borderColor: p.border },
+              ]}
+            >
+              <Text style={[styles.blockEyebrow, { color: p.muted }]}>
+                THÔNG TIN CƠ BẢN
+              </Text>
+              <View style={styles.basicsList}>
+                <Text style={[styles.basicRow, { color: p.ink }]}>
+                  • Giới tính: {gender}
+                </Text>
+                {advancedItems.map((item, idx) => (
+                  <Text
+                    key={`${item}-${idx}`}
+                    style={[styles.basicRow, { color: p.ink }]}
+                  >
+                    • {item}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {(lifestyleItems.length > 0 ||
+            profile.mood ||
+            profile.personality) && (
+            <View
+              style={[
+                styles.blockCard,
+                { backgroundColor: p.soft, borderColor: p.border },
+              ]}
+            >
+              <Text style={[styles.blockEyebrow, { color: p.muted }]}>
+                LỐI SỐNG & CÁ NHÂN HÓA
+              </Text>
+              <View style={styles.chipRow}>
+                {profile.mood && <Chip label={profile.mood.label} selected />}
+                {profile.personality && (
+                  <Chip label={`MBTI: ${profile.personality.type}`} />
+                )}
+                {lifestyleItems.map((item, idx) => (
+                  <Chip key={`${item}-${idx}`} label={item} />
+                ))}
+              </View>
+            </View>
+          )}
+
+          {profile.music &&
+            (profile.music.artists.length > 0 ||
+              profile.music.genres.length > 0) && (
+              <View
+                style={[
+                  styles.blockCard,
+                  { backgroundColor: p.soft, borderColor: p.border },
+                ]}
+              >
+                <Text style={[styles.blockEyebrow, { color: p.muted }]}>
+                  GU ÂM NHẠC
+                </Text>
+                <View style={styles.chipRow}>
+                  {profile.music.artists.map((artist, idx) => (
+                    <Chip key={`artist-${idx}`} label={artist} />
+                  ))}
+                  {profile.music.genres.map((genre, idx) => (
+                    <Chip key={`genre-${idx}`} label={genre} />
+                  ))}
+                </View>
+              </View>
+            )}
+        </View>
+      )}
     </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  cardContainer: { padding: 0, borderRadius: 26, overflow: 'hidden' },
-  avatarHero: { height: 240, borderRadius: 0, borderWidth: 0 },
+  cardContainer: { padding: 0, borderRadius: 28, overflow: 'hidden' },
+  avatarHero: { height: 260, borderRadius: 0, borderWidth: 0 },
   monogramCircle: {
     width: 96,
     height: 96,
@@ -291,12 +418,112 @@ const styles = StyleSheet.create({
   },
   noPhotoText: { fontFamily: fonts.body, fontSize: 13.5 },
   photoWrap: {
-    height: 410,
+    height: 490,
     width: '100%',
     overflow: 'hidden',
     backgroundColor: '#1E2026',
     position: 'relative',
   },
+  overlayHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  expandArrowBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expandArrowText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.strong,
+    fontSize: 16,
+    lineHeight: 18,
+  },
+  overlayQuoteCard: {
+    backgroundColor: 'rgba(20,22,28,0.72)',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 4,
+  },
+  overlayQuoteEyebrow: {
+    color: 'rgba(255,255,255,0.75)',
+    fontFamily: fonts.strong,
+    fontSize: 11.5,
+  },
+  overlayQuoteText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.body,
+    fontSize: 13.5,
+    lineHeight: 18,
+  },
+  modularStack: {
+    padding: 12,
+    gap: 10,
+  },
+  expandedTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+  },
+  expandedName: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+  },
+  collapseRedBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  blockCard: {
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 8,
+  },
+  blockEyebrow: {
+    fontFamily: fonts.strong,
+    fontSize: 11.5,
+    letterSpacing: 0.4,
+  },
+  blockHighlight: {
+    fontFamily: fonts.strong,
+    fontSize: 16,
+  },
+  blockQuote: {
+    fontFamily: fonts.strong,
+    fontSize: 15.5,
+    lineHeight: 22,
+  },
+  basicsList: {
+    gap: 4,
+  },
+  basicRow: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  expandToggle: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  expandToggleText: { fontFamily: fonts.strong, fontSize: 12.5 },
   heroPhoto: { width: '100%', height: '100%' },
   photoBars: {
     position: 'absolute',

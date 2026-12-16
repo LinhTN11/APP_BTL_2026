@@ -179,6 +179,7 @@ export function useProfileEditor({
         datingGoal,
         interests,
         lifestyle,
+        advanced,
       } = profile;
       const savedProfile = (
         await updateOwnProfile(api, {
@@ -194,6 +195,22 @@ export function useProfileEditor({
               value?.trim() || null,
             ]),
           ),
+          ...(advanced
+            ? {
+                advanced: {
+                  children: advanced.children || null,
+                  heightCm:
+                    typeof advanced.heightCm === 'number' &&
+                    Number.isFinite(advanced.heightCm) &&
+                    advanced.heightCm > 0
+                      ? Math.round(advanced.heightCm)
+                      : null,
+                  education: advanced.education?.trim() || null,
+                  religion: advanced.religion?.trim() || null,
+                  hometown: advanced.hometown?.trim() || null,
+                },
+              }
+            : {}),
         })
       ).data;
       if (requestEpoch !== epoch.current) {

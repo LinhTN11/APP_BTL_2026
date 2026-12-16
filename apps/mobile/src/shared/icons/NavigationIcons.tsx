@@ -3,9 +3,9 @@ import { View } from 'react-native';
 import { styles } from './iconStyles';
 import type { IconProps } from './types';
 
-export function HeartIcon({ size = 20, color = '#C83C59', filled = false }: IconProps) {
+export function HeartIcon({ size = 20, color = '#FE3C72', filled = false }: IconProps) {
   const unit = size / 20;
-  const lobe = 9.2 * unit;
+  const s = 10.5 * unit;
   const stroke = Math.max(1.6, 1.8 * unit);
   return (
     <View
@@ -13,57 +13,54 @@ export function HeartIcon({ size = 20, color = '#C83C59', filled = false }: Icon
       style={[styles.box, { width: size, height: size }]}
     >
       <View
-        style={[
-          styles.heartWrap,
-          {
-            width: 14 * unit,
-            height: 14 * unit,
-            transform: [{ rotate: '-45deg' }, { translateY: 1.5 * unit }],
-          },
-        ]}
+        style={{
+          width: s,
+          height: s,
+          position: 'relative',
+          transform: [{ translateY: 1.8 * unit }, { rotate: '-45deg' }],
+        }}
       >
         <View
-          style={[
-            styles.heartBody,
-            {
-              width: 11 * unit,
-              height: 11 * unit,
-              borderRadius: 1.5 * unit,
-              backgroundColor: filled ? color : 'transparent',
-              borderColor: color,
-              borderWidth: filled ? 0 : stroke,
-            },
-          ]}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: s,
+            height: s,
+            borderRadius: 1.5 * unit,
+            backgroundColor: filled ? color : 'transparent',
+            borderColor: color,
+            borderBottomWidth: filled ? 0 : stroke,
+            borderLeftWidth: filled ? 0 : stroke,
+          }}
         />
         <View
-          style={[
-            styles.heartLobeTop,
-            {
-              width: lobe,
-              height: lobe,
-              borderRadius: lobe / 2,
-              top: -lobe / 2 + stroke * 0.4,
-              left: 0.9 * unit,
-              backgroundColor: filled ? color : 'transparent',
-              borderColor: color,
-              borderWidth: filled ? 0 : stroke,
-            },
-          ]}
+          style={{
+            position: 'absolute',
+            top: -s / 2,
+            left: 0,
+            width: s,
+            height: s,
+            borderRadius: s / 2,
+            backgroundColor: filled ? color : 'transparent',
+            borderColor: color,
+            borderWidth: filled ? 0 : stroke,
+            borderBottomWidth: 0,
+          }}
         />
         <View
-          style={[
-            styles.heartLobeRight,
-            {
-              width: lobe,
-              height: lobe,
-              borderRadius: lobe / 2,
-              right: -lobe / 2 + stroke * 0.4,
-              top: 0.9 * unit,
-              backgroundColor: filled ? color : 'transparent',
-              borderColor: color,
-              borderWidth: filled ? 0 : stroke,
-            },
-          ]}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: s / 2,
+            width: s,
+            height: s,
+            borderRadius: s / 2,
+            backgroundColor: filled ? color : 'transparent',
+            borderColor: color,
+            borderWidth: filled ? 0 : stroke,
+            borderLeftWidth: 0,
+          }}
         />
       </View>
     </View>

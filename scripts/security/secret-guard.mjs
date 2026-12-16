@@ -17,6 +17,7 @@ const rules = [
   ["Google OAuth client secret", /\bGOCSPX-[A-Za-z0-9_-]{12,}\b/],
   ["Slack token", /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/],
   ["Stripe secret key", /\bsk_(?:live|test)_[A-Za-z0-9]{16,}\b/],
+  ["OpenRouter API key", /\bsk-or-v1-[A-Za-z0-9]{20,}\b/],
   ["Firebase service credential", /"private_key_id"\s*:/i],
   ["provider bearer token", /\bBearer\s+[A-Za-z0-9._~+\/-]{24,}={0,2}/i],
 ];

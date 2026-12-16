@@ -7,9 +7,11 @@ import {
   Button,
   Checkbox,
   Feedback,
+  Field,
   Label,
   Page,
   Palette,
+  Panel,
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
@@ -120,17 +122,83 @@ export default function Login({
               </View>
             </View>
             {auth.authOpen && (
-              <EmailAuthForm
-                intent={auth.intent}
-                email={auth.email}
-                password={auth.password}
-                confirmation={auth.confirmation}
-                busy={task.busy}
-                onFocusField={setFocused}
-                onChangeEmail={auth.setEmail}
-                onChangePassword={auth.setPassword}
-                onChangeConfirmation={auth.setConfirmation}
-              />
+              <>
+                <View
+                  style={[
+                    styles.modeTrack,
+                    { backgroundColor: p.soft, borderColor: p.border },
+                  ]}
+                >
+                  <View style={styles.modeSlot}>
+                    <Button
+                      compact
+                      pill
+                      secondary={auth.authMethod === 'email'}
+                      label="Email"
+                      disabled={task.busy}
+                      onPress={() => auth.setAuthMethod('email')}
+                    />
+                  </View>
+                  <View style={styles.modeSlot}>
+                    <Button
+                      compact
+                      pill
+                      secondary={auth.authMethod === 'phone'}
+                      label="Số điện thoại (OTP)"
+                      disabled={task.busy}
+                      onPress={() => auth.setAuthMethod('phone')}
+                    />
+                  </View>
+                </View>
+
+                {auth.authMethod === 'email' ? (
+                  <EmailAuthForm
+                    intent={auth.intent}
+                    email={auth.email}
+                    password={auth.password}
+                    confirmation={auth.confirmation}
+                    busy={task.busy}
+                    onFocusField={setFocused}
+                    onChangeEmail={auth.setEmail}
+                    onChangePassword={auth.setPassword}
+                    onChangeConfirmation={auth.setConfirmation}
+                  />
+                ) : (
+                  <Panel style={styles.phonePanel}>
+                    {!auth.otpChallenge ? (
+                      <>
+                        <Field
+                          label="Số điện thoại (+84 hoặc 0…)"
+                          value={auth.phone}
+                          editable={!task.busy}
+                          keyboardType="phone-pad"
+                          onChangeText={auth.setPhone}
+                          placeholder="+84912345678"
+                        />
+                        <Label muted>
+                          Dùng /v1/auth/otp/request ở chế độ demo (cloud trả 503
+                          khi chưa cấu hình SMS gateway).
+                        </Label>
+                      </>
+                    ) : (
+                      <>
+                        <Label>
+                          {`Nhập mã OTP gồm 6 chữ số đã gửi tới ${auth.phone}`}
+                        </Label>
+                        <Field
+                          label="Mã xác minh OTP"
+                          value={auth.otpCode}
+                          editable={!task.busy}
+                          keyboardType="number-pad"
+                          maxLength={6}
+                          onChangeText={auth.setOtpCode}
+                          placeholder="000000"
+                        />
+                      </>
+                    )}
+                  </Panel>
+                )}
+              </>
             )}
             <Checkbox
               checked={auth.consent}
@@ -144,25 +212,63 @@ export default function Login({
             />
             {auth.authOpen && (
               <>
-                <Button
-                  pill
-                  label={
-                    auth.intent === 'register'
-                      ? 'Tạo tài khoản bằng email'
-                      : 'Đăng nhập bằng email'
-                  }
-                  primary
-                  disabled={
-                    task.busy ||
-                    !auth.consent ||
-                    !auth.email.trim() ||
-                    !auth.password ||
-                    (auth.intent === 'register' &&
-                      (auth.password.length < 12 ||
-                        auth.password !== auth.confirmation))
-                  }
-                  onPress={auth.emailAuth}
-                />
+                {auth.authMethod === 'email' ? (
+                  <Button
+                    pill
+                    label={
+                      auth.intent === 'register'
+                        ? 'Tạo tài khoản bằng email'
+                        : 'Đăng nhập bằng email'
+                    }
+                    primary
+                    disabled={
+                      task.busy ||
+                      !auth.consent ||
+                      !auth.email.trim() ||
+                      !auth.password ||
+                      (auth.intent === 'register' &&
+                        (auth.password.length < 12 ||
+                          auth.password !== auth.confirmation))
+                    }
+                    onPress={auth.emailAuth}
+                  />
+                ) : !auth.otpChallenge ? (
+                  <Button
+                    pill
+                    primary
+                    label="Gửi mã OTP"
+                    disabled={
+                      task.busy ||
+                      !auth.consent ||
+                      auth.phone.trim().length < 9
+                    }
+                    onPress={auth.requestPhoneOtp}
+                  />
+                ) : (
+                  <View style={styles.otpActions}>
+                    <View style={styles.modeSlot}>
+                      <Button
+                        pill
+                        primary
+                        label="Xác minh OTP"
+                        disabled={
+                          task.busy ||
+                          !auth.consent ||
+                          !/^\d{6}$/.test(auth.otpCode.trim())
+                        }
+                        onPress={auth.verifyPhoneOtp}
+                      />
+                    </View>
+                    <View style={styles.modeSlot}>
+                      <Button
+                        pill
+                        label="Đổi số"
+                        disabled={task.busy}
+                        onPress={auth.resetPhoneOtp}
+                      />
+                    </View>
+                  </View>
+                )}
                 <View style={styles.dividerRow}>
                   <View
                     style={[styles.dividerLine, { backgroundColor: p.border }]}
@@ -193,7 +299,7 @@ export default function Login({
                 ? 'Google Sign-In hiện hỗ trợ Android.'
                 : auth.provider?.mode === 'unavailable'
                   ? auth.provider.reason ||
-                    'Đăng nhập Google chưa được cấu hình. Vui lòng thử lại sau.'
+                  'Đăng nhập Google chưa được cấu hình. Vui lòng thử lại sau.'
                   : auth.provider?.mode === 'real'
                     ? null
                     : 'Đang kiểm tra kết nối đăng nhập…'}
@@ -253,6 +359,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   modeSlot: { flex: 1 },
+  phonePanel: { padding: 14, gap: 10, borderRadius: 18 },
+  otpActions: { flexDirection: 'row', gap: 8 },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dividerLine: { flex: 1, height: 1 },
 });
