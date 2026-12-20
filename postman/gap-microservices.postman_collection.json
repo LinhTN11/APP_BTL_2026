@@ -1,0 +1,220 @@
+{
+  "info": {
+    "name": "Gặp - Microservices API (8 Yêu Cầu BTL)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Bộ kiểm thử qua API Gateway (http://localhost:8080) gồm happy path, lỗi nghiệp vụ 4xx và luồng Saga nhiều bước."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "tokenA", "value": "" },
+    { "key": "tokenB", "value": "" },
+    { "key": "tokenC", "value": "" },
+    { "key": "userA", "value": "" },
+    { "key": "userB", "value": "" },
+    { "key": "matchId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check API Gateway & Upstreams",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "02. Auth Session - User A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const d = pm.response.json();",
+              "pm.collectionVariables.set('tokenA', d.sessionToken);",
+              "pm.collectionVariables.set('userA', d.userId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"email\":\"alice@example.com\"}" },
+        "url": "{{baseUrl}}/v1/auth/session"
+      }
+    },
+    {
+      "name": "03. Auth Session - User B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const d = pm.response.json();",
+              "pm.collectionVariables.set('tokenB', d.sessionToken);",
+              "pm.collectionVariables.set('userB', d.userId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"email\":\"bob@example.com\"}" },
+        "url": "{{baseUrl}}/v1/auth/session"
+      }
+    },
+    {
+      "name": "04. Auth Session - User C (Kẻ thứ 3)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const d = pm.response.json();",
+              "pm.collectionVariables.set('tokenC', d.sessionToken);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"email\":\"charlie@example.com\"}" },
+        "url": "{{baseUrl}}/v1/auth/session"
+      }
+    },
+    {
+      "name": "05. [422 Nghiệp vụ] Tạo hồ sơ dưới 18 tuổi",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"displayName\":\"Alice\",\"age\":16,\"gender\":\"female\",\"bio\":\"Xin chao moi nguoi\"}"
+        },
+        "url": "{{baseUrl}}/v1/profiles/me"
+      }
+    },
+    {
+      "name": "06. [Thành công] Tạo hồ sơ User A",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"displayName\":\"Alice\",\"age\":22,\"gender\":\"female\",\"bio\":\"Thich ca phe va doc sach\",\"interests\":[\"coffee\",\"books\"]}"
+        },
+        "url": "{{baseUrl}}/v1/profiles/me"
+      }
+    },
+    {
+      "name": "07. [Thành công] Tạo hồ sơ User B",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenB}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"displayName\":\"Bob\",\"age\":24,\"gender\":\"male\",\"bio\":\"Thich chay bo va am nhac\",\"interests\":[\"running\",\"music\"]}"
+        },
+        "url": "{{baseUrl}}/v1/profiles/me"
+      }
+    },
+    {
+      "name": "08. [Thành công] User A khám phá ứng viên",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }],
+        "url": "{{baseUrl}}/v1/profiles/discover"
+      }
+    },
+    {
+      "name": "09. [400 Nghiệp vụ] Tự Like chính mình",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"targetUserId\":\"{{userA}}\",\"action\":\"like\"}" },
+        "url": "{{baseUrl}}/v1/swipes"
+      }
+    },
+    {
+      "name": "10. [Thành công] User A Like User B (chưa Match)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"targetUserId\":\"{{userB}}\",\"action\":\"like\"}" },
+        "url": "{{baseUrl}}/v1/swipes"
+      }
+    },
+    {
+      "name": "11. [Saga Nhiều Bước] User B Like User A -> Tạo Match & Đồng bộ Profile",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const d = pm.response.json();",
+              "if (d.match && d.match.id) pm.collectionVariables.set('matchId', d.match.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenB}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"targetUserId\":\"{{userA}}\",\"action\":\"like\"}" },
+        "url": "{{baseUrl}}/v1/swipes"
+      }
+    },
+    {
+      "name": "12. [Thành công] User A gửi tin nhắn trong Match",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"content\":\"Chao Bob, cuoi tuan di ca phe nhe!\"}" },
+        "url": "{{baseUrl}}/v1/chats/{{matchId}}/messages"
+      }
+    },
+    {
+      "name": "13. [403 Nghiệp vụ] User C đọc trộm hội thoại A-B",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenC}}" }],
+        "url": "{{baseUrl}}/v1/chats/{{matchId}}/messages"
+      }
+    },
+    {
+      "name": "14. [Thành công & 409] Block User B -> Khóa tương tác",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"targetUserId\":\"{{userB}}\"}" },
+        "url": "{{baseUrl}}/v1/safety/blocks"
+      }
+    }
+  ]
+}

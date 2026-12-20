@@ -1,0 +1,121 @@
+openapi: 3.1.0
+info:
+  title: Gặp - Profile Service API
+  version: 1.0.0
+  description: Microservice quản lý định danh, session, hồ sơ người dùng (≥ 18 tuổi) và thống kê ghép đôi.
+servers:
+  - url: http://localhost:3001
+    description: Profile Service trực tiếp
+  - url: http://localhost:8080
+    description: Qua API Gateway
+paths:
+  /health:
+    get:
+      summary: Kiểm tra sức khỏe service
+      responses:
+        "200":
+          description: Service đang hoạt động
+  /v1/auth/session:
+    post:
+      summary: Đăng nhập hoặc tạo tài khoản và cấp session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "201":
+          description: Tạo session thành công
+        "400":
+          description: Email không hợp lệ
+  /v1/auth/introspect:
+    post:
+      summary: Xác thực session token (nội bộ cho API Gateway)
+      responses:
+        "200":
+          description: Token hợp lệ
+        "401":
+          description: Token thiếu hoặc không hợp lệ
+  /v1/profiles/me:
+    get:
+      summary: Lấy hồ sơ cá nhân
+      responses:
+        "200":
+          description: Trả về hồ sơ
+        "404":
+          description: Chưa tạo hồ sơ
+    put:
+      summary: Tạo hoặc cập nhật hồ sơ cá nhân (kiểm tra quy tắc >= 18 tuổi)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, age, gender, bio]
+              properties:
+                displayName: { type: string }
+                age: { type: integer, minimum: 18, maximum: 100 }
+                gender: { type: string }
+                bio: { type: string }
+                interests:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Cập nhật hồ sơ thành công
+        "201":
+          description: Khởi tạo hồ sơ thành công
+        "400":
+          description: Hồ sơ chưa đủ trường tối thiểu
+        "422":
+          description: Vi phạm quy tắc nghiệp vụ (< 18 tuổi)
+  /v1/profiles/discover:
+    get:
+      summary: Lấy danh sách ứng viên đủ điều kiện khám phá
+      responses:
+        "200":
+          description: Danh sách ứng viên
+        "400":
+          description: Người dùng chưa hoàn thiện hồ sơ
+  /v1/profiles/{id}:
+    get:
+      summary: Lấy hồ sơ công khai theo userId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Hồ sơ người dùng
+        "404":
+          description: Không tìm thấy hồ sơ
+  /v1/profiles/match-stats:
+    post:
+      summary: Cập nhật thống kê số lượt Match (nội bộ liên service)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userIds]
+              properties:
+                userIds:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Đã cập nhật thống kê
+        "422":
+          description: Lỗi nghiệp vụ thống kê
+        "503":
+          description: Lỗi hạ tầng tạm thời

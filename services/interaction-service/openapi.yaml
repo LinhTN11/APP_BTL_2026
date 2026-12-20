@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info:
+  title: Gặp - Interaction Service API
+  version: 1.0.0
+  description: Microservice quản lý Swipe, Match hai chiều (Saga nhiều bước), Chat và Block/Unmatch.
+servers:
+  - url: http://localhost:3002
+    description: Interaction Service trực tiếp
+  - url: http://localhost:8080
+    description: Qua API Gateway
+paths:
+  /health:
+    get:
+      summary: Kiểm tra sức khỏe service
+      responses:
+        "200":
+          description: Service đang hoạt động
+  /v1/swipes:
+    post:
+      summary: Like hoặc Pass người dùng khác (Luồng Saga qua 2 service)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUserId, action]
+              properties:
+                targetUserId: { type: string }
+                action:
+                  type: string
+                  enum: [like, pass]
+      responses:
+        "201":
+          description: Lưu swipe / tạo Match thành công (COMPLETED)
+        "202":
+          description: Tạo Match tạm ở trạng thái PENDING do bước đồng bộ profile-service timeout
+        "400":
+          description: Lỗi dữ liệu hoặc tự swipe chính mình (SELF_SWIPE)
+        "409":
+          description: Bị chặn tương tác (INTERACTION_BLOCKED)
+        "422":
+          description: Bước đồng bộ lỗi nghiệp vụ, đã hoàn tác ngược (ROLLED_BACK)
+        "503":
+          description: profile-service không khả dụng
+  /v1/matches:
+    get:
+      summary: Lấy danh sách Match của người dùng hiện tại
+      responses:
+        "200":
+          description: Danh sách Match
+  /v1/matches/{matchId}/unmatch:
+    post:
+      summary: Hủy ghép đôi
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Đã hủy ghép đôi
+        "403":
+          description: Không thuộc Match này
+  /v1/chats/{matchId}/messages:
+    get:
+      summary: Lấy lịch sử tin nhắn trong Match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Danh sách tin nhắn
+        "403":
+          description: Không phải thành viên của Match
+        "409":
+          description: Hội thoại đã bị khóa
+    post:
+      summary: Gửi tin nhắn trong Match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string }
+      responses:
+        "201":
+          description: Đã gửi tin nhắn
+        "403":
+          description: Không phải thành viên của Match
+        "409":
+          description: Hội thoại đã bị khóa
+  /v1/safety/blocks:
+    post:
+      summary: Chặn người dùng và khóa tương tác hai chiều
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUserId]
+              properties:
+                targetUserId: { type: string }
+      responses:
+        "201":
+          description: Đã chặn thành công
+        "400":
+          description: Không thể tự chặn chính mình
