@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Gặp - Microservices API (8 Yêu Cầu BTL)",
+    "name": "Gặp - Microservices API (3 Services + API Gateway)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Bộ kiểm thử qua API Gateway (http://localhost:8080) gồm happy path, lỗi nghiệp vụ 4xx và luồng Saga nhiều bước."
+    "description": "Bộ kiểm thử 18 requests qua API Gateway (http://localhost:8080) phủ đủ 9 nhóm chức năng: Auth, Profile, Media, Preferences, Location, Discovery, Matching Saga, Chat (Idempotency) và Safety (Unmatch/Block/Report)."
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:8080" },
@@ -15,11 +15,11 @@
   ],
   "item": [
     {
-      "name": "01. Health Check API Gateway & Upstreams",
+      "name": "01. Health Check API Gateway & 3 Services",
       "request": { "method": "GET", "url": "{{baseUrl}}/health" }
     },
     {
-      "name": "02. Auth Session - User A",
+      "name": "02. [Auth] Đăng nhập JWT - User A",
       "event": [
         {
           "listen": "test",
@@ -41,7 +41,7 @@
       }
     },
     {
-      "name": "03. Auth Session - User B",
+      "name": "03. [Auth] Đăng nhập JWT - User B",
       "event": [
         {
           "listen": "test",
@@ -63,7 +63,7 @@
       }
     },
     {
-      "name": "04. Auth Session - User C (Kẻ thứ 3)",
+      "name": "04. [Auth] Đăng nhập JWT - User C (Kẻ thứ 3)",
       "event": [
         {
           "listen": "test",
@@ -84,60 +84,99 @@
       }
     },
     {
-      "name": "05. [422 Nghiệp vụ] Tạo hồ sơ dưới 18 tuổi",
+      "name": "05. [Profile - 422] Tạo hồ sơ dưới 18 tuổi",
       "request": {
         "method": "PUT",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{tokenA}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"displayName\":\"Alice\",\"age\":16,\"gender\":\"female\",\"bio\":\"Xin chao moi nguoi\"}"
-        },
+        "body": { "mode": "raw", "raw": "{\"displayName\":\"Alice\",\"age\":16,\"gender\":\"female\",\"bio\":\"Xin chao moi nguoi\"}" },
         "url": "{{baseUrl}}/v1/profiles/me"
       }
     },
     {
-      "name": "06. [Thành công] Tạo hồ sơ User A",
+      "name": "06. [Profile] Tạo hồ sơ User A & User B",
       "request": {
         "method": "PUT",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{tokenA}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"displayName\":\"Alice\",\"age\":22,\"gender\":\"female\",\"bio\":\"Thich ca phe va doc sach\",\"interests\":[\"coffee\",\"books\"]}"
-        },
+        "body": { "mode": "raw", "raw": "{\"displayName\":\"Alice\",\"age\":22,\"gender\":\"female\",\"heightCm\":162,\"bio\":\"Thich ca phe va doc sach\",\"interests\":[\"coffee\",\"books\"]}" },
         "url": "{{baseUrl}}/v1/profiles/me"
       }
     },
     {
-      "name": "07. [Thành công] Tạo hồ sơ User B",
+      "name": "07. [Profile] Tạo hồ sơ User B",
       "request": {
         "method": "PUT",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{tokenB}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"displayName\":\"Bob\",\"age\":24,\"gender\":\"male\",\"bio\":\"Thich chay bo va am nhac\",\"interests\":[\"running\",\"music\"]}"
-        },
+        "body": { "mode": "raw", "raw": "{\"displayName\":\"Bob\",\"age\":24,\"gender\":\"male\",\"heightCm\":175,\"bio\":\"Thich chay bo va am nhac\",\"interests\":[\"running\",\"music\"]}" },
         "url": "{{baseUrl}}/v1/profiles/me"
       }
     },
     {
-      "name": "08. [Thành công] User A khám phá ứng viên",
+      "name": "08. [Media - 422] Upload ảnh sai định dạng (.exe)",
       "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }],
-        "url": "{{baseUrl}}/v1/profiles/discover"
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"fileName\":\"virus.exe\",\"mimeType\":\"application/octet-stream\",\"sizeBytes\":1024}" },
+        "url": "{{baseUrl}}/v1/me/media"
       }
     },
     {
-      "name": "09. [400 Nghiệp vụ] Tự Like chính mình",
+      "name": "09. [Media] Upload ảnh hợp lệ User A",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"fileName\":\"avatar.jpg\",\"mimeType\":\"image/jpeg\",\"sizeBytes\":245000}" },
+        "url": "{{baseUrl}}/v1/me/media"
+      }
+    },
+    {
+      "name": "10. [Preferences - 422] Khoảng tuổi không hợp lệ (minAge > maxAge)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenA}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"minAge\":35,\"maxAge\":20}" },
+        "url": "{{baseUrl}}/v1/me/preferences"
+      }
+    },
+    {
+      "name": "11. [Location] Cập nhật vị trí có Consent cho User B",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tokenB}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"consent\":true,\"latitude\":21.0285,\"longitude\":105.8542,\"cityLabel\":\"Hà Nội\"}" },
+        "url": "{{baseUrl}}/v1/me/location"
+      }
+    },
+    {
+      "name": "12. [Discovery] User A khám phá ứng viên (ẩn GPS gốc)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }],
+        "url": "{{baseUrl}}/v1/discovery"
+      }
+    },
+    {
+      "name": "13. [Matching - 400] Tự Like chính mình",
       "request": {
         "method": "POST",
         "header": [
@@ -149,7 +188,7 @@
       }
     },
     {
-      "name": "10. [Thành công] User A Like User B (chưa Match)",
+      "name": "14. [Matching] User A Like User B (chưa Match)",
       "request": {
         "method": "POST",
         "header": [
@@ -161,7 +200,7 @@
       }
     },
     {
-      "name": "11. [Saga Nhiều Bước] User B Like User A -> Tạo Match & Đồng bộ Profile",
+      "name": "15. [Saga 3 Service] User B Like User A -> Tạo Match, đồng bộ Profile & mở phòng Chat",
       "event": [
         {
           "listen": "test",
@@ -185,19 +224,19 @@
       }
     },
     {
-      "name": "12. [Thành công] User A gửi tin nhắn trong Match",
+      "name": "16. [Chat + Idempotency] User A gửi tin nhắn kèm clientMessageId",
       "request": {
         "method": "POST",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{tokenA}}" }
         ],
-        "body": { "mode": "raw", "raw": "{\"content\":\"Chao Bob, cuoi tuan di ca phe nhe!\"}" },
+        "body": { "mode": "raw", "raw": "{\"clientMessageId\":\"msg_cli_001\",\"content\":\"Chao Bob, cuoi tuan di ca phe nhe!\"}" },
         "url": "{{baseUrl}}/v1/chats/{{matchId}}/messages"
       }
     },
     {
-      "name": "13. [403 Nghiệp vụ] User C đọc trộm hội thoại A-B",
+      "name": "17. [Chat - 403] User C đọc trộm hội thoại A-B",
       "request": {
         "method": "GET",
         "header": [{ "key": "Authorization", "value": "Bearer {{tokenC}}" }],
@@ -205,14 +244,14 @@
       }
     },
     {
-      "name": "14. [Thành công & 409] Block User B -> Khóa tương tác",
+      "name": "18. [Safety - Block xuyên dịch vụ] User A Block User B -> Thu hồi quyền phòng Chat",
       "request": {
         "method": "POST",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{tokenA}}" }
         ],
-        "body": { "mode": "raw", "raw": "{\"targetUserId\":\"{{userB}}\"}" },
+        "body": { "mode": "raw", "raw": "{\"targetUserId\":\"{{userB}}\",\"reason\":\"Khong muon tiep tuc\"}" },
         "url": "{{baseUrl}}/v1/safety/blocks"
       }
     }

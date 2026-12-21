@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 800" width="1240" height="800" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c2410c"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1240" height="800" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="620" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">
+    KIẾN TRÚC TỔNG THỂ MICROSERVICES — ỨNG DỤNG HẸN HÒ "GẶP" (3 SERVICES + API GATEWAY)
+  </text>
+  <text x="620" y="56" text-anchor="middle" font-size="13" fill="#475569">
+    Nhóm 17 (2 thành viên) • Đủ 9 nhóm chức năng nghiệp vụ • Triển khai bằng Docker Compose (4 containers + 3 volumes riêng)
+  </text>
+
+  <!-- Client Box -->
+  <rect x="420" y="74" width="400" height="56" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" filter="url(#shadow)"/>
+  <text x="620" y="99" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">
+    CLIENT (Postman 18 Requests / Mobile App)
+  </text>
+  <text x="620" y="118" text-anchor="middle" font-size="12" fill="#3b82f6">
+    Điểm vào duy nhất qua HTTP :8080 (Authorization: Bearer &lt;JWT HS256&gt;)
+  </text>
+
+  <!-- Arrow Client -> Gateway -->
+  <line x1="620" y1="130" x2="620" y2="170" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="556" y="139" width="128" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="620" y="153" text-anchor="middle" font-size="11" font-weight="600" fill="#334155">HTTP :8080</text>
+
+  <!-- Docker Compose Box -->
+  <rect x="28" y="172" width="1184" height="534" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <rect x="46" y="160" width="320" height="24" rx="5" fill="#475569"/>
+  <text x="206" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">
+    DOCKER COMPOSE NETWORK (docker compose up --build)
+  </text>
+
+  <!-- API Gateway -->
+  <rect x="300" y="194" width="640" height="90" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" filter="url(#shadow)"/>
+  <text x="620" y="218" text-anchor="middle" font-size="15" font-weight="700" fill="#1e3a8a">
+    API GATEWAY — api-gateway (:8080)
+  </text>
+  <text x="620" y="238" text-anchor="middle" font-size="12" fill="#1e40af">
+    • Chỉ định tuyến &amp; áp chính sách (KHÔNG chứa luật nghiệp vụ) • GET /health (ping 3 services)
+  </text>
+  <text x="620" y="256" text-anchor="middle" font-size="12" fill="#1e40af">
+    • Xác thực JWT HS256 (JWT_SECRET) • Rate Limit 120 req/60s/IP (429) • CORS &amp; X-Request-Id
+  </text>
+  <text x="620" y="274" text-anchor="middle" font-size="12" fill="#1e40af">
+    • Chặn endpoint nội bộ từ ngoài (/v1/internal/*, /v1/profiles/match-stats → 403)
+  </text>
+
+  <!-- Routing Arrows Gateway -> 3 Services -->
+  <path d="M 430 284 L 430 318 L 210 318 L 210 356" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="92" y="306" width="236" height="22" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="210" y="321" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">/v1/auth/*, /v1/profiles/*, /v1/me/*</text>
+
+  <line x1="620" y1="284" x2="620" y2="356" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="466" y="306" width="308" height="22" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="620" y="321" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">/v1/discovery, /v1/swipes, /v1/matches, /v1/safety/*</text>
+
+  <path d="M 810 284 L 810 318 L 1030 318 L 1030 356" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="960" y="306" width="140" height="22" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="1030" y="321" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">/v1/chats/*</text>
+
+  <!-- Service 1: Profile Service -->
+  <rect x="46" y="360" width="330" height="205" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2" filter="url(#shadow)"/>
+  <text x="211" y="384" text-anchor="middle" font-size="14" font-weight="700" fill="#14532d">
+    1. PROFILE SERVICE (:3001)
+  </text>
+  <line x1="62" y1="394" x2="360" y2="394" stroke="#86efac" stroke-width="1.2"/>
+  <text x="62" y="414" font-size="11.5" fill="#14532d">• Xác thực: POST /v1/auth/session (JWT HS256)</text>
+  <text x="62" y="432" font-size="11.5" fill="#14532d">• Hồ sơ: GET/PUT /v1/profiles/me (18+ → 422)</text>
+  <text x="62" y="450" font-size="11.5" fill="#14532d">• Media: GET/POST/DELETE /v1/me/media</text>
+  <text x="62" y="468" font-size="11.5" fill="#14532d">  (PNG/JPEG/WebP, ≤10MB, ≤9 ảnh → 413/422)</text>
+  <text x="62" y="486" font-size="11.5" fill="#14532d">• Preferences: GET/PATCH /v1/me/preferences</text>
+  <text x="62" y="504" font-size="11.5" fill="#14532d">• Location: PUT /v1/me/location (có consent)</text>
+  <text x="62" y="522" font-size="11.5" fill="#14532d">• Nội bộ: /v1/internal/candidates, match-stats</text>
+  <text x="62" y="544" font-size="11" font-weight="600" fill="#166534">GET /health • services/profile-service/openapi.yaml</text>
+
+  <!-- Service 2: Matching & Safety Service -->
+  <rect x="448" y="360" width="344" height="205" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2" filter="url(#shadow)"/>
+  <text x="620" y="384" text-anchor="middle" font-size="14" font-weight="700" fill="#14532d">
+    2. MATCHING &amp; SAFETY SERVICE (:3002)
+  </text>
+  <line x1="464" y1="394" x2="776" y2="394" stroke="#86efac" stroke-width="1.2"/>
+  <text x="464" y="414" font-size="11.5" fill="#14532d">• Discovery: GET /v1/discovery (ẩn GPS gốc)</text>
+  <text x="464" y="432" font-size="11.5" fill="#14532d">• Matching Saga: POST /v1/swipes (3 services)</text>
+  <text x="464" y="450" font-size="11.5" fill="#14532d">  → ROLLED_BACK (422/503) hoặc PENDING (504)</text>
+  <text x="464" y="468" font-size="11.5" fill="#14532d">• Matches: GET /v1/matches • Unmatch</text>
+  <text x="464" y="486" font-size="11.5" fill="#14532d">• Safety: POST /v1/safety/blocks (PENDING_REVOKE)</text>
+  <text x="464" y="504" font-size="11.5" fill="#14532d">• Safety: POST /v1/safety/reports</text>
+  <text x="464" y="522" font-size="11" font-weight="600" fill="#9a3412">http-client.mjs: Timeout 2s • Retry 2 • CB 3 lỗi/10s</text>
+  <text x="464" y="544" font-size="11" font-weight="600" fill="#166534">GET /health • services/matching-service/openapi.yaml</text>
+
+  <!-- Service 3: Chat Service -->
+  <rect x="864" y="360" width="330" height="205" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1029" y="384" text-anchor="middle" font-size="14" font-weight="700" fill="#14532d">
+    3. CHAT SERVICE (:3003)
+  </text>
+  <line x1="880" y1="394" x2="1178" y2="394" stroke="#86efac" stroke-width="1.2"/>
+  <text x="880" y="414" font-size="11.5" fill="#14532d">• GET /v1/chats/:matchId/messages</text>
+  <text x="880" y="432" font-size="11.5" fill="#14532d">• POST /v1/chats/:matchId/messages</text>
+  <text x="880" y="450" font-size="11.5" fill="#14532d">  (Chống trùng clientMessageId → 200 / 409)</text>
+  <text x="880" y="468" font-size="11.5" fill="#14532d">• Quyền phòng chat: 403 NOT_IN_MATCH</text>
+  <text x="880" y="486" font-size="11.5" fill="#14532d">• Sau Block/Unmatch: 409 INTERACTION_BLOCKED</text>
+  <text x="880" y="504" font-size="11.5" fill="#14532d">• POST /v1/chats/:matchId/read (Read Cursor)</text>
+  <text x="880" y="522" font-size="11.5" fill="#14532d">• Nội bộ: /v1/internal/rooms &amp; .../revoke</text>
+  <text x="880" y="544" font-size="11" font-weight="600" fill="#166534">GET /health • services/chat-service/openapi.yaml</text>
+
+  <!-- Inter-service Arrows -->
+  <line x1="448" y1="455" x2="378" y2="455" stroke="#c2410c" stroke-width="2.2" marker-end="url(#arrow-orange)"/>
+  <rect x="380" y="424" width="66" height="24" rx="4" fill="#fff7ed" stroke="#fb923c"/>
+  <text x="413" y="440" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">HTTP + CB</text>
+
+  <line x1="792" y1="455" x2="862" y2="455" stroke="#c2410c" stroke-width="2.2" marker-end="url(#arrow-orange)"/>
+  <rect x="794" y="424" width="66" height="24" rx="4" fill="#fff7ed" stroke="#fb923c"/>
+  <text x="827" y="440" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a3412">HTTP + CB</text>
+
+  <!-- Databases (3 Independent Volumes) -->
+  <line x1="211" y1="565" x2="211" y2="604" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <rect x="86" y="606" width="250" height="74" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+  <ellipse cx="211" cy="606" rx="125" ry="9" fill="#e2e8f0" stroke="#475569" stroke-width="1.6"/>
+  <text x="211" y="634" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Volume: profile_data</text>
+  <text x="211" y="652" text-anchor="middle" font-size="11.5" fill="#475569">profile-db.json</text>
+  <text x="211" y="668" text-anchor="middle" font-size="10.5" fill="#64748b">(users, profiles, media, preferences, locations)</text>
+
+  <line x1="620" y1="565" x2="620" y2="604" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <rect x="495" y="606" width="250" height="74" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+  <ellipse cx="620" cy="606" rx="125" ry="9" fill="#e2e8f0" stroke="#475569" stroke-width="1.6"/>
+  <text x="620" y="634" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Volume: matching_data</text>
+  <text x="620" y="652" text-anchor="middle" font-size="11.5" fill="#475569">matching-db.json</text>
+  <text x="620" y="668" text-anchor="middle" font-size="10.5" fill="#64748b">(swipes, matches, blocks, reports, sagas)</text>
+
+  <line x1="1029" y1="565" x2="1029" y2="604" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <rect x="904" y="606" width="250" height="74" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+  <ellipse cx="1029" cy="606" rx="125" ry="9" fill="#e2e8f0" stroke="#475569" stroke-width="1.6"/>
+  <text x="1029" y="634" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Volume: chat_data</text>
+  <text x="1029" y="652" text-anchor="middle" font-size="11.5" fill="#475569">chat-db.json</text>
+  <text x="1029" y="668" text-anchor="middle" font-size="10.5" fill="#64748b">(rooms, messages, readCursors)</text>
+
+  <!-- Footer -->
+  <rect x="28" y="722" width="1184" height="56" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.4"/>
+  <text x="620" y="746" text-anchor="middle" font-size="12.5" font-weight="700" fill="#854d0e">
+    Kiểm thử &amp; Điểm cộng (+0,75): JWT HS256 tại Gateway (+0,25) • Circuit Breaker 3 lỗi/10s (+0,25) • GitHub Actions CI (.github/workflows/microservices-ci.yml, +0,25)
+  </text>
+  <text x="620" y="766" text-anchor="middle" font-size="11.5" fill="#713f12">
+    Database-per-Service: Mỗi service quản lý kho dữ liệu riêng, không đọc chéo DB • Postman Collection 18 requests • Fault Injection Test (services/test-microservices.mjs)
+  </text>
+</svg>

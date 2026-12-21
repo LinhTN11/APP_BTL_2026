@@ -3,7 +3,7 @@ export class ServiceCallError extends Error {
     status,
     code,
     message,
-    { retryCount = 0, isTimeout = false, circuitState = "CLOSED", details = null } = {}
+    { retryCount = 0, isTimeout = false, circuitState = "CLOSED", serviceKey = "default", details = null } = {}
   ) {
     super(message);
     this.status = status;
@@ -11,15 +11,12 @@ export class ServiceCallError extends Error {
     this.retryCount = retryCount;
     this.isTimeout = isTimeout;
     this.circuitState = circuitState;
+    this.serviceKey = serviceKey;
     this.details = details;
   }
 }
 
-const circuit = {
-  state: "CLOSED", // CLOSED | OPEN | HALF_OPEN
-  failureCount: 0,
-  openedAt: 0
-};
+const circuits = new Map();
 
 function getThreshold() {
   return Number(process.env.CIRCUIT_FAILURE_THRESHOLD || 3);
@@ -29,41 +26,55 @@ function getResetTimeoutMs() {
   return Number(process.env.CIRCUIT_RESET_TIMEOUT_MS || 10000);
 }
 
-export function getCircuitState() {
-  if (circuit.state === "OPEN" && Date.now() - circuit.openedAt >= getResetTimeoutMs()) {
-    circuit.state = "HALF_OPEN";
+function ensureCircuit(serviceKey) {
+  if (!circuits.has(serviceKey)) {
+    circuits.set(serviceKey, { state: "CLOSED", failureCount: 0, openedAt: 0 });
   }
-  return {
-    state: circuit.state,
-    failureCount: circuit.failureCount,
-    threshold: getThreshold(),
-    resetTimeoutMs: getResetTimeoutMs()
-  };
+  const c = circuits.get(serviceKey);
+  if (c.state === "OPEN" && Date.now() - c.openedAt >= getResetTimeoutMs()) {
+    c.state = "HALF_OPEN";
+  }
+  return c;
 }
 
-export function resetCircuitBreaker() {
-  circuit.state = "CLOSED";
-  circuit.failureCount = 0;
-  circuit.openedAt = 0;
+export function getAllCircuitStates() {
+  const result = {};
+  for (const key of ["profile-service", "chat-service"]) {
+    const c = ensureCircuit(key);
+    result[key] = {
+      state: c.state,
+      failureCount: c.failureCount,
+      threshold: getThreshold(),
+      resetTimeoutMs: getResetTimeoutMs()
+    };
+  }
+  return result;
 }
 
-function recordSuccess() {
-  circuit.state = "CLOSED";
-  circuit.failureCount = 0;
-  circuit.openedAt = 0;
+export function resetAllCircuits() {
+  circuits.clear();
 }
 
-function recordInfraFailure() {
-  circuit.failureCount += 1;
-  if (circuit.state === "HALF_OPEN" || circuit.failureCount >= getThreshold()) {
-    circuit.state = "OPEN";
-    circuit.openedAt = Date.now();
+function recordSuccess(serviceKey) {
+  const c = ensureCircuit(serviceKey);
+  c.state = "CLOSED";
+  c.failureCount = 0;
+  c.openedAt = 0;
+}
+
+function recordInfraFailure(serviceKey) {
+  const c = ensureCircuit(serviceKey);
+  c.failureCount += 1;
+  if (c.state === "HALF_OPEN" || c.failureCount >= getThreshold()) {
+    c.state = "OPEN";
+    c.openedAt = Date.now();
   }
 }
 
 export async function callServiceJson(
   url,
   {
+    serviceKey = "profile-service",
     method = "GET",
     headers = {},
     body = undefined,
@@ -71,13 +82,13 @@ export async function callServiceJson(
     maxRetries = Number(process.env.INTER_SERVICE_MAX_RETRIES || 2)
   } = {}
 ) {
-  const current = getCircuitState();
+  const current = ensureCircuit(serviceKey);
   if (current.state === "OPEN") {
     throw new ServiceCallError(
       503,
       "CIRCUIT_OPEN",
-      "Circuit Breaker đang mở (profile-service lỗi liên tiếp), từ chối nhanh để bảo vệ hệ thống.",
-      { retryCount: 0, isTimeout: false, circuitState: "OPEN" }
+      `Circuit Breaker tới ${serviceKey} đang mở (lỗi liên tiếp), từ chối nhanh để bảo vệ hệ thống.`,
+      { retryCount: 0, isTimeout: false, circuitState: "OPEN", serviceKey }
     );
   }
 
@@ -104,26 +115,26 @@ export async function callServiceJson(
       }
 
       if (response.ok) {
-        recordSuccess();
-        return { status: response.status, data: payload, retryCount: attempt, circuitState: circuit.state };
+        recordSuccess(serviceKey);
+        return { status: response.status, data: payload, retryCount: attempt, circuitState: current.state };
       }
 
       // Lỗi nghiệp vụ 4xx: KHÔNG retry, KHÔNG tính vào lỗi hạ tầng của Circuit Breaker
       if (response.status >= 400 && response.status < 500) {
-        recordSuccess();
+        recordSuccess(serviceKey);
         throw new ServiceCallError(
           response.status,
           payload?.error || "UPSTREAM_BUSINESS_ERROR",
-          payload?.message || `Lỗi nghiệp vụ từ service đích (${response.status}).`,
-          { retryCount: attempt, isTimeout: false, circuitState: circuit.state, details: payload }
+          payload?.message || `Lỗi nghiệp vụ từ ${serviceKey} (${response.status}).`,
+          { retryCount: attempt, isTimeout: false, circuitState: current.state, serviceKey, details: payload }
         );
       }
 
       lastErr = new ServiceCallError(
         503,
         "UPSTREAM_UNAVAILABLE",
-        payload?.message || `Service đích gặp lỗi hạ tầng (${response.status}).`,
-        { retryCount: attempt, isTimeout: false, circuitState: circuit.state, details: payload }
+        payload?.message || `${serviceKey} gặp lỗi hạ tầng (${response.status}).`,
+        { retryCount: attempt, isTimeout: false, circuitState: current.state, serviceKey, details: payload }
       );
     } catch (err) {
       if (err instanceof ServiceCallError && err.status >= 400 && err.status < 500) {
@@ -135,9 +146,9 @@ export async function callServiceJson(
         isTimeout ? 504 : 503,
         isTimeout ? "UPSTREAM_TIMEOUT" : "UPSTREAM_UNAVAILABLE",
         isTimeout
-          ? `Quá thời gian chờ (${timeoutMs}ms) khi gọi ${url}.`
-          : `Không thể kết nối tới ${url}.`,
-        { retryCount: attempt, isTimeout, circuitState: circuit.state }
+          ? `Quá thời gian chờ (${timeoutMs}ms) khi gọi ${serviceKey}.`
+          : `Không thể kết nối tới ${serviceKey}.`,
+        { retryCount: attempt, isTimeout, circuitState: current.state, serviceKey }
       );
     }
 
@@ -150,9 +161,9 @@ export async function callServiceJson(
     attempt += 1;
   }
 
-  recordInfraFailure();
+  recordInfraFailure(serviceKey);
   if (lastErr) {
-    lastErr.circuitState = circuit.state;
+    lastErr.circuitState = ensureCircuit(serviceKey).state;
   }
   throw lastErr;
 }

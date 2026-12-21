@@ -1,14 +1,51 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Match } from '../../../shared/api';
-import { ShieldIcon } from '../../../shared/icons';
+import { ChevronIcon, ShieldIcon, SparkleIcon } from '../../../shared/icons';
 import { fonts } from '../../../shared/theme/typography';
-import {
-  Button,
-  GlassSurface,
-  Palette,
-  useSemanticColors,
-} from '../../../shared/ui';
+import { Button, Palette, useSemanticColors } from '../../../shared/ui';
+
+function Glyph({ char, color, size = 17 }: { char: string; color: string; size?: number }) {
+  return (
+    <Text style={{ color, fontSize: size, lineHeight: size + 3, fontWeight: '700' }}>
+      {char}
+    </Text>
+  );
+}
+
+function ToolButton({
+  label,
+  caption,
+  active,
+  icon,
+  onPress,
+}: {
+  label: string;
+  caption: string;
+  active?: boolean;
+  icon: React.ReactNode;
+  onPress: () => void;
+}) {
+  const p = React.useContext(Palette);
+  return (
+    <View style={styles.tool}>
+      <Button
+        iconOnly
+        circleSize={40}
+        secondary={active}
+        label={label}
+        icon={icon}
+        onPress={onPress}
+      />
+      <Text
+        numberOfLines={1}
+        style={[styles.toolCaption, { color: active ? p.accent : p.muted }]}
+      >
+        {caption}
+      </Text>
+    </View>
+  );
+}
 
 export function ChatHeader({
   match,
@@ -39,130 +76,124 @@ export function ChatHeader({
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
+  const name = match.otherUser.displayName;
 
   return (
-    <GlassSurface style={styles.chatHeader}>
-      <View style={styles.headerTopRow}>
-        <Button compact pill label="Quay lại kết nối" onPress={onBack} />
-        <View style={styles.headerPartner}>
+    <View style={[styles.header, { backgroundColor: p.bg, borderBottomColor: p.border }]}>
+      <View style={styles.topRow}>
+        <Button
+          iconOnly
+          circleSize={42}
+          label="Quay lại kết nối"
+          icon={<ChevronIcon size={18} color={p.ink} direction="left" />}
+          onPress={onBack}
+        />
+
+        <View style={styles.identity}>
           <View
             style={[
-              styles.miniAvatar,
+              styles.avatar,
               { backgroundColor: semantic.accentSoft, borderColor: p.accent },
             ]}
           >
-            <Text style={[styles.miniInitial, { color: p.accent }]}>
-              {match.otherUser.displayName.slice(0, 1).toUpperCase()}
+            <Text style={[styles.avatarInitial, { color: p.accent }]}>
+              {name.slice(0, 1).toUpperCase()}
             </Text>
           </View>
-          <View style={styles.headerNameWrap}>
-            <Text
-              style={[styles.headerName, { color: p.ink }]}
-              numberOfLines={1}
-            >
-              {match.otherUser.displayName}
-            </Text>
-            <Text style={[styles.headerStatus, { color: semantic.success }]}>
-              Đang kết nối
+          <View style={[styles.namePill, { backgroundColor: p.surface, borderColor: p.border }]}>
+            <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>
+              {name}
             </Text>
           </View>
         </View>
-        {onToggleGame && (
-          <Button
-            compact
-            pill
-            secondary={gameOpen}
-            label={gameOpen ? 'Đóng game' : 'Phá băng'}
-            onPress={onToggleGame}
-          />
-        )}
+
         <Button
-          compact
-          pill
+          iconOnly
+          circleSize={42}
           label="Tải lại tin nhắn"
           disabled={busy}
+          icon={<Glyph char="↻" color={p.ink} size={19} />}
           onPress={onReload}
         />
       </View>
-      <View style={styles.headerToolsRow}>
+
+      <View style={styles.toolsRow}>
         {onToggleDate && (
-          <Button
-            compact
-            pill
-            secondary={dateOpen}
+          <ToolButton
             label={dateOpen ? 'Đóng lịch hẹn' : 'Lịch hẹn'}
+            caption="Lịch hẹn"
+            active={dateOpen}
+            icon={<Glyph char="◷" color={dateOpen ? p.accent : p.ink} />}
             onPress={onToggleDate}
           />
         )}
         {onToggleAi && (
-          <Button
-            compact
-            pill
-            secondary={aiOpen}
+          <ToolButton
             label={aiOpen ? 'Đóng trợ lý AI' : 'Trợ lý AI'}
+            caption="Trợ lý AI"
+            active={aiOpen}
+            icon={<SparkleIcon size={16} color={aiOpen ? p.accent : p.ink} />}
             onPress={onToggleAi}
           />
         )}
         {onToggleGame && (
-          <Button
-            compact
-            pill
-            secondary={gameOpen}
+          <ToolButton
             label={gameOpen ? 'Đóng game' : 'Phá băng'}
+            caption="Phá băng"
+            active={gameOpen}
+            icon={<Glyph char="✦" color={gameOpen ? p.accent : p.ink} />}
             onPress={onToggleGame}
           />
         )}
-        <Button
-          compact
-          pill
-          secondary={menuOpen}
-          icon={<ShieldIcon size={14} color={menuOpen ? p.accent : p.ink} />}
+        <ToolButton
           label={menuOpen ? 'Đóng menu an toàn' : 'Menu an toàn / chia sẻ'}
+          caption="An toàn"
+          active={menuOpen}
+          icon={<ShieldIcon size={16} color={menuOpen ? p.accent : p.ink} />}
           onPress={onToggleMenu}
         />
       </View>
-    </GlassSurface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chatHeader: {
-    marginHorizontal: 14,
-    marginTop: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 24,
-    gap: 8,
+  header: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
-  headerTopRow: {
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
   },
-  headerToolsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  headerPartner: {
-    flexDirection: 'row',
+  identity: { flex: 1, alignItems: 'center', marginHorizontal: 8 },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1.5,
     alignItems: 'center',
-    gap: 8,
-    flex: 1,
     justifyContent: 'center',
   },
-  miniAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  avatarInitial: { fontFamily: fonts.display, fontSize: 20 },
+  namePill: {
+    marginTop: -8,
+    paddingHorizontal: 14,
+    paddingVertical: 3,
+    borderRadius: 999,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    maxWidth: '90%',
   },
-  miniInitial: { fontFamily: fonts.display, fontSize: 15 },
-  headerNameWrap: { flexShrink: 1 },
-  headerName: { fontFamily: fonts.strong, fontSize: 15 },
-  headerStatus: { fontFamily: fonts.body, fontSize: 11 },
+  name: { fontFamily: fonts.strong, fontSize: 14 },
+  toolsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 22,
+  },
+  tool: { alignItems: 'center', gap: 3, width: 58 },
+  toolCaption: { fontFamily: fonts.body, fontSize: 10.5 },
 });

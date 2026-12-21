@@ -18,24 +18,43 @@ services:
       timeout: 3s
       retries: 3
 
-  interaction-service:
+  chat-service:
     build:
-      context: ./services/interaction-service
-    container_name: gap-interaction-service
+      context: ./services/chat-service
+    container_name: gap-chat-service
+    ports:
+      - "3003:3003"
+    environment:
+      - PORT=3003
+      - DATA_DIR=/app/data
+    volumes:
+      - chat_data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  matching-service:
+    build:
+      context: ./services/matching-service
+    container_name: gap-matching-service
     ports:
       - "3002:3002"
     environment:
       - PORT=3002
       - DATA_DIR=/app/data
       - PROFILE_SERVICE_URL=http://profile-service:3001
+      - CHAT_SERVICE_URL=http://chat-service:3003
       - INTER_SERVICE_TIMEOUT_MS=2000
       - INTER_SERVICE_MAX_RETRIES=2
       - CIRCUIT_FAILURE_THRESHOLD=3
       - CIRCUIT_RESET_TIMEOUT_MS=10000
     volumes:
-      - interaction_data:/app/data
+      - matching_data:/app/data
     depends_on:
       - profile-service
+      - chat-service
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -51,12 +70,14 @@ services:
     environment:
       - PORT=8080
       - PROFILE_SERVICE_URL=http://profile-service:3001
-      - INTERACTION_SERVICE_URL=http://interaction-service:3002
+      - MATCHING_SERVICE_URL=http://matching-service:3002
+      - CHAT_SERVICE_URL=http://chat-service:3003
       - GATEWAY_TIMEOUT_MS=5000
       - JWT_SECRET=${JWT_SECRET:-gap-dev-jwt-secret-key}
     depends_on:
       - profile-service
-      - interaction-service
+      - matching-service
+      - chat-service
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -65,4 +86,5 @@ services:
 
 volumes:
   profile_data:
-  interaction_data:
+  matching_data:
+  chat_data:

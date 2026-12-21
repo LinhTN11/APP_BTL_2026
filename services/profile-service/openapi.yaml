@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Gặp - Profile Service API
-  version: 1.0.0
-  description: Microservice quản lý định danh, session, hồ sơ người dùng (≥ 18 tuổi) và thống kê ghép đôi.
+  version: 1.1.0
+  description: Microservice quản lý Xác thực (JWT HS256), Hồ sơ (≥ 18 tuổi), Media (ảnh cá nhân), Preferences (bộ lọc) và Location (vị trí có consent).
 servers:
   - url: http://localhost:3001
     description: Profile Service trực tiếp
@@ -11,111 +11,81 @@ servers:
 paths:
   /health:
     get:
-      summary: Kiểm tra sức khỏe service
+      summary: Kiểm tra sức khỏe profile-service
       responses:
-        "200":
-          description: Service đang hoạt động
+        "200": { description: Service đang hoạt động }
   /v1/auth/session:
     post:
-      summary: Đăng nhập hoặc tạo tài khoản và cấp session token
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email]
-              properties:
-                email:
-                  type: string
-                  format: email
+      summary: Đăng nhập hoặc tạo tài khoản, cấp JWT HS256
       responses:
-        "201":
-          description: Tạo session thành công
-        "400":
-          description: Email không hợp lệ
-  /v1/auth/introspect:
-    post:
-      summary: Xác thực session token (nội bộ cho API Gateway)
-      responses:
-        "200":
-          description: Token hợp lệ
-        "401":
-          description: Token thiếu hoặc không hợp lệ
+        "201": { description: Tạo session JWT thành công }
+        "400": { description: Email không hợp lệ }
   /v1/profiles/me:
     get:
-      summary: Lấy hồ sơ cá nhân
+      summary: Lấy hồ sơ cá nhân kèm media, preferences và location
       responses:
-        "200":
-          description: Trả về hồ sơ
-        "404":
-          description: Chưa tạo hồ sơ
+        "200": { description: Trả về hồ sơ đầy đủ }
+        "404": { description: Chưa khởi tạo hồ sơ }
     put:
-      summary: Tạo hoặc cập nhật hồ sơ cá nhân (kiểm tra quy tắc >= 18 tuổi)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [displayName, age, gender, bio]
-              properties:
-                displayName: { type: string }
-                age: { type: integer, minimum: 18, maximum: 100 }
-                gender: { type: string }
-                bio: { type: string }
-                interests:
-                  type: array
-                  items: { type: string }
+      summary: Tạo hoặc cập nhật hồ sơ cá nhân (kiểm tra quy tắc 18–100 tuổi)
       responses:
-        "200":
-          description: Cập nhật hồ sơ thành công
-        "201":
-          description: Khởi tạo hồ sơ thành công
-        "400":
-          description: Hồ sơ chưa đủ trường tối thiểu
-        "422":
-          description: Vi phạm quy tắc nghiệp vụ (< 18 tuổi)
-  /v1/profiles/discover:
-    get:
-      summary: Lấy danh sách ứng viên đủ điều kiện khám phá
-      responses:
-        "200":
-          description: Danh sách ứng viên
-        "400":
-          description: Người dùng chưa hoàn thiện hồ sơ
+        "200": { description: Cập nhật thành công }
+        "201": { description: Khởi tạo thành công }
+        "400": { description: Hồ sơ thiếu trường tối thiểu (PROFILE_INCOMPLETE) }
+        "422": { description: Vi phạm quy tắc độ tuổi (UNDERAGE_OR_INVALID_AGE) }
   /v1/profiles/{id}:
     get:
-      summary: Lấy hồ sơ công khai theo userId
+      summary: Lấy hồ sơ công khai theo userId (ẩn tọa độ GPS gốc)
       parameters:
         - name: id
           in: path
           required: true
-          schema:
-            type: string
+          schema: { type: string }
       responses:
-        "200":
-          description: Hồ sơ người dùng
-        "404":
-          description: Không tìm thấy hồ sơ
+        "200": { description: Hồ sơ công khai }
+        "404": { description: Không tìm thấy hồ sơ }
+  /v1/me/media:
+    get:
+      summary: Lấy danh sách ảnh cá nhân
+      responses:
+        "200": { description: Danh sách ảnh }
+    post:
+      summary: Upload metadata ảnh cá nhân (PNG/JPEG/WebP, <= 10MB, tối đa 9 ảnh)
+      responses:
+        "201": { description: Lưu ảnh thành công }
+        "413": { description: Ảnh vượt quá 10 MB (UPLOAD_TOO_LARGE) }
+        "422": { description: Sai định dạng (MEDIA_UNSUPPORTED) hoặc vượt quá 9 ảnh (MEDIA_LIMIT) }
+  /v1/me/media/{id}:
+    delete:
+      summary: Xóa ảnh cá nhân theo ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Đã xóa ảnh }
+        "404": { description: Không tìm thấy ảnh }
+  /v1/me/preferences:
+    get:
+      summary: Lấy bộ lọc tìm kiếm cá nhân
+      responses:
+        "200": { description: Bộ lọc hiện tại }
+    patch:
+      summary: Cập nhật bộ lọc tìm kiếm (minAge <= maxAge, minHeightCm <= maxHeightCm)
+      responses:
+        "200": { description: Cập nhật bộ lọc thành công }
+        "422": { description: Khoảng tuổi/chiều cao không hợp lệ (AGE_RANGE_INVALID / HEIGHT_RANGE_INVALID) }
+  /v1/me/location:
+    put:
+      summary: Cập nhật vị trí có đồng ý (consent)
+      responses:
+        "200": { description: Cập nhật vị trí thành công }
+        "400": { description: Tọa độ không hợp lệ (INVALID_LOCATION) }
   /v1/profiles/match-stats:
     post:
-      summary: Cập nhật thống kê số lượt Match (nội bộ liên service)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [userIds]
-              properties:
-                userIds:
-                  type: array
-                  items: { type: string }
+      summary: Cập nhật thống kê số lượt Match (nội bộ liên service cho Saga)
       responses:
-        "200":
-          description: Đã cập nhật thống kê
-        "422":
-          description: Lỗi nghiệp vụ thống kê
-        "503":
-          description: Lỗi hạ tầng tạm thời
+        "200": { description: Đã cập nhật thống kê }
+        "422": { description: Lỗi nghiệp vụ thống kê }
+        "503": { description: Lỗi hạ tầng tạm thời }

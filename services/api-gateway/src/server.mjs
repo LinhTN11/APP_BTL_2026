@@ -12,8 +12,12 @@ function getProfileUrl() {
   return process.env.PROFILE_SERVICE_URL || "http://localhost:3001";
 }
 
-function getInteractionUrl() {
-  return process.env.INTERACTION_SERVICE_URL || "http://localhost:3002";
+function getMatchingUrl() {
+  return process.env.MATCHING_SERVICE_URL || "http://localhost:3002";
+}
+
+function getChatUrl() {
+  return process.env.CHAT_SERVICE_URL || "http://localhost:3003";
 }
 
 function getTimeoutMs() {
@@ -57,7 +61,7 @@ function sendJson(res, status, data, requestId) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Request-Id,X-Simulate-Stats-Error,X-Simulate-Delay-Ms",
     "X-Content-Type-Options": "nosniff",
     "X-Request-Id": requestId
@@ -85,50 +89,21 @@ async function readRawBody(req) {
 }
 
 function resolveRouteTarget(pathname) {
-  if (pathname.startsWith("/v1/auth/") || pathname.startsWith("/v1/profiles")) {
+  if (pathname.startsWith("/v1/auth/") || pathname.startsWith("/v1/profiles") || pathname.startsWith("/v1/me/")) {
     return { serviceName: "profile-service", baseUrl: getProfileUrl(), requireAuth: pathname !== "/v1/auth/session" };
   }
   if (
+    pathname.startsWith("/v1/discovery") ||
     pathname.startsWith("/v1/swipes") ||
     pathname.startsWith("/v1/matches") ||
-    pathname.startsWith("/v1/chats") ||
     pathname.startsWith("/v1/safety")
   ) {
-    return { serviceName: "interaction-service", baseUrl: getInteractionUrl(), requireAuth: true };
+    return { serviceName: "matching-service", baseUrl: getMatchingUrl(), requireAuth: true };
+  }
+  if (pathname.startsWith("/v1/chats")) {
+    return { serviceName: "chat-service", baseUrl: getChatUrl(), requireAuth: true };
   }
   return null;
-}
-
-async function verifyToken(token, requestId) {
-  try {
-    const res = await fetch(`${getProfileUrl()}/v1/auth/introspect`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Request-Id": requestId
-      },
-      body: JSON.stringify({ token }),
-      signal: AbortSignal.timeout(getTimeoutMs())
-    });
-    const payload = await res.json().catch(() => ({}));
-    if (res.status === 401) {
-      return { ok: false, status: 401, payload };
-    }
-    if (!res.ok) {
-      return { ok: false, status: 503, payload: { error: "AUTH_SERVICE_UNAVAILABLE", message: "Không xác thực được token." } };
-    }
-    return { ok: true, userId: payload.userId };
-  } catch (err) {
-    const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
-    return {
-      ok: false,
-      status: isTimeout ? 504 : 503,
-      payload: {
-        error: isTimeout ? "AUTH_SERVICE_TIMEOUT" : "AUTH_SERVICE_UNAVAILABLE",
-        message: isTimeout ? "profile-service phản hồi quá chậm khi xác thực." : "profile-service không khả dụng."
-      }
-    };
-  }
 }
 
 async function pingHealth(url) {
@@ -158,11 +133,12 @@ export function createGatewayServer() {
     }
 
     if (method === "GET" && pathname === "/health") {
-      const [profile, interaction] = await Promise.all([
+      const [profile, matching, chat] = await Promise.all([
         pingHealth(getProfileUrl()),
-        pingHealth(getInteractionUrl())
+        pingHealth(getMatchingUrl()),
+        pingHealth(getChatUrl())
       ]);
-      const allOk = profile.ok && interaction.ok;
+      const allOk = profile.ok && matching.ok && chat.ok;
       return sendJson(
         res,
         allOk ? 200 : 503,
@@ -171,7 +147,8 @@ export function createGatewayServer() {
           service: "api-gateway",
           upstreams: {
             "profile-service": profile.ok ? "up" : "down",
-            "interaction-service": interaction.ok ? "up" : "down"
+            "matching-service": matching.ok ? "up" : "down",
+            "chat-service": chat.ok ? "up" : "down"
           },
           timestamp: new Date().toISOString()
         },
@@ -180,8 +157,17 @@ export function createGatewayServer() {
     }
 
     // Chặn gọi trực tiếp endpoint nội bộ từ ngoài Gateway
-    if (pathname === "/v1/auth/introspect" || pathname === "/v1/profiles/match-stats") {
-      return sendJson(res, 403, { error: "FORBIDDEN_INTERNAL_ROUTE", message: "Endpoint nội bộ chỉ dành cho giao tiếp liên service." }, requestId);
+    if (
+      pathname === "/v1/auth/introspect" ||
+      pathname === "/v1/profiles/match-stats" ||
+      pathname.startsWith("/v1/internal/")
+    ) {
+      return sendJson(
+        res,
+        403,
+        { error: "FORBIDDEN_INTERNAL_ROUTE", message: "Endpoint nội bộ chỉ dành cho giao tiếp liên service." },
+        requestId
+      );
     }
 
     const target = resolveRouteTarget(pathname);
@@ -189,7 +175,7 @@ export function createGatewayServer() {
       return sendJson(res, 404, { error: "NOT_FOUND", message: `Gateway không có route ${method} ${pathname}.` }, requestId);
     }
 
-    // Chính sách xác thực JWT tập trung tại Gateway
+    // Chính sách xác thực JWT HS256 tập trung tại Gateway
     let authenticatedUserId = null;
     if (target.requireAuth) {
       const authHeader = req.headers.authorization || "";
@@ -207,9 +193,7 @@ export function createGatewayServer() {
     // Định tuyến request sang service đích
     try {
       const rawBody = method === "GET" || method === "HEAD" ? undefined : await readRawBody(req);
-      const forwardHeaders = {
-        "x-request-id": requestId
-      };
+      const forwardHeaders = { "x-request-id": requestId };
       if (req.headers["content-type"]) forwardHeaders["content-type"] = String(req.headers["content-type"]);
       if (req.headers["authorization"]) forwardHeaders["authorization"] = String(req.headers["authorization"]);
       if (authenticatedUserId) forwardHeaders["x-user-id"] = authenticatedUserId;

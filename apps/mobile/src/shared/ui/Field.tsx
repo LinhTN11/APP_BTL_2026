@@ -20,6 +20,7 @@ export function Field({
   onBlur,
   rightAction,
   hint,
+  pill = false,
 }: {
   label: string;
   value: string;
@@ -37,6 +38,7 @@ export function Field({
   onBlur?: () => void;
   rightAction?: React.ReactNode;
   hint?: string;
+  pill?: boolean;
 }) {
   const p = React.useContext(Palette);
   const [focused, setFocused] = useState(false);
@@ -52,6 +54,7 @@ export function Field({
           s.fieldMaterial,
           focused && s.fieldMaterialFocused,
           !editable && s.disabledField,
+          pill && { borderRadius: 24, paddingRight: 2 },
           {
             backgroundColor: p.surface,
             borderColor: focused ? p.accent : p.border,
@@ -85,6 +88,7 @@ export function Field({
             { color: p.ink },
             multiline && s.multiline,
             compact && s.compactInput,
+            pill && { borderRadius: 24, textAlignVertical: 'center', maxHeight: 110 },
           ]}
         />
         {rightAction && <View style={s.fieldRightAction}>{rightAction}</View>}

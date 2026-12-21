@@ -9,7 +9,10 @@ function getDbFile() {
 const DEFAULT_DB = {
   users: [],
   sessions: [],
-  profiles: []
+  profiles: [],
+  media: [],
+  preferences: [],
+  locations: []
 };
 
 export async function loadDb() {
@@ -21,7 +24,10 @@ export async function loadDb() {
     return {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : []
+      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
+      media: Array.isArray(parsed.media) ? parsed.media : [],
+      preferences: Array.isArray(parsed.preferences) ? parsed.preferences : [],
+      locations: Array.isArray(parsed.locations) ? parsed.locations : []
     };
   } catch {
     await writeFile(dbFile, JSON.stringify(DEFAULT_DB, null, 2), "utf8");

@@ -4,10 +4,7 @@ COPY package.json ./
 COPY src ./src
 COPY openapi.yaml ./openapi.yaml
 RUN mkdir -p /app/data
-ENV PORT=3002
+ENV PORT=3003
 ENV DATA_DIR=/app/data
-ENV PROFILE_SERVICE_URL=http://profile-service:3001
-ENV INTER_SERVICE_TIMEOUT_MS=2000
-ENV INTER_SERVICE_MAX_RETRIES=2
-EXPOSE 3002
+EXPOSE 3003
 CMD ["node", "src/server.mjs"]

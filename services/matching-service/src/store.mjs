@@ -3,14 +3,14 @@ import path from "node:path";
 
 function getDbFile() {
   const dataDir = process.env.DATA_DIR || path.resolve(process.cwd(), "data");
-  return { dataDir, dbFile: path.join(dataDir, "interaction-db.json") };
+  return { dataDir, dbFile: path.join(dataDir, "matching-db.json") };
 }
 
 const DEFAULT_DB = {
   swipes: [],
   matches: [],
-  messages: [],
   blocks: [],
+  reports: [],
   sagas: []
 };
 
@@ -23,8 +23,8 @@ export async function loadDb() {
     return {
       swipes: Array.isArray(parsed.swipes) ? parsed.swipes : [],
       matches: Array.isArray(parsed.matches) ? parsed.matches : [],
-      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       blocks: Array.isArray(parsed.blocks) ? parsed.blocks : [],
+      reports: Array.isArray(parsed.reports) ? parsed.reports : [],
       sagas: Array.isArray(parsed.sagas) ? parsed.sagas : []
     };
   } catch {
