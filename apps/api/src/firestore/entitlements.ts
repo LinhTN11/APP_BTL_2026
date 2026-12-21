@@ -24,11 +24,14 @@ export interface PlanFeatures {
   superLikeDailyQuota: number;
 }
 
+export const DEFAULT_DEMO_WALLET_VND = 500_000;
+
 export interface PlanDefinition {
   id: PlanTier;
   name: string;
   description: string;
   durationDays: number | null;
+  priceVnd: number;
   features: PlanFeatures;
 }
 
@@ -38,6 +41,7 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
     name: "Miễn phí",
     description: "Khám phá, thích, bỏ qua và trò chuyện cơ bản.",
     durationDays: null,
+    priceVnd: 0,
     features: {
       advancedFilters: false,
       curatedPicks: false,
@@ -50,6 +54,7 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
     name: "Gặp Plus",
     description: "Mở khóa bộ lọc nâng cao và 1 Super Like mỗi ngày.",
     durationDays: 30,
+    priceVnd: 99_000,
     features: {
       advancedFilters: true,
       curatedPicks: false,
@@ -63,6 +68,7 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
     description:
       "Kế thừa Plus, thêm danh sách lựa chọn gợi ý, xem Like đã gửi và 5 Super Like mỗi ngày.",
     durationDays: 30,
+    priceVnd: 199_000,
     features: {
       advancedFilters: true,
       curatedPicks: true,
@@ -139,18 +145,46 @@ export function registerFirestoreEntitlements(
   app.get("/v1/me/entitlements", async (req) => {
     const entitlement = await getEffectiveEntitlement(ctx, req.actor);
     const dayKey = utcDayKey(ctx.config.now());
-    const usage = (
-      await ctx.ref("superLikeUsage", `${req.actor}_${dayKey}`).get()
-    ).data();
+    const [usageDoc, walletDoc] = await ctx.db.getAll(
+      ctx.ref("superLikeUsage", `${req.actor}_${dayKey}`),
+      ctx.ref("wallets", req.actor)
+    );
+    const usage = usageDoc.data();
     const used = typeof usage?.count === "number" ? usage.count : 0;
     const quota = entitlement.features.superLikeDailyQuota;
+    const walletBalanceVnd =
+      typeof walletDoc.data()?.balanceVnd === "number"
+        ? walletDoc.data()!.balanceVnd
+        : DEFAULT_DEMO_WALLET_VND;
     return {
       data: {
         ...entitlement,
+        walletBalanceVnd,
         superLikesUsedToday: used,
         superLikesRemaining: Math.max(0, quota - used),
       },
     };
+  });
+
+  app.post("/v1/demo/wallet/reset", async (req) => {
+    if (!ctx.config.demoMode) {
+      fail(
+        503,
+        "PROVIDER_UNAVAILABLE",
+        "Ví trải nghiệm chỉ khả dụng trong chế độ demo/emulator"
+      );
+    }
+    const nowIso = ctx.date();
+    await ctx.db.runTransaction(async (tx) => {
+      await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+      tx.set(ctx.ref("wallets", req.actor), {
+        userId: req.actor,
+        balanceVnd: DEFAULT_DEMO_WALLET_VND,
+        mode: "demo",
+        updatedAt: nowIso,
+      });
+    });
+    return { data: { walletBalanceVnd: DEFAULT_DEMO_WALLET_VND, mode: "demo" } };
   });
 
   app.post(
@@ -183,7 +217,13 @@ export function registerFirestoreEntitlements(
       const result = await ctx.db.runTransaction(async (tx) => {
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
         const keyRef = ctx.ref("demoPurchases", key);
-        const existing = (await tx.get(keyRef)).data();
+        const walletRef = ctx.ref("wallets", req.actor);
+        const [existingDoc, walletDoc] = await tx.getAll(keyRef, walletRef);
+        const existing = existingDoc.data();
+        const currentBalance =
+          typeof walletDoc.data()?.balanceVnd === "number"
+            ? walletDoc.data()!.balanceVnd
+            : DEFAULT_DEMO_WALLET_VND;
         if (existing) {
           if (existing.plan !== plan) {
             fail(
@@ -192,8 +232,21 @@ export function registerFirestoreEntitlements(
               "clientPurchaseId đã dùng cho gói khác"
             );
           }
-          return existing;
+          return {
+            purchaseId: String(existing.purchaseId),
+            plan: existing.plan as "plus" | "gold",
+            expiresAt: String(existing.expiresAt),
+            walletBalanceVnd: currentBalance,
+          };
         }
+        if (currentBalance < def.priceVnd) {
+          fail(
+            422,
+            "INSUFFICIENT_DEMO_BALANCE",
+            `Số dư ví trải nghiệm (${currentBalance.toLocaleString("vi-VN")}đ) không đủ để thanh toán gói ${def.name} (${def.priceVnd.toLocaleString("vi-VN")}đ).`
+          );
+        }
+        const nextBalance = currentBalance - def.priceVnd;
         const expiresAt = new Date(
           nowMs + (def.durationDays ?? 30) * 86_400_000
         ).toISOString();
@@ -201,11 +254,18 @@ export function registerFirestoreEntitlements(
           purchaseId,
           userId: req.actor,
           plan,
+          priceVnd: def.priceVnd,
           mode: "demo" as const,
           expiresAt,
           createdAt,
         };
         tx.create(keyRef, record);
+        tx.set(walletRef, {
+          userId: req.actor,
+          balanceVnd: nextBalance,
+          mode: "demo",
+          updatedAt: createdAt,
+        });
         tx.set(ctx.ref("entitlements", req.actor), {
           userId: req.actor,
           plan,
@@ -213,12 +273,14 @@ export function registerFirestoreEntitlements(
           expiresAt,
           updatedAt: createdAt,
         });
-        return record;
+        return { ...record, walletBalanceVnd: nextBalance };
       });
       return {
         data: {
           purchaseId: result.purchaseId,
           plan: result.plan,
+          priceVnd: def.priceVnd,
+          walletBalanceVnd: result.walletBalanceVnd,
           mode: "demo",
           expiresAt: result.expiresAt,
           features: def.features,
@@ -586,6 +648,116 @@ export function registerFirestoreEntitlements(
           !exhausted && lastProcessedRow
             ? encodePageCursor(lastProcessedRow)
             : null,
+      },
+    };
+  });
+
+  // F34: Boost & Super Boost (S52)
+  app.get("/v1/me/boost", async (req) => {
+    const doc = (await ctx.ref("boosts", req.actor).get()).data();
+    const nowMs = ctx.config.now();
+    const active =
+      !!doc &&
+      typeof doc.expiresAt === "string" &&
+      Date.parse(doc.expiresAt) > nowMs;
+    return {
+      data: {
+        active,
+        tier: active ? doc!.tier : null,
+        expiresAt: active ? doc!.expiresAt : null,
+        mode: ctx.config.demoMode ? ("demo" as const) : ("unavailable" as const),
+      },
+    };
+  });
+
+  app.post(
+    "/v1/me/boost",
+    {
+      schema: {
+        body: object(
+          {
+            tier: enumString(["boost", "super_boost"]),
+          },
+          []
+        ),
+      },
+    },
+    async (req) => {
+      const entitlement = await getEffectiveEntitlement(ctx, req.actor);
+      if (!ctx.config.demoMode && entitlement.plan === "free") {
+        fail(
+          503,
+          "PROVIDER_UNAVAILABLE",
+          "Kích hoạt Boost khả dụng ở chế độ demo hoặc gói Plus/Gold"
+        );
+      }
+      const tier =
+        (req.body as { tier?: "boost" | "super_boost" })?.tier ?? "boost";
+      const durationMinutes = tier === "super_boost" ? 60 : 30;
+      const nowMs = ctx.config.now();
+      const record = await ctx.db.runTransaction(async (tx) => {
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const ref = ctx.ref("boosts", req.actor);
+        const existing = (await tx.get(ref)).data();
+        if (
+          existing &&
+          typeof existing.expiresAt === "string" &&
+          Date.parse(existing.expiresAt) > nowMs
+        ) {
+          return existing;
+        }
+        const next = {
+          userId: req.actor,
+          tier,
+          mode: ctx.config.demoMode ? "demo" : "real",
+          activatedAt: new Date(nowMs).toISOString(),
+          expiresAt: new Date(nowMs + durationMinutes * 60_000).toISOString(),
+        };
+        tx.set(ref, next);
+        return next;
+      });
+      return {
+        data: {
+          active: true,
+          tier: record.tier,
+          expiresAt: record.expiresAt,
+          mode: record.mode,
+        },
+      };
+    }
+  );
+
+  // F35: Rewind last Pass swipe (Plus / Gold)
+  app.post("/v1/swipes/rewind", async (req) => {
+    const entitlement = await getEffectiveEntitlement(ctx, req.actor);
+    if (entitlement.plan === "free") {
+      fail(
+        403,
+        "ENTITLEMENT_REQUIRED",
+        "Hoàn tác lượt bỏ qua (Rewind) yêu cầu gói Gặp Plus hoặc Gold"
+      );
+    }
+    const snap = await ctx
+      .collection("swipes")
+      .where("actorId", "==", req.actor)
+      .orderBy("createdAt")
+      .limitToLast(10)
+      .get();
+    const lastPass = [...snap.docs]
+      .reverse()
+      .find((d) => d.data().action === "pass");
+    if (!lastPass) {
+      fail(404, "NOT_FOUND", "Không có lượt bỏ qua gần đây để hoàn tác");
+    }
+    const targetUserId = lastPass!.data().targetUserId as string;
+    await ctx.db.runTransaction(async (tx) => {
+      await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+      tx.delete(lastPass!.ref);
+    });
+    return {
+      data: {
+        rewound: true,
+        targetUserId,
       },
     };
   });

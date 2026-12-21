@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, Field, GlassSurface } from '../../../shared/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button, Field, Palette } from '../../../shared/ui';
 
 export function ChatComposer({
   draft,
@@ -21,51 +21,70 @@ export function ChatComposer({
   onToggleCatalog: () => void;
   onSend: () => void;
 }) {
+  const p = React.useContext(Palette);
+  const canSend = !taskBusy && !hasFailed && !!draft.trim() && draft.length <= 2000;
+
   return (
-    <GlassSurface style={styles.composerBar}>
-      <View style={styles.composerInputField}>
+    <View style={[styles.wrap, { backgroundColor: p.bg, borderTopColor: p.border }]}>
+      <Button
+        iconOnly
+        circleSize={44}
+        secondary={catalogOpen}
+        label={catalogOpen ? 'Đóng GIF' : 'GIF / sticker'}
+        disabled={taskBusy || catalogBusy || hasFailed}
+        icon={
+          <Text style={[styles.glyph, { color: catalogOpen ? p.accent : p.ink }]}>
+            {catalogOpen ? '×' : '☺'}
+          </Text>
+        }
+        onPress={onToggleCatalog}
+      />
+      <View style={styles.input}>
         <Field
           label="Tin nhắn (tối đa 2000 ký tự)"
           value={draft}
           multiline
           compact
+          pill
           showLabel={false}
-          placeholder="Gieo một lời chào…"
+          placeholder="Soạn tin nhắn"
           onChangeText={onChangeDraft}
+          rightAction={
+            <Button
+              iconOnly
+              primary={canSend}
+              circleSize={34}
+              label="Gửi tin nhắn"
+              disabled={!canSend}
+              icon={
+                <Text style={[styles.arrow, { color: canSend ? p.onPrimary : p.muted }]}>
+                  ↑
+                </Text>
+              }
+              onPress={onSend}
+            />
+          }
         />
       </View>
-      <Button
-        compact
-        pill
-        label={catalogOpen ? 'Đóng GIF' : 'GIF / sticker'}
-        disabled={taskBusy || catalogBusy || hasFailed}
-        onPress={onToggleCatalog}
-      />
-      <Button
-        compact
-        pill
-        label="Gửi tin nhắn"
-        primary
-        disabled={
-          taskBusy || hasFailed || !draft.trim() || draft.length > 2000
-        }
-        onPress={onSend}
-      />
-    </GlassSurface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  composerBar: {
+  wrap: {
     position: 'absolute',
-    bottom: 12,
-    left: 14,
-    right: 14,
+    bottom: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    padding: 8,
-    gap: 8,
-    borderRadius: 26,
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
   },
-  composerInputField: { flex: 1 },
+  input: { flex: 1 },
+  glyph: { fontSize: 21, lineHeight: 24 },
+  arrow: { fontSize: 18, lineHeight: 21, fontWeight: '800' },
 });

@@ -18,6 +18,8 @@ import { registerFirestoreSafety } from "./safety.js";
 import { registerFirestoreEntitlements } from "./entitlements.js";
 import { registerFirestoreDatePlans } from "./date-plans.js";
 import { registerFirestoreAi } from "./ai.js";
+import { registerFirestorePersonalization } from "./personalization.js";
+import { registerFirestoreVenues } from "./venues.js";
 import { registerApiDocs } from "../api-docs.js";
 
 declare module "fastify" {
@@ -233,6 +235,8 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
     registerFirestoreEntitlements(app, ctx);
     registerFirestoreDatePlans(app, ctx);
     registerFirestoreAi(app, ctx);
+    registerFirestorePersonalization(app, ctx);
+    registerFirestoreVenues(app, ctx);
     const stopSockets = configureFirestoreSocket(ctx);
     app.addHook("onClose", async () => {
       await stopSockets?.();

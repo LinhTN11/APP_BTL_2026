@@ -16,7 +16,6 @@ function openMap(latitude: unknown, longitude: unknown) {
 export function MessageBubble({
   message,
   isMe,
-  otherName,
 }: {
   message: Message;
   isMe: boolean;
@@ -29,6 +28,9 @@ export function MessageBubble({
     minute: '2-digit',
   });
 
+  const myBubbleBg = p.primary;
+  const myTextColor = p.onPrimary;
+
   return (
     <View
       style={[
@@ -36,78 +38,81 @@ export function MessageBubble({
         isMe ? styles.bubbleWrapMe : styles.bubbleWrapThem,
       ]}
     >
-      <View
-        style={[
-          styles.messageBubble,
-          isMe
-            ? [styles.myBubble, { backgroundColor: p.primary }]
-            : [
-                styles.theirBubble,
-                { backgroundColor: p.surface, borderColor: p.border },
-              ],
-        ]}
-      >
-        <Text
+      <View style={isMe ? styles.myColumn : styles.themColumn}>
+        <View
           style={[
-            styles.messageSender,
-            isMe ? styles.myMetaColor : { color: p.muted },
+            styles.messageBubble,
+            isMe
+              ? [styles.myBubble, { backgroundColor: myBubbleBg }]
+              : [
+                  styles.theirBubble,
+                  { backgroundColor: p.surface, borderColor: p.border },
+                ],
           ]}
         >
-          {isMe ? 'Bạn' : otherName} · {timeText}
-        </Text>
-        {message.kind === 'location' ? (
-          <View style={styles.locationCard}>
-            <View style={styles.locationCardHeader}>
-              <PinIcon size={16} color={isMe ? p.onPrimary : p.accent} />
-              <Text
+          {message.kind === 'location' ? (
+            <View style={styles.locationCard}>
+              <View style={styles.locationCardHeader}>
+                <PinIcon size={16} color={isMe ? myTextColor : p.accent} />
+                <Text
+                  style={[
+                    styles.messageContent,
+                    styles.locationCardText,
+                    { color: isMe ? myTextColor : p.ink },
+                  ]}
+                >
+                  {`Vị trí do người gửi chia sẻ: ${message.payload?.latitude}, ${message.payload?.longitude}`}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Mở vị trí trên bản đồ"
+                onPress={() =>
+                  openMap(message.payload?.latitude, message.payload?.longitude)
+                }
                 style={[
-                  styles.messageContent,
-                  styles.locationCardText,
-                  { color: isMe ? p.onPrimary : p.ink },
+                  styles.mapBtn,
+                  isMe
+                    ? { backgroundColor: 'rgba(255, 255, 255, 0.2)' }
+                    : { backgroundColor: semantic.accentSoft },
                 ]}
               >
-                {`Vị trí do người gửi chia sẻ: ${message.payload?.latitude}, ${message.payload?.longitude}`}
-              </Text>
+                <Text
+                  style={[
+                    styles.mapBtnText,
+                    { color: isMe ? myTextColor : p.accent },
+                  ]}
+                >
+                  Mở trên bản đồ
+                </Text>
+              </Pressable>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Mở vị trí trên bản đồ"
-              onPress={() =>
-                openMap(message.payload?.latitude, message.payload?.longitude)
-              }
+          ) : (
+            <Text
               style={[
-                styles.mapBtn,
-                isMe
-                  ? styles.mapBtnMine
-                  : { backgroundColor: semantic.accentSoft },
+                styles.messageContent,
+                { color: isMe ? myTextColor : p.ink },
               ]}
             >
-              <Text
-                style={[
-                  styles.mapBtnText,
-                  { color: isMe ? p.onPrimary : p.accent },
-                ]}
-              >
-                Mở trên bản đồ
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Text
-            style={[
-              styles.messageContent,
-              { color: isMe ? p.onPrimary : p.ink },
-            ]}
-          >
-            {message.kind === 'text'
-              ? message.text
-              : message.kind === 'gif'
-                ? `GIF · ${String(message.payload?.catalogId ?? '')}`
-                : message.kind === 'sticker'
-                  ? `Sticker · ${String(message.payload?.catalogId ?? '')}`
-                  : 'Nội dung này chưa được hỗ trợ trong phiên bản hiện tại.'}
-          </Text>
-        )}
+              {message.kind === 'text'
+                ? message.text
+                : message.kind === 'gif'
+                  ? `GIF · ${String(message.payload?.catalogId ?? '')}`
+                  : message.kind === 'sticker'
+                    ? `Sticker · ${String(message.payload?.catalogId ?? '')}`
+                    : 'Nội dung này chưa được hỗ trợ trong phiên bản hiện tại.'}
+            </Text>
+          )}
+        </View>
+        <Text
+          style={[
+            styles.metaFooter,
+            isMe ? styles.metaFooterRight : styles.metaFooterLeft,
+            { color: p.muted },
+          ]}
+        >
+          {isMe ? `Đã gửi · ${timeText}` : timeText}
+        </Text>
       </View>
     </View>
   );
@@ -117,18 +122,32 @@ const styles = StyleSheet.create({
   bubbleWrap: { width: '100%', flexDirection: 'row' },
   bubbleWrapMe: { justifyContent: 'flex-end' },
   bubbleWrapThem: { justifyContent: 'flex-start' },
+  myColumn: { maxWidth: '78%', alignItems: 'flex-end', gap: 4 },
+  themColumn: { maxWidth: '78%', alignItems: 'flex-start', gap: 4 },
   messageBubble: {
-    maxWidth: '82%',
-    paddingHorizontal: 15,
-    paddingVertical: 11,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: 20,
-    gap: 4,
   },
-  myBubble: { borderBottomRightRadius: 5 },
-  theirBubble: { borderBottomLeftRadius: 5, borderWidth: 1 },
-  messageSender: { fontFamily: fonts.body, fontSize: 11, lineHeight: 15 },
-  myMetaColor: { color: 'rgba(255, 255, 255, 0.78)' },
-  messageContent: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21 },
+  myBubble: {
+    borderBottomRightRadius: 4,
+  },
+  theirBubble: {
+    borderBottomLeftRadius: 4,
+    borderWidth: 1,
+  },
+  messageContent: {
+    fontFamily: fonts.body,
+    fontSize: 15.5,
+    lineHeight: 21,
+  },
+  metaFooter: {
+    fontFamily: fonts.body,
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  metaFooterRight: { paddingRight: 4 },
+  metaFooterLeft: { paddingLeft: 4 },
   locationCard: { gap: 8 },
   locationCardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   locationCardText: { flex: 1 },
@@ -138,6 +157,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
   },
-  mapBtnMine: { backgroundColor: 'rgba(255, 255, 255, 0.22)' },
-  mapBtnText: { fontFamily: fonts.strong, fontSize: 12.5 },
+  mapBtnText: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    fontWeight: '600',
+  },
 });

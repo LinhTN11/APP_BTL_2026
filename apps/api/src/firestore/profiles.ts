@@ -45,8 +45,32 @@ export async function firestoreProfile(
       hometown: null,
       ...p.advanced,
     },
-    personality: null,
-    mood: null,
+    personality:
+      p.personality && (own || p.personality.visible !== false)
+        ? {
+            type: p.personality.type,
+            title: p.personality.title,
+            summary: p.personality.summary,
+            description: p.personality.description,
+            traits: p.personality.traits,
+            version: p.personality.version,
+            visible: p.personality.visible !== false,
+            answeredAt: p.personality.answeredAt,
+          }
+        : null,
+    mood:
+      p.mood &&
+      typeof p.mood.expiresAt === "string" &&
+      Date.parse(p.mood.expiresAt) > ctx.config.now()
+        ? p.mood
+        : null,
+    music: p.music ?? null,
+    likeGate: p.likeGate
+      ? {
+          question: p.likeGate.question,
+          updatedAt: p.likeGate.updatedAt,
+        }
+      : null,
     media,
     verification: p.verification
       ? { status: p.verification.status, mode: p.verification.mode }

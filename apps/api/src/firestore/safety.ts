@@ -469,4 +469,148 @@ export function registerFirestoreSafety(
       return { data: { deleted: true } };
     }
   );
+
+  // F20: Personal Safety Keywords (S36)
+  app.get("/v1/me/safety-keywords", async (req) => {
+    const snap = await ctx
+      .collection("safetyKeywords")
+      .where("actorId", "==", req.actor)
+      .orderBy("createdAt")
+      .orderBy("id")
+      .limit(50)
+      .get();
+    return {
+      data: snap.docs.map((doc) => {
+        const d = doc.data();
+        return {
+          id: d.id,
+          keyword: d.keyword,
+          createdAt: d.createdAt,
+        };
+      }),
+    };
+  });
+
+  app.post(
+    "/v1/me/safety-keywords",
+    {
+      schema: {
+        body: object({ keyword: str(60) }),
+      },
+    },
+    async (req) => {
+      const normalized = (req.body as { keyword: string }).keyword
+        .normalize("NFKC")
+        .trim()
+        .toLowerCase();
+      if (!normalized) {
+        fail(400, "VALIDATION_ERROR", "Từ khóa không được trống");
+      }
+      const docId = `${req.actor}_${hash(normalized)}`;
+      const saved = await ctx.db.runTransaction(async (tx) => {
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const ref = ctx.ref("safetyKeywords", docId);
+        const existing = (await tx.get(ref)).data();
+        if (existing) return existing;
+        const countSnap = await tx.get(
+          ctx
+            .collection("safetyKeywords")
+            .where("actorId", "==", req.actor)
+            .limit(51)
+        );
+        if (countSnap.size >= 50) {
+          fail(422, "LIMIT_REACHED", "Tối đa 50 từ khóa cá nhân");
+        }
+        const record = {
+          id: uid(),
+          actorId: req.actor,
+          keyword: normalized,
+          createdAt: ctx.date(),
+        };
+        tx.create(ref, record);
+        return record;
+      });
+      return {
+        data: {
+          id: saved.id,
+          keyword: saved.keyword,
+          createdAt: saved.createdAt,
+        },
+      };
+    }
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    "/v1/me/safety-keywords/:id",
+    async (req) => {
+      await ctx.db.runTransaction(async (tx) => {
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const snap = await tx.get(
+          ctx
+            .collection("safetyKeywords")
+            .where("actorId", "==", req.actor)
+            .where("id", "==", req.params.id)
+            .limit(1)
+        );
+        if (snap.empty) {
+          fail(404, "NOT_FOUND", "Không tìm thấy từ khóa");
+        }
+        tx.delete(snap.docs[0].ref);
+      });
+      return { data: { deleted: true } };
+    }
+  );
+
+  // F21: Account Status & Appeals (S59)
+  app.get("/v1/me/account-status", async (req) => {
+    const [userDoc, appealsSnap] = await Promise.all([
+      ctx.ref("users", req.actor).get(),
+      ctx
+        .collection("appeals")
+        .where("userId", "==", req.actor)
+        .orderBy("createdAt")
+        .orderBy("id")
+        .limit(20)
+        .get(),
+    ]);
+    const user = userDoc.data();
+    const accountStatus = String(user?.accountStatus ?? "active");
+    return {
+      data: {
+        accountStatus,
+        restricted: accountStatus !== "active",
+        reason: user?.restrictionReason ?? null,
+        canAppeal: accountStatus !== "active",
+        appeals: appealsSnap.docs.map((d) => d.data()),
+      },
+    };
+  });
+
+  app.post(
+    "/v1/me/appeals",
+    {
+      schema: {
+        body: object({ reason: str(1000) }),
+      },
+    },
+    async (req) => {
+      const reason = (req.body as { reason: string }).reason.trim();
+      if (!reason) {
+        fail(400, "VALIDATION_ERROR", "Nội dung khiếu nại không được trống");
+      }
+      const id = uid();
+      const record = {
+        id,
+        userId: req.actor,
+        reason,
+        status: "received",
+        createdAt: ctx.date(),
+      };
+      await ctx.db.runTransaction(async (tx) => {
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        tx.create(ctx.ref("appeals", id), record);
+      });
+      return { data: record };
+    }
+  );
 }

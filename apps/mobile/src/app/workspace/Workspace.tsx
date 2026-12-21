@@ -9,9 +9,12 @@ import type {
   ScreenId,
   WorkspaceDestination,
 } from '../../features/catalog/screenCatalog';
+import AiPracticeScreen from '../../features/ai/screens/AiPracticeScreen';
 import Chat from '../../features/chat/Chat';
 import Discover from '../../features/discovery/Discover';
 import Matches from '../../features/matches/Matches';
+import PersonalizationScreen from '../../features/personalization/screens/PersonalizationScreen';
+import PremiumScreen from '../../features/premium/screens/PremiumScreen';
 import MyProfile from '../../features/profile/MyProfile';
 import Safety from '../../features/safety/Safety';
 import { Api, type Match, type Profile } from '../../shared/api';
@@ -32,7 +35,14 @@ import { useRealtimeMatches } from '../hooks/useRealtimeMatches';
 import { MatchCelebrationModal } from './MatchCelebrationModal';
 import { WorkspaceHeader } from './WorkspaceHeader';
 
-type Screen = WorkspaceScreen | 'safety' | 'features' | 'feature-detail';
+type Screen =
+  | WorkspaceScreen
+  | 'safety'
+  | 'features'
+  | 'feature-detail'
+  | 'premium'
+  | 'ai-practice'
+  | 'personalization';
 
 function isWorkspaceScreen(screen: Screen): screen is WorkspaceScreen {
   return (
@@ -104,7 +114,13 @@ export function Workspace({
         setScreen(featureOrigin);
         return true;
       }
-      if (screen === 'features' || screen === 'safety') {
+      if (
+        screen === 'features' ||
+        screen === 'safety' ||
+        screen === 'premium' ||
+        screen === 'ai-practice' ||
+        screen === 'personalization'
+      ) {
         setScreen('profile');
         return true;
       }
@@ -211,6 +227,7 @@ export function Workspace({
         ) : screen === 'discover' ? (
           <Discover
             onEditProfile={() => changeScreen('profile')}
+            onOpenPremium={() => changeScreen('premium')}
             key={version}
             api={api}
             onMatch={match => {
@@ -231,9 +248,14 @@ export function Workspace({
               });
             }}
             open={open}
+            onOpenAiPractice={() => changeScreen('ai-practice')}
           />
         ) : screen === 'dates' ? (
-          <DatesScreen onOpenScreen={id => openFeature(id, 'dates')} />
+          <DatesScreen
+            api={api}
+            userId={userId}
+            onOpenScreen={id => openFeature(id, 'dates')}
+          />
         ) : screen === 'profile' ? (
           <View style={s.root}>
             <View style={styles.profileTopBar}>
@@ -259,8 +281,31 @@ export function Workspace({
               onSaved={profileSaved}
               onOpenFeatures={() => changeScreen('features')}
               onOpenSafety={() => changeScreen('safety')}
+              onOpenPremium={() => changeScreen('premium')}
+              onOpenAiPractice={() => changeScreen('ai-practice')}
+              onOpenPersonalization={() => changeScreen('personalization')}
             />
           </View>
+        ) : screen === 'personalization' ? (
+          <PersonalizationScreen
+            api={api}
+            onBack={() => changeScreen('profile')}
+            onSaved={() => profileSaved()}
+          />
+        ) : screen === 'premium' ? (
+          <PremiumScreen
+            api={api}
+            onBack={() => changeScreen('discover')}
+            onMatch={match => {
+              void realtime.loadMatches();
+              realtime.setCelebratedMatch(match);
+            }}
+          />
+        ) : screen === 'ai-practice' ? (
+          <AiPracticeScreen
+            api={api}
+            onBack={() => changeScreen('matches')}
+          />
         ) : screen === 'features' ? (
           <FeatureDirectory
             onBack={() => changeScreen('profile')}

@@ -3,6 +3,7 @@ import { Alert, AppState } from 'react-native';
 import {
   Api,
   ApiError,
+  type EntitlementSummary,
   type Match,
   type OwnLocationStatus,
   type Preferences,
@@ -12,6 +13,11 @@ import {
 import { currentLocation } from '../../../shared/services/location';
 import type { Task } from '../../../shared/ui';
 import { getOwnLocation, saveOwnLocation } from '../../location/locationApi';
+import {
+  getMyEntitlements,
+  rewindLastPass,
+  sendSuperLike,
+} from '../../premium/premiumApi';
 import {
   getDiscoveryPage,
   getPreferences,
@@ -49,13 +55,23 @@ export function useDiscovery({
   >([]);
   const [emptyReason, setEmptyReason] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [entitlement, setEntitlement] = useState<EntitlementSummary | null>(
+    null,
+  );
+  const [topic, setTopic] = useState<string>('');
+  const [vibe, setVibe] = useState<string>('');
   const epoch = useRef(0);
   const filtersDirty = useRef(false);
 
   const load = useCallback(
-    async (next?: string) => {
+    async (next?: string, override?: { topic?: string; vibe?: string }) => {
       const requestEpoch = epoch.current;
-      const result = await getDiscoveryPage(api, next);
+      const activeTopic = override?.topic !== undefined ? override.topic : topic;
+      const activeVibe = override?.vibe !== undefined ? override.vibe : vibe;
+      const result = await getDiscoveryPage(api, next, 10, {
+        ...(activeTopic ? { topic: activeTopic } : {}),
+        ...(activeVibe ? { vibe: activeVibe } : {}),
+      });
       if (requestEpoch !== epoch.current) {
         return;
       }
@@ -69,7 +85,7 @@ export function useDiscovery({
       );
       setCursor(result.meta?.nextCursor ?? null);
     },
-    [api],
+    [api, topic, vibe],
   );
 
   const refresh = useCallback(async () => {
@@ -77,15 +93,19 @@ export function useDiscovery({
     setLoaded(false);
     setCursor(null);
     try {
-      const [result, location] = await Promise.all([
+      const [result, location, nextEntitlement] = await Promise.all([
         getPreferences(api),
         getOwnLocation(api),
+        getMyEntitlements(api).catch(() => null),
       ]);
       if (requestEpoch !== epoch.current) {
         return;
       }
       setAppliedPreferences(result.data);
       setLocationStatus(location.data);
+      if (nextEntitlement) {
+        setEntitlement(nextEntitlement);
+      }
       if (!filtersDirty.current) {
         setPreferences(result.data);
       }
@@ -156,7 +176,7 @@ export function useDiscovery({
   const profile = profiles[0];
 
   const swipe = useCallback(
-    (action: 'like' | 'pass') =>
+    (action: 'like' | 'pass', gateAnswer?: string) =>
       task.run(async () => {
         if (!profile) {
           return;
@@ -167,6 +187,7 @@ export function useDiscovery({
           const result = await submitSwipe(api, {
             targetUserId: targetId,
             action,
+            ...(gateAnswer ? { gateAnswer } : {}),
           });
           if (requestEpoch !== epoch.current) {
             return;
@@ -201,6 +222,75 @@ export function useDiscovery({
     [api, onMatch, profile, task],
   );
 
+  const superLike = useCallback(
+    () =>
+      task.run(async () => {
+        if (!profile) {
+          return;
+        }
+        const requestEpoch = epoch.current;
+        const targetId = profile.userId;
+        try {
+          const result = await sendSuperLike(api, targetId);
+          if (requestEpoch !== epoch.current) {
+            return;
+          }
+          setProfiles(value => value.filter(item => item.userId !== targetId));
+          setEntitlement(prev =>
+            prev
+              ? {
+                  ...prev,
+                  superLikesRemaining: result.superLikesRemaining,
+                }
+              : prev,
+          );
+          if (result.match) {
+            onMatch(result.match);
+          } else {
+            task.setNotice(
+              `Đã gửi Super Like! Còn ${result.superLikesRemaining} lượt hôm nay.`,
+            );
+          }
+        } catch (error) {
+          if (requestEpoch === epoch.current && error instanceof ApiError) {
+            if (error.code === 'PROFILE_INCOMPLETE') {
+              setOwnProfileComplete(false);
+            } else if (
+              error.code === 'PROFILE_UNAVAILABLE' ||
+              error.code === 'MATCH_ENDED' ||
+              error.status === 404
+            ) {
+              setProfiles(value =>
+                value.filter(item => item.userId !== targetId),
+              );
+            }
+          }
+          throw error;
+        }
+      }),
+    [api, onMatch, profile, task],
+  );
+
+  const rewind = useCallback(
+    () =>
+      task.run(async () => {
+        await rewindLastPass(api);
+        await load();
+        task.setNotice('Đã hoàn tác lượt bỏ qua gần nhất.');
+      }),
+    [api, load, task],
+  );
+
+  const applyExploreFilter = useCallback(
+    (nextTopic: string, nextVibe: string) =>
+      task.run(async () => {
+        setTopic(nextTopic);
+        setVibe(nextVibe);
+        await load(undefined, { topic: nextTopic, vibe: nextVibe });
+      }),
+    [load, task],
+  );
+
   const toggleGender = (value: string) => {
     filtersDirty.current = true;
     setPreferences(previous => ({
@@ -219,12 +309,53 @@ export function useDiscovery({
     setPreferences(previous => ({ ...previous, [key]: value }));
   };
 
+  const changeAdvancedFilter = (
+    patch: NonNullable<Preferences['advancedFilters']>,
+  ) => {
+    filtersDirty.current = true;
+    setPreferences(previous => ({
+      ...previous,
+      advancedFilters: {
+        ...previous.advancedFilters,
+        ...patch,
+      },
+    }));
+  };
+
   const savePreferences = async (): Promise<boolean> => {
     if (!appliedPreferences) {
       return false;
     }
     const requestEpoch = epoch.current;
-    const saved = (await updatePreferences(api, preferences)).data;
+    const cleanedAdvanced = preferences.advancedFilters
+      ? {
+          datingGoal: preferences.advancedFilters.datingGoal || null,
+          children: preferences.advancedFilters.children || null,
+          minHeightCm:
+            typeof preferences.advancedFilters.minHeightCm === 'number' &&
+            Number.isFinite(preferences.advancedFilters.minHeightCm) &&
+            preferences.advancedFilters.minHeightCm > 0
+              ? Math.round(preferences.advancedFilters.minHeightCm)
+              : null,
+          maxHeightCm:
+            typeof preferences.advancedFilters.maxHeightCm === 'number' &&
+            Number.isFinite(preferences.advancedFilters.maxHeightCm) &&
+            preferences.advancedFilters.maxHeightCm > 0
+              ? Math.round(preferences.advancedFilters.maxHeightCm)
+              : null,
+          education: preferences.advancedFilters.education?.trim() || null,
+          religion: preferences.advancedFilters.religion?.trim() || null,
+          hometown: preferences.advancedFilters.hometown?.trim() || null,
+        }
+      : undefined;
+    const saved = (
+      await updatePreferences(api, {
+        ...preferences,
+        ...(entitlement?.features?.advancedFilters && cleanedAdvanced
+          ? { advancedFilters: cleanedAdvanced }
+          : {}),
+      })
+    ).data;
     if (requestEpoch !== epoch.current) {
       return false;
     }
@@ -259,13 +390,20 @@ export function useDiscovery({
     missingRequirements,
     emptyReason,
     loaded,
+    entitlement,
+    topic,
+    vibe,
     draftDiffers,
     load,
     refresh,
     updateLocation,
     swipe,
+    superLike,
+    rewind,
+    applyExploreFilter,
     toggleGender,
     changePreferenceNumber,
+    changeAdvancedFilter,
     savePreferences,
     removeProfile,
   };

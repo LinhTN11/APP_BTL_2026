@@ -1,28 +1,28 @@
 import React from 'react';
 
 export const light = {
-  bg: '#F7F5F8',
-  ink: '#1C1B22',
-  muted: '#666474',
-  accent: '#C83C59',
-  error: '#DC2626',
+  bg: '#F7F8FB',
+  ink: '#1B1D24',
+  muted: '#696E7C',
+  accent: '#FE3C72',
+  error: '#EF4444',
   surface: '#FFFFFF',
-  soft: '#F1EEF3',
-  border: '#E5E1EC',
-  primary: '#C83C59',
+  soft: '#F1F3F8',
+  border: '#E5E8EF',
+  primary: '#FE3C72',
   onPrimary: '#FFFFFF',
 };
 
 export const dark = {
-  bg: '#111116',
-  ink: '#F7F6FA',
-  muted: '#A19EAE',
-  accent: '#E85A76',
+  bg: '#0F1115',
+  ink: '#F5F6FA',
+  muted: '#A6ADBD',
+  accent: '#FF4B7F',
   error: '#F87171',
-  surface: '#1C1D24',
-  soft: '#272933',
-  border: '#343646',
-  primary: '#E85A76',
+  surface: '#181A20',
+  soft: '#22252E',
+  border: '#2E323D',
+  primary: '#FF4B7F',
   onPrimary: '#FFFFFF',
 };
 
@@ -33,7 +33,7 @@ export function useSemanticColors() {
   const isDark = p === dark;
   return {
     isDark,
-    accentSoft: isDark ? 'rgba(232, 90, 118, 0.16)' : 'rgba(200, 60, 89, 0.10)',
+    accentSoft: isDark ? 'rgba(255, 75, 127, 0.16)' : 'rgba(254, 60, 114, 0.10)',
     errorSoft: isDark ? 'rgba(248, 113, 113, 0.14)' : 'rgba(220, 38, 38, 0.08)',
     success: isDark ? '#34D399' : '#059669',
     successSoft: isDark ? 'rgba(52, 211, 153, 0.14)' : 'rgba(5, 150, 105, 0.10)',

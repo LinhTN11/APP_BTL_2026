@@ -1,35 +1,55 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
-import type { Api, Profile } from '../../../shared/api';
+import type { Api, EntitlementSummary, Profile } from '../../../shared/api';
 import { CloseIcon, HeartIcon } from '../../../shared/icons';
 import { useReducedMotion } from '../../../shared/motion/motion';
 import { fonts } from '../../../shared/theme/typography';
-import { Button, Label, Palette, useSemanticColors, type Task } from '../../../shared/ui';
+import {
+  Button,
+  Field,
+  Label,
+  Palette,
+  Panel,
+  useSemanticColors,
+  type Task,
+} from '../../../shared/ui';
 import { SafetyActions } from '../../safety/Safety';
 import { ProfileCard } from './ProfileCard';
 
 export function SwipeDeck({
   api,
   profile,
+  nextProfile,
   task,
   ownProfileComplete,
+  entitlement,
   onSwipe,
+  onSuperLike,
+  onRewind,
+  onOpenPremium,
   onEnded,
 }: {
   api: Api;
   profile: Profile;
+  nextProfile?: Profile;
   task: Task;
   ownProfileComplete: boolean;
-  onSwipe: (action: 'like' | 'pass') => Promise<void>;
+  entitlement?: EntitlementSummary | null;
+  onSwipe: (action: 'like' | 'pass', gateAnswer?: string) => Promise<void>;
+  onSuperLike?: () => Promise<void>;
+  onRewind?: () => Promise<void>;
+  onOpenPremium?: () => void;
   onEnded: () => void;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
   const reducedMotion = useReducedMotion();
   const dragX = useRef(new Animated.Value(0)).current;
+  const [gateAnswer, setGateAnswer] = useState('');
 
   useEffect(() => {
     dragX.setValue(0);
+    setGateAnswer('');
   }, [profile.userId, dragX]);
 
   const swipeRef = useRef({
@@ -100,17 +120,30 @@ export function SwipeDeck({
 
   return (
     <View style={styles.profileSection}>
-      <Animated.View
-        {...panResponder.panHandlers}
-        style={{
-          transform: [
-            { translateX: dragX },
-            { rotate: reducedMotion ? '0deg' : cardRotate },
-          ],
-        }}
-      >
-        <View style={styles.deckCardFrame}>
-          <ProfileCard profile={profile} api={api} />
+      <View style={styles.stackStage}>
+        {nextProfile && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nextCardBackdrop,
+              {
+                backgroundColor: p.surface,
+                borderColor: p.border,
+              },
+            ]}
+          />
+        )}
+        <Animated.View
+          {...panResponder.panHandlers}
+          style={{
+            transform: [
+              { translateX: dragX },
+              { rotate: reducedMotion ? '0deg' : cardRotate },
+            ],
+          }}
+        >
+          <View style={styles.deckCardFrame}>
+            <ProfileCard profile={profile} api={api} />
           {!reducedMotion && (
             <>
               <Animated.View
@@ -141,6 +174,7 @@ export function SwipeDeck({
           )}
         </View>
       </Animated.View>
+      </View>
 
       {!ownProfileComplete && (
         <Label muted>
@@ -149,27 +183,91 @@ export function SwipeDeck({
         </Label>
       )}
 
-      <View style={styles.actionRow}>
-        <View style={styles.actionCol}>
-          <Button
-            label="Bỏ qua"
-            pill
-            secondary
-            icon={<CloseIcon size={17} color={p.accent} />}
-            disabled={task.busy || !ownProfileComplete}
-            onPress={() => onSwipe('pass')}
+      {profile.likeGate && (
+        <Panel style={styles.gateBox}>
+          <Label>Câu hỏi trước khi thích (S31): {profile.likeGate.question}</Label>
+          <Field
+            label="Nhập câu trả lời của bạn"
+            value={gateAnswer}
+            editable={!task.busy}
+            onChangeText={setGateAnswer}
           />
-        </View>
-        <View style={styles.actionCol}>
-          <Button
-            label="Thích"
-            pill
-            primary
-            icon={<HeartIcon size={18} color={p.onPrimary} filled />}
-            disabled={task.busy || !ownProfileComplete}
-            onPress={() => onSwipe('like')}
-          />
-        </View>
+        </Panel>
+      )}
+
+      <View style={styles.tinderCircleDock}>
+        <Button
+          iconOnly
+          circleSize={44}
+          label="Hoàn tác"
+          icon={<Text style={[styles.dockGlyph, { color: '#F59E0B' }]}>↺</Text>}
+          disabled={task.busy}
+          onPress={() => {
+            if (onRewind) {
+              void onRewind();
+            } else if (onOpenPremium) {
+              onOpenPremium();
+            }
+          }}
+        />
+        <Button
+          iconOnly
+          circleSize={58}
+          label="Bỏ qua"
+          icon={<CloseIcon size={24} color={p.error} />}
+          disabled={task.busy || !ownProfileComplete}
+          onPress={() => onSwipe('pass')}
+        />
+        <Button
+          iconOnly
+          circleSize={46}
+          label={
+            (entitlement?.features?.superLikeDailyQuota ?? 0) > 0
+              ? `Super Like (${entitlement?.superLikesRemaining ?? 0}/${entitlement?.features?.superLikeDailyQuota})`
+              : 'Super Like'
+          }
+          icon={<Text style={[styles.dockGlyph, { color: '#3B82F6' }]}>★</Text>}
+          disabled={task.busy || !ownProfileComplete}
+          onPress={() => {
+            if (
+              (entitlement?.features?.superLikeDailyQuota ?? 0) <= 0 &&
+              onOpenPremium
+            ) {
+              onOpenPremium();
+              return;
+            }
+            if (onSuperLike) {
+              void onSuperLike();
+            }
+          }}
+        />
+        <Button
+          iconOnly
+          circleSize={58}
+          primary
+          label="Thích"
+          icon={<HeartIcon size={24} color={p.onPrimary} filled />}
+          disabled={
+            task.busy ||
+            !ownProfileComplete ||
+            (!!profile.likeGate && !gateAnswer.trim())
+          }
+          onPress={() =>
+            onSwipe('like', profile.likeGate ? gateAnswer.trim() : undefined)
+          }
+        />
+        <Button
+          iconOnly
+          circleSize={44}
+          label="Boost"
+          icon={<Text style={[styles.dockGlyph, { color: '#A855F7' }]}>✦</Text>}
+          disabled={task.busy}
+          onPress={() => {
+            if (onOpenPremium) {
+              onOpenPremium();
+            }
+          }}
+        />
       </View>
 
       <SafetyActions
@@ -185,8 +283,33 @@ export function SwipeDeck({
 }
 
 const styles = StyleSheet.create({
-  profileSection: { gap: 14 },
+  profileSection: { gap: 12 },
+  stackStage: { position: 'relative', paddingBottom: 10 },
+  nextCardBackdrop: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    top: 14,
+    bottom: 0,
+    borderRadius: 28,
+    borderWidth: 1,
+    opacity: 0.72,
+  },
   deckCardFrame: { position: 'relative' },
+  tinderCircleDock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  dockGlyph: {
+    fontFamily: fonts.strong,
+    fontSize: 19,
+    lineHeight: 21,
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
   stampBadge: {
     position: 'absolute',
     top: 28,
@@ -201,4 +324,5 @@ const styles = StyleSheet.create({
   stampText: { fontFamily: fonts.display, fontSize: 20, letterSpacing: 1.5 },
   actionRow: { flexDirection: 'row', gap: 12 },
   actionCol: { flex: 1 },
+  gateBox: { padding: 14, borderRadius: 18, gap: 8 },
 });

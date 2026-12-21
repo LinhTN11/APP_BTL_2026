@@ -3,6 +3,9 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Api, type Match, type Message } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import { Feedback, Label, Palette, s, useTask } from '../../../shared/ui';
+import { AiChatAssistantPanel } from '../../ai/components/AiChatAssistantPanel';
+import { ChatDatePlanPanel } from '../../dates/components/ChatDatePlanPanel';
+import { IcebreakerPanel } from '../../personalization/components/IcebreakerPanel';
 import { CatalogPicker } from '../components/CatalogPicker';
 import { ChatComposer } from '../components/ChatComposer';
 import { ChatHeader } from '../components/ChatHeader';
@@ -39,6 +42,9 @@ export default function Chat({
 }) {
   const p = React.useContext(Palette);
   const [menu, setMenu] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const task = useTask();
@@ -62,9 +68,15 @@ export default function Chat({
         match={match}
         busy={task.busy}
         menuOpen={menu}
+        aiOpen={aiOpen}
+        dateOpen={dateOpen}
+        gameOpen={gameOpen}
         onBack={onBack}
         onReload={() => task.run(thread.load)}
         onToggleMenu={() => setMenu(value => !value)}
+        onToggleAi={() => setAiOpen(value => !value)}
+        onToggleDate={() => setDateOpen(value => !value)}
+        onToggleGame={() => setGameOpen(value => !value)}
       />
 
       <ScrollView
@@ -106,24 +118,48 @@ export default function Chat({
           />
         )}
 
+        {dateOpen && (
+          <ChatDatePlanPanel
+            api={api}
+            match={match}
+            userId={userId}
+            disabled={task.busy || !!failed}
+          />
+        )}
+
+        {gameOpen && (
+          <IcebreakerPanel
+            api={api}
+            match={match}
+            disabled={task.busy || !!failed}
+          />
+        )}
+
+        {aiOpen && (
+          <AiChatAssistantPanel
+            api={api}
+            match={match}
+            hasMessages={messages.length > 0}
+            onSelectSuggestion={text => {
+              thread.updateDraft(text);
+              setAiOpen(false);
+            }}
+          />
+        )}
+
         {!messages.length && thread.loaded && !task.busy && !task.error && (
-          <View
-            style={[
-              styles.emptyNotice,
-              { backgroundColor: p.surface, borderColor: p.border },
-            ]}
-          >
-            <Text style={[styles.emptyTitle, { color: p.ink }]}>
-              {`Bắt đầu trò chuyện với ${match.otherUser.displayName}`}
+          <View style={styles.emptyNotice}>
+            <Text style={[styles.emptyTitle, { color: p.muted }]}>
+              {`Bạn đã tương hợp với ${match.otherUser.displayName}`}
             </Text>
-            <Label muted>Chưa có tin nhắn trong trang này.</Label>
+            <Label muted>Hãy gửi lời chào đầu tiên.</Label>
           </View>
         )}
 
         {messages.length > 0 && (
-          <View style={[styles.datePill, { backgroundColor: p.soft }]}>
+          <View style={styles.datePill}>
             <Text style={[styles.datePillText, { color: p.muted }]}>
-              Cuộc trò chuyện riêng tư
+              {`Bạn đã tương hợp với ${match.otherUser.displayName}`}
             </Text>
           </View>
         )}
@@ -172,26 +208,24 @@ export default function Chat({
 
 const styles = StyleSheet.create({
   threadContent: {
-    paddingHorizontal: 16,
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 14,
     paddingTop: 12,
-    paddingBottom: 98,
+    paddingBottom: 78,
     gap: 10,
   },
   datePill: {
     alignSelf: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    marginVertical: 4,
+    paddingVertical: 6,
+    marginBottom: 4,
   },
-  datePillText: { fontFamily: fonts.strong, fontSize: 11.5 },
+  datePillText: { fontFamily: fonts.body, fontSize: 12, textAlign: 'center' },
   emptyNotice: {
     alignItems: 'center',
-    padding: 20,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 6,
-    marginTop: 12,
+    paddingVertical: 16,
+    gap: 4,
   },
-  emptyTitle: { fontFamily: fonts.display, fontSize: 18 },
+  emptyTitle: { fontFamily: fonts.body, fontSize: 13, textAlign: 'center' },
 });

@@ -1,0 +1,63 @@
+openapi: 3.1.0
+info:
+  title: Gặp - Matching & Safety Service API
+  version: 1.1.0
+  description: Microservice quản lý Discovery (Khám phá), Matching (Swipe & Mutual Match Saga qua 3 service) và Safety (Unmatch, Block xuyên dịch vụ với PENDING_REVOKE, Report).
+servers:
+  - url: http://localhost:3002
+    description: Matching Service trực tiếp
+  - url: http://localhost:8080
+    description: Qua API Gateway
+paths:
+  /health:
+    get:
+      summary: Kiểm tra sức khỏe matching-service và trạng thái Circuit Breaker
+      responses:
+        "200": { description: Service đang hoạt động }
+  /v1/discovery:
+    get:
+      summary: Khám phá hồ sơ phù hợp theo Preferences, ẩn GPS gốc, loại người đã Block/Swipe
+      responses:
+        "200": { description: Danh sách ứng viên }
+        "400": { description: Chưa hoàn thiện hồ sơ (PROFILE_INCOMPLETE) }
+        "503": { description: profile-service không khả dụng }
+  /v1/swipes:
+    post:
+      summary: Like/Pass (Luồng Saga 3 bước qua matching-service, profile-service và chat-service)
+      responses:
+        "201": { description: Lưu Swipe / tạo Match COMPLETED }
+        "202": { description: Giữ Match ở trạng thái PENDING do timeout }
+        "400": { description: Tự Swipe chính mình (SELF_SWIPE) }
+        "409": { description: Bị chặn tương tác (INTERACTION_BLOCKED) }
+        "422": { description: Bước đồng bộ lỗi nghiệp vụ -> hoàn tác ngược (ROLLED_BACK) }
+        "503": { description: Downstream không khả dụng hoặc CIRCUIT_OPEN }
+  /v1/matches:
+    get:
+      summary: Lấy danh sách Match đang hoạt động
+      responses:
+        "200": { description: Danh sách Match }
+  /v1/matches/{matchId}/unmatch:
+    post:
+      summary: Hủy ghép đôi và gọi chat-service thu hồi quyền phòng chat
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Đã hủy ghép đôi và thu hồi phòng chat }
+        "202": { description: Đã hủy ghép đôi, giữ trạng thái PENDING_REVOKE khi chat-service lỗi }
+        "403": { description: Không thuộc Match này (NOT_IN_MATCH) }
+  /v1/safety/blocks:
+    post:
+      summary: Chặn người dùng, kết thúc Match và gọi chat-service thu hồi phòng chat (hỗ trợ PENDING_REVOKE)
+      responses:
+        "201": { description: Đã chặn và thu hồi phòng chat thành công }
+        "202": { description: Đã ghi nhận Block, đặt PENDING_REVOKE do chat-service không khả dụng }
+        "400": { description: Tự chặn chính mình (SELF_BLOCK) }
+  /v1/safety/reports:
+    post:
+      summary: Gửi báo cáo vi phạm đối với người dùng khác
+      responses:
+        "201": { description: Ghi nhận báo cáo thành công }
+        "400": { description: Thiếu lý do hoặc tự báo cáo chính mình }

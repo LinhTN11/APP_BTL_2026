@@ -12,6 +12,8 @@ export function Button({
   secondary = false,
   danger = false,
   pill = false,
+  iconOnly = false,
+  circleSize = 54,
   icon,
 }: {
   label: string;
@@ -22,6 +24,8 @@ export function Button({
   secondary?: boolean;
   danger?: boolean;
   pill?: boolean;
+  iconOnly?: boolean;
+  circleSize?: number;
   icon?: React.ReactNode;
 }) {
   const p = React.useContext(Palette);
@@ -55,6 +59,13 @@ export function Button({
         pill && s.pillRadius,
         primary && s.primaryShadow,
         disabled && s.disabledButtonFrame,
+        iconOnly && {
+          width: circleSize,
+          height: circleSize,
+          minHeight: circleSize,
+          borderRadius: circleSize / 2,
+          paddingHorizontal: 0,
+        },
         {
           backgroundColor,
           borderColor,
@@ -63,6 +74,7 @@ export function Button({
     >
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={label}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
@@ -70,20 +82,31 @@ export function Button({
           s.button,
           compact && s.compactButton,
           primary && s.primaryButton,
+          iconOnly && {
+            width: circleSize,
+            height: circleSize,
+            minHeight: circleSize,
+            paddingHorizontal: 0,
+            paddingVertical: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
           { opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
         ]}
       >
         <View style={s.buttonInner}>
           {icon}
-          <Text
-            style={[
-              s.buttonText,
-              compact && s.compactButtonText,
-              { color: textColor },
-            ]}
-          >
-            {label}
-          </Text>
+          {!iconOnly && (
+            <Text
+              style={[
+                s.buttonText,
+                compact && s.compactButtonText,
+                { color: textColor },
+              ]}
+            >
+              {label}
+            </Text>
+          )}
         </View>
       </Pressable>
     </View>

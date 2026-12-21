@@ -1,0 +1,90 @@
+services:
+  profile-service:
+    build:
+      context: ./services/profile-service
+    container_name: gap-profile-service
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - DATA_DIR=/app/data
+      - SIMULATE_DELAY_MS=0
+      - JWT_SECRET=${JWT_SECRET:-gap-dev-jwt-secret-key}
+    volumes:
+      - profile_data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  chat-service:
+    build:
+      context: ./services/chat-service
+    container_name: gap-chat-service
+    ports:
+      - "3003:3003"
+    environment:
+      - PORT=3003
+      - DATA_DIR=/app/data
+    volumes:
+      - chat_data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  matching-service:
+    build:
+      context: ./services/matching-service
+    container_name: gap-matching-service
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - DATA_DIR=/app/data
+      - PROFILE_SERVICE_URL=http://profile-service:3001
+      - CHAT_SERVICE_URL=http://chat-service:3003
+      - INTER_SERVICE_TIMEOUT_MS=2000
+      - INTER_SERVICE_MAX_RETRIES=2
+      - CIRCUIT_FAILURE_THRESHOLD=3
+      - CIRCUIT_RESET_TIMEOUT_MS=10000
+    volumes:
+      - matching_data:/app/data
+    depends_on:
+      - profile-service
+      - chat-service
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+    container_name: gap-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - PROFILE_SERVICE_URL=http://profile-service:3001
+      - MATCHING_SERVICE_URL=http://matching-service:3002
+      - CHAT_SERVICE_URL=http://chat-service:3003
+      - GATEWAY_TIMEOUT_MS=5000
+      - JWT_SECRET=${JWT_SECRET:-gap-dev-jwt-secret-key}
+    depends_on:
+      - profile-service
+      - matching-service
+      - chat-service
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  profile_data:
+  matching_data:
+  chat_data:
