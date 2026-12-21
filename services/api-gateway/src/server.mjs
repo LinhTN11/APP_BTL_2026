@@ -20,6 +20,39 @@ function getTimeoutMs() {
   return Number(process.env.GATEWAY_TIMEOUT_MS || 5000);
 }
 
+function getJwtSecret() {
+  return process.env.JWT_SECRET || "gap-dev-jwt-secret-key";
+}
+
+function verifyJwtLocal(token) {
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    return { ok: false, status: 401, payload: { error: "INVALID_JWT", message: "JWT không đúng định dạng." } };
+  }
+  const [headerB64, payloadB64, sigB64] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getJwtSecret())
+    .update(`${headerB64}.${payloadB64}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sigB64);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return { ok: false, status: 401, payload: { error: "INVALID_JWT_SIGNATURE", message: "Chữ ký JWT không hợp lệ." } };
+  }
+
+  try {
+    const claims = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!claims.sub || (typeof claims.exp === "number" && claims.exp < nowSec)) {
+      return { ok: false, status: 401, payload: { error: "JWT_EXPIRED", message: "JWT đã hết hạn hoặc thiếu sub." } };
+    }
+    return { ok: true, userId: String(claims.sub) };
+  } catch {
+    return { ok: false, status: 401, payload: { error: "INVALID_JWT_PAYLOAD", message: "Payload JWT không hợp lệ." } };
+  }
+}
+
 function sendJson(res, status, data, requestId) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
@@ -156,7 +189,7 @@ export function createGatewayServer() {
       return sendJson(res, 404, { error: "NOT_FOUND", message: `Gateway không có route ${method} ${pathname}.` }, requestId);
     }
 
-    // Chính sách xác thực tập trung tại Gateway
+    // Chính sách xác thực JWT tập trung tại Gateway
     let authenticatedUserId = null;
     if (target.requireAuth) {
       const authHeader = req.headers.authorization || "";
@@ -164,7 +197,7 @@ export function createGatewayServer() {
       if (!token) {
         return sendJson(res, 401, { error: "UNAUTHORIZED", message: "Thiếu Bearer token." }, requestId);
       }
-      const authResult = await verifyToken(token, requestId);
+      const authResult = verifyJwtLocal(token);
       if (!authResult.ok) {
         return sendJson(res, authResult.status, authResult.payload, requestId);
       }

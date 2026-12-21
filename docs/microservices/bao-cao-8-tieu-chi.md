@@ -67,5 +67,10 @@ Luồng `POST /v1/swipes` (khi cả 2 bên Like nhau tạo Match) trong [service
 
 | Tình huống lỗi | Trước khi xử lý / Khi đang lỗi | Sau khi xử lý / Sau khi khắc phục |
 |---|---|---|
-| **1. Làm chậm `profile-service`** (`delay = 1600ms > timeout = 1000ms` ở bước 3 Saga) | Hệ thống ngắt đúng timeout sau `2` lần retry: tổng thời gian `3524ms`, trả `202 Accepted` với `sagaStatus: "PENDING"` (không treo vô hạn, không mất dữ liệu). | Khi bỏ độ trễ (`delay = 0ms`): API phản hồi `200 OK` trong **`7ms`**, Saga hoàn tất `COMPLETED` (`retryCount: 0`). |
-| **2. Tắt `profile-service`** | Gateway trả `503 AUTH_SERVICE_UNAVAILABLE` trong `2ms`. `interaction-service` thực hiện `2` lần retry rồi trả `503 UPSTREAM_UNAVAILABLE` trong `477ms` (không văng `500` thô). | Khi bật lại `profile-service`: `GET /health` qua Gateway trả `200 OK` (`upstreams: up/up`) trong **`12ms`**. |
+| **1. Làm chậm `profile-service`** (`delay = 1600ms > timeout = 1000ms` ở bước 3 Saga) | Hệ thống ngắt đúng timeout sau `2` lần retry: tổng thời gian `3505ms`, trả `202 Accepted` với `sagaStatus: "PENDING"` (không treo vô hạn, không mất dữ liệu). | Khi bỏ độ trễ (`delay = 0ms`): API phản hồi `200 OK` trong **`9ms`**, luồng bình thường (`retryCount: 0`). |
+| **2. Tắt `profile-service` & Circuit Breaker** | Gateway trả `503 SERVICE_UNAVAILABLE` trong `5ms`. Khi vượt ngưỡng lỗi (`threshold = 2`), Circuit Breaker chuyển sang `OPEN`, từ chối tức thì `503 CIRCUIT_OPEN` trong **`8ms`** (`retryCount: 0`). | Khi bật lại `profile-service` và hết `resetTimeoutMs`: Circuit Breaker chuyển `HALF_OPEN` → `CLOSED`, `GET /health` trả `200 OK` trong **`5ms`**. |
+
+## 9. Các phần điểm cộng đã triển khai (+0,75 / 1,0)
+1. **Xác thực JWT tại API Gateway (+0,25)**: `profile-service` ký token chuẩn JWT (HS256) qua `node:crypto`; `api-gateway` verify trực tiếp chữ ký & hạn dùng (`exp`) tại Gateway (`JWT_SECRET`), từ chối token giả bằng `401 INVALID_JWT_SIGNATURE`.
+2. **Circuit Breaker (+0,25)**: Cài đặt 3 trạng thái `CLOSED` → `OPEN` → `HALF_OPEN` trong [http-client.mjs](../../services/interaction-service/src/http-client.mjs) (không tính lỗi nghiệp vụ `4xx` vào ngưỡng mở mạch) và hiển thị trạng thái mạch tại `GET /health` của `interaction-service`.
+3. **CI chạy test tự động (+0,25)**: Workflow GitHub Actions [.github/workflows/microservices-ci.yml](../../.github/workflows/microservices-ci.yml) tự động chạy `node services/test-microservices.mjs` trên Node 24 khi push/PR.

@@ -1,11 +1,63 @@
 export class ServiceCallError extends Error {
-  constructor(status, code, message, { retryCount = 0, isTimeout = false, details = null } = {}) {
+  constructor(
+    status,
+    code,
+    message,
+    { retryCount = 0, isTimeout = false, circuitState = "CLOSED", details = null } = {}
+  ) {
     super(message);
     this.status = status;
     this.code = code;
     this.retryCount = retryCount;
     this.isTimeout = isTimeout;
+    this.circuitState = circuitState;
     this.details = details;
+  }
+}
+
+const circuit = {
+  state: "CLOSED", // CLOSED | OPEN | HALF_OPEN
+  failureCount: 0,
+  openedAt: 0
+};
+
+function getThreshold() {
+  return Number(process.env.CIRCUIT_FAILURE_THRESHOLD || 3);
+}
+
+function getResetTimeoutMs() {
+  return Number(process.env.CIRCUIT_RESET_TIMEOUT_MS || 10000);
+}
+
+export function getCircuitState() {
+  if (circuit.state === "OPEN" && Date.now() - circuit.openedAt >= getResetTimeoutMs()) {
+    circuit.state = "HALF_OPEN";
+  }
+  return {
+    state: circuit.state,
+    failureCount: circuit.failureCount,
+    threshold: getThreshold(),
+    resetTimeoutMs: getResetTimeoutMs()
+  };
+}
+
+export function resetCircuitBreaker() {
+  circuit.state = "CLOSED";
+  circuit.failureCount = 0;
+  circuit.openedAt = 0;
+}
+
+function recordSuccess() {
+  circuit.state = "CLOSED";
+  circuit.failureCount = 0;
+  circuit.openedAt = 0;
+}
+
+function recordInfraFailure() {
+  circuit.failureCount += 1;
+  if (circuit.state === "HALF_OPEN" || circuit.failureCount >= getThreshold()) {
+    circuit.state = "OPEN";
+    circuit.openedAt = Date.now();
   }
 }
 
@@ -19,6 +71,16 @@ export async function callServiceJson(
     maxRetries = Number(process.env.INTER_SERVICE_MAX_RETRIES || 2)
   } = {}
 ) {
+  const current = getCircuitState();
+  if (current.state === "OPEN") {
+    throw new ServiceCallError(
+      503,
+      "CIRCUIT_OPEN",
+      "Circuit Breaker đang mở (profile-service lỗi liên tiếp), từ chối nhanh để bảo vệ hệ thống.",
+      { retryCount: 0, isTimeout: false, circuitState: "OPEN" }
+    );
+  }
+
   let attempt = 0;
   let lastErr = null;
 
@@ -42,25 +104,26 @@ export async function callServiceJson(
       }
 
       if (response.ok) {
-        return { status: response.status, data: payload, retryCount: attempt };
+        recordSuccess();
+        return { status: response.status, data: payload, retryCount: attempt, circuitState: circuit.state };
       }
 
-      // Lỗi nghiệp vụ 4xx: KHÔNG retry, trả nguyên lỗi nghiệp vụ
+      // Lỗi nghiệp vụ 4xx: KHÔNG retry, KHÔNG tính vào lỗi hạ tầng của Circuit Breaker
       if (response.status >= 400 && response.status < 500) {
+        recordSuccess();
         throw new ServiceCallError(
           response.status,
           payload?.error || "UPSTREAM_BUSINESS_ERROR",
           payload?.message || `Lỗi nghiệp vụ từ service đích (${response.status}).`,
-          { retryCount: attempt, isTimeout: false, details: payload }
+          { retryCount: attempt, isTimeout: false, circuitState: circuit.state, details: payload }
         );
       }
 
-      // Lỗi 5xx từ service đích: có thể retry
       lastErr = new ServiceCallError(
         503,
         "UPSTREAM_UNAVAILABLE",
         payload?.message || `Service đích gặp lỗi hạ tầng (${response.status}).`,
-        { retryCount: attempt, isTimeout: false, details: payload }
+        { retryCount: attempt, isTimeout: false, circuitState: circuit.state, details: payload }
       );
     } catch (err) {
       if (err instanceof ServiceCallError && err.status >= 400 && err.status < 500) {
@@ -74,7 +137,7 @@ export async function callServiceJson(
         isTimeout
           ? `Quá thời gian chờ (${timeoutMs}ms) khi gọi ${url}.`
           : `Không thể kết nối tới ${url}.`,
-        { retryCount: attempt, isTimeout }
+        { retryCount: attempt, isTimeout, circuitState: circuit.state }
       );
     }
 
@@ -87,5 +150,9 @@ export async function callServiceJson(
     attempt += 1;
   }
 
+  recordInfraFailure();
+  if (lastErr) {
+    lastErr.circuitState = circuit.state;
+  }
   throw lastErr;
 }

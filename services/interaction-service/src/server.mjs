@@ -1,7 +1,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import { loadDb, saveDb } from "./store.mjs";
-import { callServiceJson, ServiceCallError } from "./http-client.mjs";
+import { callServiceJson, getCircuitState, ServiceCallError } from "./http-client.mjs";
 
 const PORT = Number(process.env.PORT || 3002);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -52,6 +52,7 @@ export function createInteractionServer() {
           status: "ok",
           service: "interaction-service",
           profileServiceUrl: getProfileServiceUrl(),
+          circuitBreaker: getCircuitState(),
           timestamp: new Date().toISOString()
         });
       }

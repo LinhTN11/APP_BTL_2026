@@ -1,8 +1,10 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), "data");
-const DB_FILE = path.join(DATA_DIR, "profile-db.json");
+function getDbFile() {
+  const dataDir = process.env.DATA_DIR || path.resolve(process.cwd(), "data");
+  return { dataDir, dbFile: path.join(dataDir, "profile-db.json") };
+}
 
 const DEFAULT_DB = {
   users: [],
@@ -11,9 +13,10 @@ const DEFAULT_DB = {
 };
 
 export async function loadDb() {
-  await mkdir(DATA_DIR, { recursive: true });
+  const { dataDir, dbFile } = getDbFile();
+  await mkdir(dataDir, { recursive: true });
   try {
-    const raw = await readFile(DB_FILE, "utf8");
+    const raw = await readFile(dbFile, "utf8");
     const parsed = JSON.parse(raw);
     return {
       users: Array.isArray(parsed.users) ? parsed.users : [],
@@ -21,12 +24,13 @@ export async function loadDb() {
       profiles: Array.isArray(parsed.profiles) ? parsed.profiles : []
     };
   } catch {
-    await writeFile(DB_FILE, JSON.stringify(DEFAULT_DB, null, 2), "utf8");
+    await writeFile(dbFile, JSON.stringify(DEFAULT_DB, null, 2), "utf8");
     return structuredClone(DEFAULT_DB);
   }
 }
 
 export async function saveDb(db) {
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+  const { dataDir, dbFile } = getDbFile();
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(dbFile, JSON.stringify(db, null, 2), "utf8");
 }

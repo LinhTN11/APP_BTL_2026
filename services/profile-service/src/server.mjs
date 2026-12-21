@@ -4,6 +4,28 @@ import { loadDb, saveDb } from "./store.mjs";
 
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || "0.0.0.0";
+const JWT_TTL_SECONDS = Number(process.env.JWT_TTL_SECONDS || 86400);
+
+function getJwtSecret() {
+  return process.env.JWT_SECRET || "gap-dev-jwt-secret-key";
+}
+
+function base64UrlEncode(input) {
+  return Buffer.from(input).toString("base64url");
+}
+
+function signJwt(payload) {
+  const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const nowSec = Math.floor(Date.now() / 1000);
+  const body = base64UrlEncode(
+    JSON.stringify({ ...payload, iat: nowSec, exp: nowSec + JWT_TTL_SECONDS })
+  );
+  const signature = crypto
+    .createHmac("sha256", getJwtSecret())
+    .update(`${header}.${body}`)
+    .digest("base64url");
+  return `${header}.${body}.${signature}`;
+}
 
 function sendJson(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -91,7 +113,7 @@ export function createProfileServer() {
           db.users.push(user);
         }
 
-        const token = `tok_${crypto.randomBytes(16).toString("hex")}`;
+        const token = signJwt({ sub: user.id, email: user.email });
         db.sessions.push({
           token,
           userId: user.id,
@@ -102,6 +124,7 @@ export function createProfileServer() {
         return sendJson(res, 201, {
           userId: user.id,
           email: user.email,
+          tokenType: "Bearer",
           sessionToken: token
         });
       }

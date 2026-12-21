@@ -9,6 +9,7 @@ services:
       - PORT=3001
       - DATA_DIR=/app/data
       - SIMULATE_DELAY_MS=0
+      - JWT_SECRET=${JWT_SECRET:-gap-dev-jwt-secret-key}
     volumes:
       - profile_data:/app/data
     healthcheck:
@@ -29,6 +30,8 @@ services:
       - PROFILE_SERVICE_URL=http://profile-service:3001
       - INTER_SERVICE_TIMEOUT_MS=2000
       - INTER_SERVICE_MAX_RETRIES=2
+      - CIRCUIT_FAILURE_THRESHOLD=3
+      - CIRCUIT_RESET_TIMEOUT_MS=10000
     volumes:
       - interaction_data:/app/data
     depends_on:
@@ -50,6 +53,7 @@ services:
       - PROFILE_SERVICE_URL=http://profile-service:3001
       - INTERACTION_SERVICE_URL=http://interaction-service:3002
       - GATEWAY_TIMEOUT_MS=5000
+      - JWT_SECRET=${JWT_SECRET:-gap-dev-jwt-secret-key}
     depends_on:
       - profile-service
       - interaction-service

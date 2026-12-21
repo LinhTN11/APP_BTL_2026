@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createProfileServer } from "./profile-service/src/server.mjs";
 import { createInteractionServer } from "./interaction-service/src/server.mjs";
+import { resetCircuitBreaker } from "./interaction-service/src/http-client.mjs";
 import { createGatewayServer } from "./api-gateway/src/server.mjs";
 
 async function startServer(server, port = 0) {
@@ -30,7 +31,10 @@ async function run() {
   process.env.DATA_DIR = tmpDir;
   process.env.INTER_SERVICE_TIMEOUT_MS = "1000";
   process.env.INTER_SERVICE_MAX_RETRIES = "2";
+  process.env.CIRCUIT_FAILURE_THRESHOLD = "2";
+  process.env.CIRCUIT_RESET_TIMEOUT_MS = "500";
   process.env.GATEWAY_TIMEOUT_MS = "3000";
+  resetCircuitBreaker();
 
   let profileServer = createProfileServer();
   let profileUrl = await startServer(profileServer);
@@ -71,6 +75,15 @@ async function run() {
     const tokenC = authC.body.sessionToken;
     const userA = authA.body.userId;
     const userB = authB.body.userId;
+
+    // Kiểm tra JWT: token giả phải bị API Gateway từ chối 401 ngay lập tức
+    assert.equal(tokenA.split(".").length, 3, "Session token phải là JWT 3 phần");
+    const badJwtRes = await timedFetch(`${gwUrl}/v1/profiles/me`, {
+      headers: { Authorization: "Bearer header.payload.fakesig" }
+    });
+    assert.equal(badJwtRes.status, 401);
+    assert.equal(badJwtRes.body.error, "INVALID_JWT_SIGNATURE");
+    console.log("JWT Gatekeeper OK: từ chối chữ ký giả 401");
 
     // Quy tắc nghiệp vụ 422 (< 18 tuổi)
     const underage = await timedFetch(`${gwUrl}/v1/profiles/me`, {
@@ -192,7 +205,7 @@ async function run() {
       durationMs: normalRes.durationMs
     });
 
-    console.log("\n=== 3. THỬ NGHIỆM LỖI TÌNH HUỐNG 2: TẮT PROFILE-SERVICE ===");
+    console.log("\n=== 3. THỬ NGHIỆM LỖI TÌNH HUỐNG 2: TẮT PROFILE-SERVICE & CIRCUIT BREAKER ===");
     await stopServer(profileServer);
     const downGwRes = await timedFetch(`${gwUrl}/v1/profiles/me`, {
       headers: { Authorization: `Bearer ${tokenA}` }
@@ -204,26 +217,50 @@ async function run() {
     });
     assert.equal(downGwRes.status, 503);
 
-    // Gọi trực tiếp interaction-service để đo retry khi profile-service tắt
-    const downInterRes = await timedFetch(`${interactionUrl}/v1/swipes`, {
+    // Gọi lần 1 & 2 qua Gateway -> interaction-service retry rồi tăng failureCount -> mở Circuit Breaker
+    const downInter1 = await timedFetch(`${gwUrl}/v1/swipes`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-user-id": userA },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenA}` },
       body: JSON.stringify({ targetUserId: userB, action: "like" })
     });
-    console.log("Khi tắt profile-service (interaction-service gọi sang + retry):", {
-      status: downInterRes.status,
-      durationMs: downInterRes.durationMs,
-      error: downInterRes.body.error,
-      retryCount: downInterRes.body.retryCount
+    const downInter2 = await timedFetch(`${gwUrl}/v1/swipes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ targetUserId: userB, action: "like" })
     });
-    assert.equal(downInterRes.status, 503);
+    assert.equal(downInter1.status, 503);
+    assert.equal(downInter2.status, 503);
 
-    // Bật lại profile-service trên đúng port cũ để kiểm tra phục hồi
+    // Lần 3: Circuit Breaker đã OPEN -> từ chối tức thì (CIRCUIT_OPEN, không retry)
+    const circuitOpenRes = await timedFetch(`${gwUrl}/v1/swipes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ targetUserId: userB, action: "like" })
+    });
+    console.log("Khi Circuit Breaker OPEN:", {
+      status: circuitOpenRes.status,
+      durationMs: circuitOpenRes.durationMs,
+      error: circuitOpenRes.body.error,
+      retryCount: circuitOpenRes.body.retryCount
+    });
+    assert.equal(circuitOpenRes.status, 503);
+    assert.equal(circuitOpenRes.body.error, "CIRCUIT_OPEN");
+
+    // Bật lại profile-service và đợi hết resetTimeoutMs (500ms) -> HALF_OPEN -> CLOSED
     const port = Number(new URL(profileUrl).port);
     profileServer = createProfileServer();
     await startServer(profileServer, port);
+    await new Promise((r) => setTimeout(r, 550));
+
+    const recoverSwipe = await timedFetch(`${gwUrl}/v1/swipes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ targetUserId: userB, action: "pass" })
+    });
+    assert.equal(recoverSwipe.status, 201);
+
     const recovered = await timedFetch(`${gwUrl}/health`);
-    console.log("Sau khi bật lại profile-service:", {
+    console.log("Sau khi bật lại profile-service (Circuit Breaker CLOSED):", {
       status: recovered.status,
       durationMs: recovered.durationMs,
       body: recovered.body
