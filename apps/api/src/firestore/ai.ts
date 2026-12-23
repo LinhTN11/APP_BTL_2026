@@ -96,7 +96,18 @@ async function invokeAi(
   demoBuilder: () => string
 ): Promise<{ content: string; model: string; mode: "real" | "demo" }> {
   if (ctx.aiProvider) {
-    return ctx.aiProvider.complete(request);
+    try {
+      return await ctx.aiProvider.complete(request);
+    } catch (error) {
+      if (ctx.config.demoMode) {
+        return {
+          content: demoBuilder(),
+          model: "demo-template",
+          mode: "demo",
+        };
+      }
+      throw error;
+    }
   }
   if (ctx.config.demoMode) {
     return {

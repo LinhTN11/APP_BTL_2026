@@ -32,7 +32,7 @@ export interface OpenRouterConfig {
   timeoutMs?: number;
 }
 
-const RETRYABLE_STATUSES = new Set([404, 429, 502, 503]);
+const RETRYABLE_STATUSES = new Set([401, 404, 429, 502, 503]);
 const EXTRA_FREE_FALLBACKS = [
   "meta-llama/llama-3.2-3b-instruct:free",
   "google/gemma-3-4b-it:free",
@@ -92,13 +92,16 @@ async function callOpenRouter(
 
   let data: any;
   try {
-    data = await response.json();
+    const rawText = (await response.text()).trim();
+    data = JSON.parse(rawText);
   } catch {
-    throw new ApiError(
+    const err: any = new ApiError(
       503,
       "AI_PROVIDER_UNAVAILABLE",
       "Phản hồi từ nhà cung cấp AI không hợp lệ"
     );
+    err.invalidJson = true;
+    throw err;
   }
   const message = data?.choices?.[0]?.message;
   const rawContent =
@@ -149,6 +152,7 @@ export function createOpenRouterProvider(config: OpenRouterConfig): AiProvider {
             error instanceof ApiError &&
             (RETRYABLE_STATUSES.has((error as any).upstreamStatus) ||
               (error as any).emptyContent === true ||
+              (error as any).invalidJson === true ||
               error.code === "AI_TIMEOUT");
           if (!retryable) {
             throw error;
