@@ -393,4 +393,80 @@ export function registerFirestoreDatePlans(
       return reply.send(`${lines.join("\r\n")}\r\n`);
     }
   );
+
+  // F23: Post-date private review (S40)
+  app.get<{ Params: { id: string } }>(
+    "/v1/date-plans/:id/reviews/me",
+    async (req) => {
+      const plan = (await ctx.ref("datePlans", req.params.id).get()).data();
+      if (!plan || !plan.memberIds?.includes(req.actor)) {
+        fail(404, "NOT_FOUND", "Không tìm thấy lịch hẹn");
+      }
+      const doc = (
+        await ctx.ref("dateReviews", `${req.params.id}_${req.actor}`).get()
+      ).data();
+      return { data: doc ?? null };
+    }
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/v1/date-plans/:id/reviews",
+    {
+      schema: {
+        body: object(
+          {
+            punctual: { type: "boolean" },
+            accuratePhotos: { type: "boolean" },
+            respectful: { type: "boolean" },
+            note: str(400),
+          },
+          ["punctual", "accuratePhotos", "respectful"]
+        ),
+      },
+    },
+    async (req) => {
+      const body = req.body as {
+        punctual: boolean;
+        accuratePhotos: boolean;
+        respectful: boolean;
+        note?: string;
+      };
+      const saved = await ctx.db.runTransaction(async (tx) => {
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const plan = (await tx.get(ctx.ref("datePlans", req.params.id))).data();
+        if (!plan || !plan.memberIds?.includes(req.actor)) {
+          return fail(404, "NOT_FOUND", "Không tìm thấy lịch hẹn");
+        }
+        if (plan.status !== "accepted") {
+          fail(
+            422,
+            "INVALID_STATE_TRANSITION",
+            "Chỉ có thể đánh giá sau khi lịch hẹn đã được chấp nhận"
+          );
+        }
+        const docId = `${req.params.id}_${req.actor}`;
+        const ref = ctx.ref("dateReviews", docId);
+        const existing = (await tx.get(ref)).data();
+        if (existing) {
+          fail(409, "ALREADY_REVIEWED", "Bạn đã đánh giá buổi hẹn này rồi");
+        }
+        const targetUserId =
+          plan.memberIds.find((id: string) => id !== req.actor) ?? req.actor;
+        const record = {
+          id: uid(),
+          datePlanId: req.params.id,
+          reviewerId: req.actor,
+          targetUserId,
+          punctual: body.punctual,
+          accuratePhotos: body.accuratePhotos,
+          respectful: body.respectful,
+          note: body.note?.trim() || null,
+          createdAt: ctx.date(),
+        };
+        tx.create(ref, record);
+        return record;
+      });
+      return { data: saved };
+    }
+  );
 }

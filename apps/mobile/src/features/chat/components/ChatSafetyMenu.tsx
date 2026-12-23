@@ -11,12 +11,14 @@ export function ChatSafetyMenu({
   match,
   disabled,
   onShareLocation,
+  onReload,
   onEnded,
 }: {
   api: Api;
   match: Match;
   disabled: boolean;
   onShareLocation: () => void;
+  onReload?: () => void;
   onEnded: () => void;
 }) {
   const p = React.useContext(Palette);
@@ -41,6 +43,14 @@ export function ChatSafetyMenu({
         disabled={disabled}
         onPress={onShareLocation}
       />
+      {onReload && (
+        <Button
+          pill
+          label="Tải lại tin nhắn"
+          disabled={disabled}
+          onPress={onReload}
+        />
+      )}
       <SafetyActions
         api={api}
         targetId={match.otherUser.id}

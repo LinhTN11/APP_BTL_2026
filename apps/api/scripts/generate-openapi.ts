@@ -14,7 +14,10 @@ import { firebaseExchangeSchema } from "../src/firestore/firebase-auth.js";
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const array = (items: any) => ({ type: "array", items });
 const date = { type: "string", format: "date-time" };
-const user = object({ id: uuid, displayName: str(80) });
+const user = object(
+  { id: uuid, displayName: str(80), avatarUrl: { type: ["string", "null"] } },
+  ["id", "displayName"]
+);
 const media = object({
   id: uuid,
   kind: enumString(["image"]),
@@ -28,6 +31,10 @@ const profileProps = {
   gender: profilePatch.properties.gender,
   bio: { type: "string" },
   datingGoal: profilePatch.properties.datingGoal,
+  visibility: enumString(["public", "hidden"]),
+  incognito: { type: "boolean" },
+  distanceKm: { type: ["number", "null"] },
+  reputationBadges: array(str(60)),
   interests: array(str(40)),
   // PATCH accepts per-field null to clear; profile responses omit cleared keys.
   lifestyle: object(
@@ -39,24 +46,35 @@ const profileProps = {
     []
   ),
   advanced: profilePatch.properties.advanced,
-  personality: { type: "null" },
-  mood: { type: "null" },
+  personality: { anyOf: [{ type: "object" }, { type: "null" }] },
+  mood: { anyOf: [{ type: "object" }, { type: "null" }] },
+  music: { anyOf: [{ type: "object" }, { type: "null" }] },
+  likeGate: { anyOf: [{ type: "object" }, { type: "null" }] },
   media: array(ref("Media")),
   verification: object({
     status: str(),
     mode: enumString(["demo", "real", "unavailable"]),
   }),
 };
+const requiredPublicProfileFields = [
+  "userId",
+  "displayName",
+  "age",
+  "gender",
+  "bio",
+  "datingGoal",
+  "interests",
+  "lifestyle",
+  "media",
+  "verification",
+];
 const schemas: Record<string, any> = {
   User: user,
   Media: media,
-  PublicProfile: object(
-    profileProps,
-    Object.keys(profileProps)
-  ),
+  PublicProfile: object(profileProps, requiredPublicProfileFields),
   Profile: object(
     { ...profileProps, dateOfBirth: { type: "string", format: "date" } },
-    Object.keys(profileProps)
+    requiredPublicProfileFields
   ),
   Session: object({ token: str(100), expiresAt: date, user: ref("User") }),
   FirebaseExchange: {
@@ -80,19 +98,24 @@ const schemas: Record<string, any> = {
     google: ref("GoogleSignInConfig"),
   }),
   Preferences: object(preferencesPatch.properties),
-  Match: object({
-    id: uuid,
-    otherUser: ref("User"),
-    status: enumString(["active", "ended"]),
-    createdAt: date,
-  }),
+  Match: object(
+    {
+      id: uuid,
+      otherUser: ref("User"),
+      status: enumString(["active", "ended"]),
+      createdAt: date,
+      lastMessage: { anyOf: [ref("Message"), { type: "null" }] },
+      hasUnread: { type: "boolean" },
+    },
+    ["id", "otherUser", "status", "createdAt"]
+  ),
   Message: object(
     {
       id: uuid,
       matchId: uuid,
       senderId: uuid,
       clientMessageId: uuid,
-      kind: enumString(["text", "gif", "sticker", "location"]),
+      kind: enumString(["text", "gif", "sticker", "location", "image"]),
       text: str(2000),
       payload: { type: "object" },
       createdAt: date,
@@ -265,19 +288,52 @@ function route(
 
 function tagFor(path: string) {
   if (path === "/health" || path === "/v1/capabilities") return "Hệ thống";
-  if (path.startsWith("/v1/demo/")) return "Tài khoản thử nghiệm";
+  if (path.startsWith("/v1/demo/accounts") || path.startsWith("/v1/demo/sessions")) return "Tài khoản thử nghiệm";
   if (path.startsWith("/v1/auth/otp/")) return "Tài khoản thử nghiệm";
   if (path === "/v1/me") return "Xác thực";
   if (path.startsWith("/v1/auth/")) return "Xác thực";
-  if (path === "/v1/plans" || path.startsWith("/v1/demo/purchases") || path === "/v1/me/entitlements" || path === "/v1/me/curated-picks" || path === "/v1/me/sent-likes" || path === "/v1/super-likes") return "Gói và quyền lợi";
+  if (
+    path === "/v1/plans" ||
+    path.startsWith("/v1/demo/purchases") ||
+    path === "/v1/demo/wallet/reset" ||
+    path === "/v1/me/entitlements" ||
+    path === "/v1/me/curated-picks" ||
+    path === "/v1/me/sent-likes" ||
+    path === "/v1/me/boost" ||
+    path === "/v1/super-likes" ||
+    path === "/v1/swipes/rewind"
+  ) {
+    return "Gói và quyền lợi";
+  }
   if (path.startsWith("/v1/date-plans") || path === "/v1/me/calendar/status") return "Lịch hẹn";
+  if (path.startsWith("/v1/venues")) return "Địa điểm hẹn hò";
+  if (
+    path.startsWith("/v1/personality") ||
+    path.startsWith("/v1/me/personality") ||
+    path.startsWith("/v1/me/music") ||
+    path.startsWith("/v1/music/") ||
+    path.startsWith("/v1/me/like-gate") ||
+    path.startsWith("/v1/me/mood")
+  ) {
+    return "Cá nhân hóa";
+  }
   if (path.startsWith("/v1/ai/")) return "Trợ lý AI";
+  if (path.includes("/matches/") && path.endsWith("/media")) return "Trò chuyện";
   if (path.includes("verification") || path.includes("/media")) return "Hồ sơ và ảnh";
   if (path.includes("profile") || path.includes("preferences")) return "Hồ sơ và khám phá";
-  if (path.includes("location") || path === "/v1/discovery") return "Vị trí và khám phá";
-  if (path.includes("messages") || path.endsWith("/read") || path.includes("/chat/")) return "Trò chuyện";
+  if (path.includes("location") || path === "/v1/discovery" || path === "/v1/explore/topics") return "Vị trí và khám phá";
+  if (path.includes("messages") || path.endsWith("/read") || path.includes("/chat/") || path.endsWith("/game")) return "Trò chuyện";
   if (path.includes("swipes") || path.includes("matches")) return "Tương tác và Match";
-  if (path.includes("blocks") || path.includes("reports") || path.startsWith("/v1/safety/")) return "An toàn";
+  if (
+    path.includes("blocks") ||
+    path.includes("reports") ||
+    path.startsWith("/v1/safety/") ||
+    path.startsWith("/v1/me/safety-keywords") ||
+    path === "/v1/me/account-status" ||
+    path === "/v1/me/appeals"
+  ) {
+    return "An toàn";
+  }
   return "API";
 }
 
@@ -803,10 +859,69 @@ route(
 route(
   "get",
   "/v1/chat/catalog",
-  "Đọc catalog GIF/sticker thử nghiệm",
-  object({ gifs: array(str()), stickers: array(str()) }),
+  "Đọc catalog GIF động / Sticker (Google Noto Emoji miễn phí)",
+  object({
+    provider: str(80),
+    gifs: array(object({ id: str(80), label: str(120), previewUrl: str(400), lottieUrl: str(400) }, ["id", "label", "previewUrl"])),
+    stickers: array(object({ id: str(80), label: str(120), previewUrl: str(400) }, ["id", "label", "previewUrl"])),
+  }),
   undefined,
-  { errors: [503], description: "Catalog hư cấu chỉ trong emulator/demo; cloud trả 503 vì chưa cấu hình provider GIF/sticker thật." }
+  { errors: [503], description: "Trả catalog sticker và GIF động từ Google Noto Animated Emoji; hỗ trợ tìm theo query `q`." }
+);
+route(
+  "post",
+  "/v1/matches/{id}/media",
+  "Tải ảnh trong cuộc trò chuyện của Match đang hoạt động",
+  ref("Media"),
+  file,
+  {
+    multipart: true,
+    errors: [403, 404, 413, 422],
+    description: "Chỉ thành viên Match đang hoạt động được tải ảnh (JPEG/PNG/WebP ≤ 10MB). Quyền xem ảnh bị thu hồi ngay khi Unmatch hoặc Block.",
+  }
+);
+route(
+  "post",
+  "/v1/matches/{id}/messages/{messageId}/flag-media",
+  "Đánh dấu một ảnh trong cuộc trò chuyện là nội dung nhạy cảm (F21)",
+  ref("Message"),
+  undefined,
+  {
+    errors: [403, 404],
+    description: "Thành viên Match đang hoạt động có thể gắn cờ nhạy cảm cho tin nhắn ảnh để tự động làm mờ và đánh dấu kiểm duyệt.",
+  }
+);
+route(
+  "get",
+  "/v1/matches/{id}/game",
+  "Đọc trạng thái game phá băng 20 câu của Match",
+  object({
+    matchId: uuid,
+    status: enumString(["idle", "active", "completed"]),
+    currentQuestion: { anyOf: [{ type: "object" }, { type: "null" }] },
+    rounds: array({ type: "object" }),
+  }, ["matchId", "status"]),
+  undefined,
+  { errors: [403, 404] }
+);
+route(
+  "post",
+  "/v1/matches/{id}/game",
+  "Bắt đầu hoặc trả lời một vòng game phá băng trong Match",
+  object({
+    matchId: uuid,
+    status: enumString(["idle", "active", "completed"]),
+    rounds: array({ type: "object" }),
+  }, ["matchId", "status"]),
+  object(
+    {
+      action: enumString(["start", "answer", "next"]),
+      questionId: str(80),
+      answer: str(300),
+    },
+    ["action"]
+  ),
+  { errors: [403, 404, 422] }
 );
 route(
   "post",
@@ -976,6 +1091,57 @@ route(
   undefined,
   { errors: [404] }
 );
+route(
+  "get",
+  "/v1/me/safety-keywords",
+  "Lấy danh sách từ khóa cấm cá nhân để ẩn nội dung tin nhắn không mong muốn",
+  array(object({ id: uuid, keyword: str(80), createdAt: date })),
+  undefined,
+  { errors: [] }
+);
+route(
+  "post",
+  "/v1/me/safety-keywords",
+  "Thêm từ khóa cấm cá nhân",
+  object({ id: uuid, keyword: str(80), createdAt: date }),
+  object({ keyword: str(80) }),
+  { errors: [409, 422] }
+);
+route(
+  "delete",
+  "/v1/me/safety-keywords/{id}",
+  "Xóa một từ khóa cấm cá nhân",
+  object({ deleted: { const: true } }),
+  undefined,
+  { errors: [404] }
+);
+route(
+  "get",
+  "/v1/me/account-status",
+  "Kiểm tra trạng thái tài khoản và danh sách khiếu nại gần đây",
+  object({
+    status: enumString(["active", "restricted", "disabled"]),
+    restrictedReason: { type: ["string", "null"] },
+    appeals: array(
+      object({
+        id: uuid,
+        reason: str(1000),
+        status: str(40),
+        createdAt: date,
+      })
+    ),
+  }),
+  undefined,
+  { description: "Tài khoản ở trạng thái `restricted` vẫn gọi được route này để xem lý do và gửi khiếu nại." }
+);
+route(
+  "post",
+  "/v1/me/appeals",
+  "Gửi khiếu nại khi tài khoản bị hạn chế",
+  object({ id: uuid, status: str(40), createdAt: date }),
+  object({ reason: str(1000) }),
+  { errors: [409, 422] }
+);
 
 const planFeaturesSchema = object({
   advancedFilters: { type: "boolean" },
@@ -1017,10 +1183,12 @@ route(
 route(
   "post",
   "/v1/demo/purchases",
-  "Mua gói mô phỏng trong chế độ demo/emulator (không thu tiền thật)",
+  "Mua gói Plus/Gold từ số dư ví nội bộ trên app (mặc định 500.000đ, không thu tiền thật)",
   object({
     purchaseId: uuid,
     plan: enumString(["plus", "gold"]),
+    priceVnd: { type: "integer" },
+    walletBalanceVnd: { type: "integer" },
     mode: { const: "demo", type: "string" },
     expiresAt: date,
     features: planFeaturesSchema,
@@ -1029,7 +1197,7 @@ route(
     plan: enumString(["plus", "gold"]),
     clientPurchaseId: uuid,
   }),
-  { errors: [409, 503] }
+  { errors: [409, 422] }
 );
 route(
   "get",
@@ -1071,6 +1239,44 @@ route(
   ),
   undefined,
   { page: true, errors: [403] }
+);
+route(
+  "get",
+  "/v1/me/boost",
+  "Kiểm tra trạng thái Boost ưu tiên hiển thị hiện tại",
+  object({
+    active: { type: "boolean" },
+    expiresAt: { type: ["string", "null"], format: "date-time" },
+    mode: enumString(["real", "demo"]),
+  })
+);
+route(
+  "post",
+  "/v1/me/boost",
+  "Kích hoạt Boost hồ sơ trong 30 phút (yêu cầu gói Plus/Gold)",
+  object({
+    active: { type: "boolean" },
+    expiresAt: date,
+    mode: enumString(["real", "demo"]),
+  }),
+  undefined,
+  { errors: [403, 429] }
+);
+route(
+  "post",
+  "/v1/swipes/rewind",
+  "Hoàn tác lượt Pass gần nhất (yêu cầu gói Plus/Gold)",
+  object({ rewound: { const: true }, targetUserId: uuid }),
+  undefined,
+  { errors: [403, 404] }
+);
+route(
+  "post",
+  "/v1/demo/wallet/reset",
+  "Đặt lại số dư ví nội bộ trên app về mặc định 500.000đ",
+  object({ walletBalanceVnd: { type: "integer" }, mode: { const: "demo", type: "string" } }),
+  undefined,
+  { errors: [] }
 );
 
 const datePlanSchema = object({
@@ -1176,6 +1382,225 @@ paths["/v1/date-plans/{id}/calendar.ics"].get.responses["200"] = {
     "text/calendar": { schema: { type: "string" } },
   },
 };
+const dateReviewSchema = object(
+  {
+    id: uuid,
+    datePlanId: uuid,
+    rating: { type: "integer", minimum: 1, maximum: 5 },
+    punctual: { type: "boolean" },
+    accuratePhotos: { type: "boolean" },
+    respectful: { type: "boolean" },
+    comment: { type: ["string", "null"] },
+    createdAt: date,
+  },
+  ["id", "datePlanId", "rating", "punctual", "accuratePhotos", "respectful", "createdAt"]
+);
+route(
+  "get",
+  "/v1/date-plans/{id}/reviews/me",
+  "Đọc đánh giá sau buổi hẹn của chính mình cho lịch hẹn này",
+  { anyOf: [dateReviewSchema, { type: "null" }] },
+  undefined,
+  { errors: [403, 404] }
+);
+route(
+  "post",
+  "/v1/date-plans/{id}/reviews",
+  "Gửi đánh giá riêng tư sau buổi hẹn (dùng tổng hợp huy hiệu uy tín sau ngưỡng ≥3 người)",
+  dateReviewSchema,
+  object(
+    {
+      rating: { type: "integer", minimum: 1, maximum: 5 },
+      punctual: { type: "boolean" },
+      accuratePhotos: { type: "boolean" },
+      respectful: { type: "boolean" },
+      comment: str(500),
+    },
+    ["rating", "punctual", "accuratePhotos", "respectful"]
+  ),
+  { errors: [403, 404, 409, 422] }
+);
+
+route(
+  "get",
+  "/v1/explore/topics",
+  "Lấy danh sách chủ đề và Vibe cho màn Khám phá",
+  object({
+    topics: array(object({ id: str(60), label: str(120) })),
+    vibes: array(object({ id: str(60), label: str(120) })),
+  })
+);
+const venueSchema = object(
+  {
+    id: str(80),
+    name: str(160),
+    category: str(40),
+    area: str(120),
+    address: str(240),
+    priceRange: str(40),
+    description: str(500),
+    vibeTags: array(str(60)),
+    latitude: { type: "number" },
+    longitude: { type: "number" },
+    distanceKm: { type: ["number", "null"] },
+    reviewCount: { type: "integer" },
+    avgRating: { type: ["number", "null"] },
+  },
+  ["id", "name", "category", "area", "address", "priceRange", "description", "vibeTags", "reviewCount"]
+);
+route(
+  "get",
+  "/v1/venues",
+  "Lấy danh sách địa điểm hẹn hò gợi ý (tính khoảng cách gần đúng hoặc điểm trung gian khi có GPS consent)",
+  array(venueSchema),
+  undefined,
+  { description: "Hỗ trợ query `category`, `q` và `matchId` để tính khoảng cách theo điểm giữa với người đã Match mà không tiết lộ tọa độ." }
+);
+route(
+  "get",
+  "/v1/venues/{id}",
+  "Đọc chi tiết một địa điểm hẹn hò",
+  venueSchema,
+  undefined,
+  { errors: [404] }
+);
+route(
+  "get",
+  "/v1/venues/{id}/reviews",
+  "Đọc danh sách đánh giá cộng đồng của một địa điểm",
+  array(
+    object({
+      id: uuid,
+      venueId: str(80),
+      authorName: str(80),
+      rating: { type: "integer" },
+      comment: str(500),
+      createdAt: date,
+    })
+  ),
+  undefined,
+  { errors: [404] }
+);
+route(
+  "post",
+  "/v1/venues/{id}/reviews",
+  "Gửi đánh giá cho một địa điểm hẹn hò",
+  object({
+    id: uuid,
+    venueId: str(80),
+    rating: { type: "integer" },
+    comment: str(500),
+    createdAt: date,
+  }),
+  object({ rating: { type: "integer", minimum: 1, maximum: 5 }, comment: str(500) }, ["rating"]),
+  { errors: [404, 422] }
+);
+
+route(
+  "get",
+  "/v1/personality/quiz",
+  "Đọc bộ 28 câu hỏi trắc nghiệm tính cách MBTI",
+  object({
+    questions: array(
+      object({
+        id: str(40),
+        dimension: str(10),
+        prompt: str(300),
+        optionA: str(160),
+        optionB: str(160),
+      })
+    ),
+  })
+);
+route(
+  "post",
+  "/v1/me/personality",
+  "Nộp kết quả trắc nghiệm MBTI và lưu vào hồ sơ",
+  object({ type: str(10), title: str(120), summary: str(500), visible: { type: "boolean" } }),
+  object({ answers: { type: "object" }, visible: { type: "boolean" } }, ["answers"]),
+  { errors: [422] }
+);
+route(
+  "patch",
+  "/v1/me/personality",
+  "Bật/tắt hiển thị kết quả MBTI trên hồ sơ công khai",
+  object({ type: str(10), visible: { type: "boolean" } }),
+  object({ visible: { type: "boolean" } }),
+  { errors: [404] }
+);
+route(
+  "delete",
+  "/v1/me/personality",
+  "Xóa kết quả MBTI khỏi hồ sơ",
+  object({ deleted: { const: true } })
+);
+route(
+  "get",
+  "/v1/me/music",
+  "Đọc gu âm nhạc đã lưu trên hồ sơ",
+  object({ artists: array(str(80)), genres: array(str(60)), favoriteTrack: { type: ["string", "null"] } })
+);
+route(
+  "put",
+  "/v1/me/music",
+  "Cập nhật gu âm nhạc của mình",
+  object({ artists: array(str(80)), genres: array(str(60)), favoriteTrack: { type: ["string", "null"] } }),
+  object({ artists: array(str(80)), genres: array(str(60)), favoriteTrack: { type: ["string", "null"] } }, ["artists", "genres"])
+);
+route(
+  "delete",
+  "/v1/me/music",
+  "Xóa gu âm nhạc khỏi hồ sơ",
+  object({ deleted: { const: true } })
+);
+route(
+  "get",
+  "/v1/music/spotify/search",
+  "Tìm nghệ sĩ/bài hát qua Spotify (hoặc trả chế độ không khả dụng nếu chưa cấu hình)",
+  object({ mode: enumString(["real", "demo", "unavailable"]), items: array({ type: "object" }) }),
+  undefined,
+  { errors: [503] }
+);
+route(
+  "post",
+  "/v1/me/music/import-spotify",
+  "Nhập gu âm nhạc từ Spotify theo consent",
+  object({ artists: array(str(80)), genres: array(str(60)) }),
+  object({ consent: { type: "boolean", const: true } }),
+  { errors: [503] }
+);
+route(
+  "get",
+  "/v1/me/like-gate",
+  "Đọc câu hỏi trước khi thích (Like Gate) của mình",
+  { anyOf: [object({ question: str(200), enabled: { type: "boolean" } }), { type: "null" }] }
+);
+route(
+  "put",
+  "/v1/me/like-gate",
+  "Thiết lập câu hỏi bắt buộc trả lời trước khi thích hồ sơ",
+  object({ question: str(200), enabled: { type: "boolean" } }),
+  object({ question: str(200), enabled: { type: "boolean" } }, ["question"])
+);
+route(
+  "delete",
+  "/v1/me/like-gate",
+  "Tắt và xóa câu hỏi trước khi thích",
+  object({ deleted: { const: true } })
+);
+route(
+  "put",
+  "/v1/me/mood",
+  "Đặt trạng thái tâm trạng hiển thị trong 24 giờ",
+  object({ code: str(40), label: str(120), expiresAt: date }),
+  object({ code: str(40), customLabel: str(120) }, ["code"])
+);
+route(
+  "delete",
+  "/v1/me/mood",
+  "Xóa trạng thái tâm trạng hiện tại",
+  object({ deleted: { const: true } })
+);
 
 route(
   "post",
@@ -1320,9 +1745,11 @@ const spec = {
     { name: "Vị trí và khám phá", description: "Consent vị trí riêng và trang discovery." },
     { name: "Tương tác và Match", description: "Swipe và vòng đời Match." },
     { name: "Trò chuyện", description: "Tin nhắn REST và catalog thử nghiệm." },
-    { name: "An toàn", description: "Block, chặn danh bạ, tiếp nhận report, tài nguyên và kiểm tra nội dung an toàn." },
-    { name: "Gói và quyền lợi", description: "Danh mục gói Plus/Gold, entitlement, curated picks, Super Like và Like đã gửi." },
-    { name: "Lịch hẹn", description: "Đặt lịch hẹn trong chat và xuất tệp .ics." },
+    { name: "An toàn", description: "Block, chặn danh bạ, từ khóa cấm, tiếp nhận report, khiếu nại, tài nguyên và kiểm tra nội dung an toàn." },
+    { name: "Gói và quyền lợi", description: "Danh mục gói Plus/Gold, entitlement, Boost, Rewind, curated picks, Super Like và Like đã gửi." },
+    { name: "Lịch hẹn", description: "Đặt lịch hẹn trong chat, xuất tệp .ics và đánh giá sau buổi hẹn." },
+    { name: "Địa điểm hẹn hò", description: "Gợi ý địa điểm hẹn hò, tính khoảng cách trung gian và đánh giá cộng đồng." },
+    { name: "Cá nhân hóa", description: "Trắc nghiệm MBTI, gu âm nhạc, tâm trạng 24h và câu hỏi trước khi thích." },
     { name: "Trợ lý AI", description: "Gợi ý mở lời, trợ lý chat, phòng luyện tập giả lập và thống kê unmatch qua OpenRouter." },
   ],
   security: [{ bearerAuth: [] }],

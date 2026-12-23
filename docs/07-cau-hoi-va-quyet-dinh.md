@@ -52,7 +52,7 @@ App dùng Firebase JS SDK modular chính thức, transient inMemoryPersistence, 
 |---|---|---|---|---|
 | Q01 | **Đã giải đáp về deadline và nhân sự:** 1 BE xong ngày 01/11/2026, 1 FE làm một ngày riêng. Còn thiếu số giờ thực tế có thể làm hôm nay | Không quy đổi một ngày thành cam kết 37 tích hợp; dùng kế hoạch core và điểm cắt giờ | Lập lịch giờ nếu cần | D08 |
 | Q02 | Giảng viên yêu cầu đủ 3 phần hay chấm chủ yếu Phần 1? Phải có tích hợp thật nào? | Core end-to-end trước, mọi chức năng còn lại giữ roadmap; adapter demo có nhãn | Cam kết scope và tiêu chí nộp | F01–F37 |
-| Q03 | **Đã giải đáp: Android chính.** Chỉ cần bổ sung mẫu máy/Android version nếu có để kiểm hiệu ứng và quyền thiết bị | Android thật hoặc emulator là tiêu chí demo; kiểm native iOS riêng sau nếu có nhu cầu | QA thiết bị | D07 |
+| Q03 | **Đã giải đáp: Android chính; thiết bị test thật mặc định là Xiaomi 13 (`2211133C`, Android 16 / API 36, `arm64-v8a`) theo D28.** | Android thật (Xiaomi 13) là tiêu chí demo và test mặc định; kiểm native iOS riêng sau nếu có nhu cầu | QA thiết bị | D07, D28 |
 | Q04 | **Project/credential đã cấu hình theo D13.** Indexes READY và cloud A/B/C smoke đã có evidence; không tái sử dụng project WebGI hay dữ liệu khác | Firestore là DB chính; emulator chỉ là lane test; thiếu cloud config fail có hướng dẫn | A/B/C cloud smoke và handoff evidence | D02, D12, D13 |
 | Q05 | Chỉ 18+ và dùng dữ liệu mẫu được không? Có yêu cầu bảo mật/điều khoản riêng của trường không? | 18+, fixture có quyền dùng, không dữ liệu nhạy cảm thật trong demo | Auth/onboarding | F01, F06 |
 | Q06 | Còn thiếu bằng chứng Google sign-in bằng tài khoản thật trên thiết bị | Cấu hình Firebase Web/Android, OAuth client/package/SHA-1 debug và bật provider đã được xác nhận ngày 02/11 theo D17; không cần xin lại credential cho bản debug. [Trạng thái và contract](firebase-auth.md). Không suy cấu hình thành đăng nhập thật đã pass | Nghiệm thu provider/native Google thật | F01, D17 |
@@ -173,3 +173,13 @@ USER duyệt visual của prototype v0.2 cho toàn bộ screen ID S01–S60. Đ�
 - Visual v0.2 là baseline để triển khai S01–S60. Có thể hợp nhất màn thành route/sheet theo kiến trúc, nhưng không bỏ screen ID hoặc luồng/state bắt buộc.
 - Triển khai theo phase và contract hiện có. Màn mở rộng chưa có BE phải hiện “chưa khả dụng”/giới hạn thật; không giả thành công hoặc provider thật.
 - Android là nền tảng nghiệm thu chính; giữ Liquid Glass ở lớp điều khiển với fallback Android có tương phản, hỗ trợ sáng/tối, chữ lớn, giảm trong suốt và giảm chuyển động.
+
+### D28 — Cố định máy thật Xiaomi 13 làm thiết bị test mặc định (USER, 23/12/2026)
+
+USER yêu cầu cài app lên máy thật **Xiaomi 13** và từ giờ luôn kiểm thử trên thiết bị này.
+
+- Thông số thiết bị đã xác nhận qua ADB: USB serial `cab1299a`, model `2211133C` (`fuxi`), Android 16 (API 36), ABI `arm64-v8a`.
+- Cấu hình máy local: lưu `ANDROID_SERIAL=cab1299a` trong `.env.local` (ignored, không commit).
+- Cập nhật `scripts/android.mjs` đọc `env.ANDROID_SERIAL` từ `.env.local`/shell và chỉ `adb reverse` cho đúng `target` để tránh lỗi do thiết bị phụ.
+- Cập nhật `scripts/demo.mjs` tự chạy build/cài lên `env.ANDROID_SERIAL` ngay cả khi có nhiều thiết bị/emulator đang kết nối.
+- Từ giờ mọi lượt cài đặt, chạy app và kiểm thử Android mặc định thực hiện trên máy thật Xiaomi 13 thay vì emulator (trừ khi USER chỉ định thiết bị khác).

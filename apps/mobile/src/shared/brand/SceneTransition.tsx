@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -23,7 +23,7 @@ export default function SceneTransition({
 }) {
   const reduced = useReducedMotion();
   const progress = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
+  useLayoutEffect(() => {
     progress.stopAnimation();
     if (reduced) {
       progress.setValue(1);
@@ -32,7 +32,7 @@ export default function SceneTransition({
     progress.setValue(0);
     const entrance = Animated.timing(progress, {
       toValue: 1,
-      duration: 280,
+      duration: 200,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
       isInteraction: false,
@@ -47,13 +47,13 @@ export default function SceneTransition({
         {
           opacity: progress.interpolate({
             inputRange: [0, 1],
-            outputRange: [0.65, 1],
+            outputRange: [0.88, 1],
           }),
           transform: [
             {
               translateY: progress.interpolate({
                 inputRange: [0, 1],
-                outputRange: [12, 0],
+                outputRange: [6, 0],
               }),
             },
           ],

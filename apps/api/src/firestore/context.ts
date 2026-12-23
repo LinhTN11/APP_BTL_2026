@@ -145,9 +145,9 @@ export class FirestoreContext {
     if (!this.availableUser(u))
       fail(404, "NOT_FOUND", "Không tìm thấy hồ sơ");
   }
-  async profile(id: string, own = false): Promise<any> {
+  async profile(id: string, own = false, preloadedProfile?: Record<string, any>): Promise<any> {
     const { firestoreProfile } = await import("./profiles.js");
-    return firestoreProfile(this, id, own);
+    return firestoreProfile(this, id, own, preloadedProfile);
   }
   async complete(id: string) {
     const p = await this.profile(id);

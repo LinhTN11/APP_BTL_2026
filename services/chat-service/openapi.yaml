@@ -1,0 +1,67 @@
+openapi: 3.1.0
+info:
+  title: Gặp - Chat Service API
+  version: 1.1.0
+  description: Microservice quản lý phòng chat theo Match, gửi/nhận tin nhắn có chống trùng clientMessageId, đánh dấu đã đọc và thu hồi quyền phòng chat khi Block/Unmatch.
+servers:
+  - url: http://localhost:3003
+    description: Chat Service trực tiếp
+  - url: http://localhost:8080
+    description: Qua API Gateway
+paths:
+  /health:
+    get:
+      summary: Kiểm tra sức khỏe chat-service
+      responses:
+        "200": { description: Service đang hoạt động }
+  /v1/chats/{matchId}/messages:
+    get:
+      summary: Lấy lịch sử tin nhắn trong Match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Danh sách tin nhắn }
+        "403": { description: Không thuộc Match này (NOT_IN_MATCH) }
+        "409": { description: Phòng chat đã bị thu hồi do Unmatch/Block (INTERACTION_BLOCKED) }
+    post:
+      summary: Gửi tin nhắn trong Match (hỗ trợ chống trùng bằng clientMessageId)
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Trả lại tin nhắn đã lưu trước đó khi lặp cùng clientMessageId + nội dung }
+        "201": { description: Tạo tin nhắn mới thành công }
+        "400": { description: Nội dung tin nhắn rỗng (EMPTY_MESSAGE) }
+        "403": { description: Không thuộc Match này (NOT_IN_MATCH) }
+        "409": { description: Xung đột clientMessageId khác nội dung (MESSAGE_RETRY_CONFLICT) hoặc phòng chat đã bị thu hồi (INTERACTION_BLOCKED) }
+  /v1/chats/{matchId}/read:
+    post:
+      summary: Đánh dấu đã đọc tin nhắn trong phòng chat
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Cập nhật trạng thái đã đọc thành công }
+        "403": { description: Không thuộc Match này }
+  /v1/internal/rooms:
+    post:
+      summary: Khởi tạo phòng chat khi có Match mới (nội bộ matching-service gọi)
+      responses:
+        "201": { description: Tạo phòng chat thành công }
+  /v1/internal/rooms/{matchId}/revoke:
+    post:
+      summary: Thu hồi quyền truy cập phòng chat khi Unmatch/Block (nội bộ matching-service gọi)
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Đã thu hồi quyền phòng chat }

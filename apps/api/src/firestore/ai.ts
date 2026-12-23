@@ -57,10 +57,37 @@ function parseJsonObject(content: string): Record<string, any> | null {
     .replace(/\s*```$/, "");
   try {
     const parsed = JSON.parse(cleaned);
+    if (Array.isArray(parsed)) return { suggestions: parsed };
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        const parsed = JSON.parse(match[0]);
+        return parsed && typeof parsed === "object" ? parsed : null;
+      } catch {
+        return null;
+      }
+    }
     return null;
   }
+}
+
+function extractList(content: string, key: "suggestions" | "insights", max = 3): string[] {
+  const parsed = parseJsonObject(content);
+  const raw = parsed?.[key];
+  if (Array.isArray(raw)) {
+    const items = raw
+      .filter((s: unknown): s is string => typeof s === "string" && !!s.trim())
+      .map((s) => s.trim())
+      .slice(0, max);
+    if (items.length > 0) return items;
+  }
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").replace(/^["']|["']$/g, "").trim())
+    .filter((line) => line.length >= 6 && !line.startsWith("{") && !line.startsWith("}"));
+  return (lines.length > 0 ? lines : [content.trim()]).slice(0, max);
 }
 
 async function invokeAi(
@@ -194,12 +221,7 @@ export function registerFirestoreAi(
           })
       );
 
-      const parsed = parseJsonObject(completion.content);
-      const suggestions = Array.isArray(parsed?.suggestions)
-        ? parsed!.suggestions
-            .filter((s: unknown): s is string => typeof s === "string" && !!s.trim())
-            .slice(0, 3)
-        : [completion.content];
+      const suggestions = extractList(completion.content, "suggestions", 3);
 
       return {
         data: {
@@ -239,12 +261,13 @@ export function registerFirestoreAi(
         .where("matchId", "==", matchId)
         .orderBy("createdAt")
         .orderBy("id")
-        .limitToLast(8)
+        .limit(50)
         .get();
 
       const contextLines = snap.docs
         .map((doc) => doc.data())
         .filter((msg) => msg.kind === "text" && typeof msg.text === "string")
+        .slice(-8)
         .map((msg) => {
           const speaker = msg.senderId === req.actor ? "Bạn" : "Đối phương";
           return `${speaker}: ${redactSensitiveText(msg.text.slice(0, 220))}`;
@@ -280,12 +303,7 @@ export function registerFirestoreAi(
           })
       );
 
-      const parsed = parseJsonObject(completion.content);
-      const suggestions = Array.isArray(parsed?.suggestions)
-        ? parsed!.suggestions
-            .filter((s: unknown): s is string => typeof s === "string" && !!s.trim())
-            .slice(0, 3)
-        : [completion.content];
+      const suggestions = extractList(completion.content, "suggestions", 3);
 
       return {
         data: {
@@ -501,10 +519,11 @@ export function registerFirestoreAi(
         .collection("unmatchFeedback")
         .where("actorId", "==", req.actor)
         .orderBy("createdAt")
-        .limitToLast(20)
+        .limit(50)
         .get();
+      const recentDocs = snap.docs.slice(-20);
       const counts = new Map<string, number>();
-      for (const doc of snap.docs) {
+      for (const doc of recentDocs) {
         const code = String(doc.data().reasonCode ?? "other");
         counts.set(code, (counts.get(code) ?? 0) + 1);
       }
@@ -556,18 +575,13 @@ export function registerFirestoreAi(
           })
       );
 
-      const parsed = parseJsonObject(completion.content);
-      const insights = Array.isArray(parsed?.insights)
-        ? parsed!.insights.filter(
-            (s: unknown): s is string => typeof s === "string" && !!s.trim()
-          )
-        : [completion.content];
+      const insights = extractList(completion.content, "insights", 4);
 
       return {
         data: {
           mode: completion.mode,
           model: completion.model,
-          sampleSize: snap.size,
+          sampleSize: recentDocs.length,
           topReasons,
           insights,
         },

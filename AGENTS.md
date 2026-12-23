@@ -14,6 +14,7 @@ Postman CLI is installed on this device, and can be used for API Engineering wor
 ## Ràng buộc đã được người dùng xác nhận
 
 - React Native Community CLI bắt buộc, không dùng Expo hay module `expo-*`, Android chính; UI theo Apple Liquid Glass với fallback Android rõ ràng.
+- D28 (USER, 23/12/2026): thiết bị test Android mặc định là máy thật **Xiaomi 13** (`2211133C` / `fuxi`, Android 16 / API 36, `arm64-v8a`, USB serial `cab1299a`, cấu hình local qua `ANDROID_SERIAL` trong `.env.local`). Mọi lượt cài, chạy và kiểm thử Android từ giờ luôn ưu tiên thực hiện trên máy thật này thay vì emulator (trừ khi người dùng yêu cầu khác).
 - Một BE cần xong ngày 01/11/2026 (Asia/Saigon), một FE làm trong một ngày riêng. Ưu tiên luồng demo core; roadmap không phải cam kết xong 37 chức năng trong ngày.
 - Dịch vụ miễn phí ưu tiên làm thật; dịch vụ bắt buộc trả phí mô phỏng có nhãn. D12 chọn Cloud Firestore làm DB chính. D24 (USER, 03/11/2026): FE clone và chạy BE trên máy riêng nhưng bắt buộc dùng đúng project/namespace cloud của team; được nhận credential test hiện có qua file gửi riêng (ví dụ Zalo). Không tạo DB/project riêng cho mỗi FE và không commit secret.
 - Người dùng phụ trách BE. Được làm UI tối thiểu để BE bấm test; FE-product có checklist riêng, không tự nhận đã bàn giao FE đầy đủ.

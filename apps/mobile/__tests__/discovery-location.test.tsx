@@ -294,7 +294,10 @@ test('foreground and remount after visiting profile read stored configuration be
   await mount(backend.api);
   expect(text()).toContain('Bán kính đã lưu: 65 km');
   expect(backend.request.mock.calls.map(call => call[0])).toEqual([
-    '/v1/me/preferences', '/v1/me/location', '/v1/discovery?limit=10',
+    '/v1/me/preferences',
+    '/v1/me/location',
+    '/v1/me/entitlements',
+    '/v1/discovery?limit=10',
   ]);
   expect(currentLocation).not.toHaveBeenCalled();
 });

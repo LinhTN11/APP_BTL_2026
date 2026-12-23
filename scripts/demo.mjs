@@ -84,7 +84,11 @@ for (const args of commands) {
   });
 }
 if (startMobile && !process.argv.includes("--no-android")) {
-  if (devices(env).length === 1) {
+  const connected = devices(env);
+  const hasTarget =
+    connected.length === 1 ||
+    (Boolean(env.ANDROID_SERIAL) && connected.includes(env.ANDROID_SERIAL));
+  if (hasTarget) {
     // Wait for the API before launching the native build/install lane.
     let ready = !startApi;
     for (let attempt = 0; !ready && attempt < 60 && !stopping; attempt++) {

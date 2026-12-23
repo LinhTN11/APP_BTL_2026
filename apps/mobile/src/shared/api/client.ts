@@ -42,7 +42,7 @@ export class Api {
     body?: unknown,
   ): Promise<Envelope<T>> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 25000);
     const multipart =
       typeof FormData !== 'undefined' && body instanceof FormData;
     try {
@@ -82,7 +82,7 @@ export class Api {
       }
       throw new Error(
         error instanceof Error && error.name === 'AbortError'
-          ? 'API chưa phản hồi sau 15 giây. Kiểm tra mạng rồi thử lại.'
+          ? 'API chưa phản hồi sau 25 giây. Kiểm tra mạng rồi thử lại.'
           : error instanceof Error
           ? error.message
           : 'Không kết nối được API.',
@@ -102,6 +102,49 @@ export class Api {
       uri: this.baseUrl + url,
       headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
     };
+  }
+  async requestText(path: string): Promise<string> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch(`${this.baseUrl}${path}`, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      });
+      if (!response.ok) {
+        let parsed: any = null;
+        try {
+          parsed = await response.json();
+        } catch {
+          parsed = null;
+        }
+        if (response.status === 401 && this.token) {
+          this.onUnauthorized?.();
+        }
+        throw new ApiError(
+          response.status,
+          parsed?.error?.code ?? 'HTTP_ERROR',
+          parsed?.error?.message ?? `HTTP ${response.status}`,
+          parsed?.error?.fieldErrors,
+          parsed?.error?.requestId,
+        );
+      }
+      return await response.text();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      throw new Error(
+        error instanceof Error && error.name === 'AbortError'
+          ? 'API chưa phản hồi sau 25 giây. Kiểm tra mạng rồi thử lại.'
+          : error instanceof Error
+          ? error.message
+          : 'Không kết nối được API.',
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 }
 /** Load complete membership lists before treating an absent item as revoked. */
@@ -127,12 +170,13 @@ export async function loadAllPages<T>(api: Api, path: string): Promise<T[]> {
   return values;
 }
 
-export async function loadAllMessages(
+export async function loadAllMessagesWithMeta(
   api: Api,
   matchId: string,
-): Promise<Message[]> {
+): Promise<{ messages: Message[]; otherReadAt: string | null }> {
   const messages: Message[] = [];
   let cursor: string | null = null;
+  let otherReadAt: string | null = null;
   const seen = new Set<string>();
   do {
     const result: Envelope<Message[]> = await api.request(
@@ -141,6 +185,9 @@ export async function loadAllMessages(
       }`,
     );
     messages.push(...result.data);
+    if (typeof result.meta?.otherReadAt === 'string') {
+      otherReadAt = result.meta.otherReadAt;
+    }
     cursor = result.meta?.nextCursor ?? null;
     if (cursor && seen.has(cursor)) {
       throw new Error('Cursor lịch sử lặp; hãy thử tải lại.');
@@ -149,6 +196,14 @@ export async function loadAllMessages(
       seen.add(cursor);
     }
   } while (cursor);
+  return { messages, otherReadAt };
+}
+
+export async function loadAllMessages(
+  api: Api,
+  matchId: string,
+): Promise<Message[]> {
+  const { messages } = await loadAllMessagesWithMeta(api, matchId);
   return messages;
 }
 export function readableError(error: unknown) {

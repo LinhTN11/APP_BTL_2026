@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import type { Socket } from "socket.io";
+import { writeFile, unlink } from "node:fs/promises";
 import { FirestoreContext, ApiError, fail, hash, uid } from "./context.js";
 import { authenticate } from "./auth.js";
+import { mediaPath, readValidatedImage } from "./media.js";
+import { findStickerItem, getStickerCatalog } from "../providers/stickers.js";
 import { messageBody, object, uuid } from "../schemas.js";
 import {
   requireActiveFirestoreMatch,
@@ -14,9 +16,7 @@ export const catalog = {
   gifs: ["coffee", "hello", "celebrate"],
   stickers: ["heart", "wave", "smile"],
 };
-function messageContent(body: any, demoMode: boolean) {
-  if (!demoMode && ["gif", "sticker"].includes(body.kind))
-    fail(503, "PROVIDER_UNAVAILABLE", "GIF/sticker provider unavailable");
+async function messageContent(body: any) {
   if (body.kind === "text") {
     if (
       typeof body.text !== "string" ||
@@ -31,6 +31,24 @@ function messageContent(body: any, demoMode: boolean) {
     return { text: body.text };
   }
   const payload = body.payload;
+  if (body.kind === "image") {
+    if (
+      body.text !== undefined ||
+      !payload ||
+      Object.keys(payload).join(",") !== "mediaId" ||
+      typeof payload.mediaId !== "string" ||
+      !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(
+        payload.mediaId
+      )
+    )
+      fail(400, "IMAGE_INVALID", "Cần mediaId hợp lệ đã tải lên cho cuộc trò chuyện");
+    return {
+      payload: {
+        mediaId: payload.mediaId,
+        url: `/v1/media/${payload.mediaId}/content`,
+      },
+    };
+  }
   if (body.kind === "location") {
     const keys = payload ? Object.keys(payload) : [];
     const allowedKeys = new Set(["latitude", "longitude", "consent", "label"]);
@@ -62,15 +80,25 @@ function messageContent(body: any, demoMode: boolean) {
       },
     };
   }
-  const allowed = body.kind === "gif" ? catalog.gifs : catalog.stickers;
   if (
     body.text !== undefined ||
     !payload ||
     Object.keys(payload).join(",") !== "catalogId" ||
-    !allowed.includes(payload.catalogId)
+    typeof payload.catalogId !== "string"
   )
-    fail(400, "CATALOG_INVALID", "Chọn catalogId từ danh mục local");
-  return { payload: { catalogId: payload.catalogId } };
+    fail(400, "CATALOG_INVALID", "Chọn catalogId hợp lệ từ danh mục sticker/GIF");
+  const item = await findStickerItem(body.kind, payload.catalogId);
+  if (!item)
+    return fail(400, "CATALOG_INVALID", "Không tìm thấy sticker/GIF trong danh mục");
+  return {
+    payload: {
+      catalogId: item.id,
+      label: item.label,
+      url: item.url,
+      previewUrl: item.previewUrl,
+      lottieUrl: item.lottieUrl,
+    },
+  };
 }
 function messageDto(message: any) {
   const { id, matchId, senderId, clientMessageId, kind, createdAt } = message;
@@ -101,18 +129,64 @@ export function registerFirestoreChat(
   app: FastifyInstance,
   ctx: FirestoreContext
 ) {
-  app.get("/v1/chat/catalog", async () => {
-    if (!ctx.config.demoMode) fail(503, "PROVIDER_UNAVAILABLE", "GIF/sticker provider unavailable");
-    return { data: catalog };
+  app.get("/v1/chat/catalog", async (req) => {
+    const q =
+      typeof ((req.query ?? {}) as Record<string, unknown>).q === "string"
+        ? String(((req.query ?? {}) as Record<string, unknown>).q)
+        : undefined;
+    return { data: await getStickerCatalog(q) };
   });
+  app.post<{ Params: { id: string } }>(
+    "/v1/matches/:id/media",
+    async (req) => {
+      await requireActiveFirestoreMatch(ctx, req.actor, req.params.id);
+      const { bytes, type } = await readValidatedImage(req),
+        id = uid(),
+        storageKey = `chat-${id}.bin`,
+        path = mediaPath(ctx, storageKey);
+      await writeFile(path, bytes, { flag: "wx" });
+      try {
+        await ctx.db.runTransaction(async (tx) => {
+          await requireActiveFirestoreMatch(ctx, req.actor, req.params.id, tx);
+          await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+          tx.create(ctx.ref("media", id), {
+            userId: req.actor,
+            matchId: req.params.id,
+            storageKey,
+            kind: "image",
+            mime: type,
+            scope: "chat",
+            moderationStatus: "unreviewed",
+            sensitive: false,
+            createdAt: ctx.date(),
+          });
+        });
+        return {
+          data: { id, kind: "image" as const, url: `/v1/media/${id}/content` },
+        };
+      } catch (error) {
+        await unlink(path).catch(() => {});
+        throw error;
+      }
+    }
+  );
   app.get<{ Params: { id: string } }>(
     "/v1/matches/:id/messages",
     async (req) => {
       const { limit, cursor } = pagination(req.query);
       // The read transaction rejects a concurrent lifecycle update before returning history.
-      const rows = await ctx.db.runTransaction(async (tx) => {
-        await requireActiveFirestoreMatch(ctx, req.actor, req.params.id, tx);
+      const { rows, otherReadAt } = await ctx.db.runTransaction(async (tx) => {
+        const match = await requireActiveFirestoreMatch(
+          ctx,
+          req.actor,
+          req.params.id,
+          tx
+        );
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const otherId = match.memberIds.find((id: string) => id !== req.actor);
+        const otherCursorDoc = otherId
+          ? await tx.get(ctx.ref("readCursors", `${otherId}_${req.params.id}`))
+          : null;
         let query = ctx
           .collection("messages")
           .where("matchId", "==", req.params.id)
@@ -120,7 +194,16 @@ export function registerFirestoreChat(
           .orderBy("id")
           .limit(limit + 1);
         if (cursor) query = query.startAfter(...cursor);
-        return (await tx.get(query)).docs.map((document) => document.data());
+        const docs = (await tx.get(query)).docs.map((document) =>
+          document.data()
+        );
+        return {
+          rows: docs,
+          otherReadAt:
+            typeof otherCursorDoc?.data()?.readAt === "string"
+              ? (otherCursorDoc.data()!.readAt as string)
+              : null,
+        };
       });
       const page = rows.slice(0, limit);
       return {
@@ -130,6 +213,7 @@ export function registerFirestoreChat(
             rows.length > limit && page.length
               ? encodePageCursor(page.at(-1)!)
               : null,
+          otherReadAt,
         },
       };
     }
@@ -139,7 +223,7 @@ export function registerFirestoreChat(
     { schema: { body: messageBody } },
     async (req) => {
       const body = req.body as any,
-        content = messageContent(body, ctx.config.demoMode),
+        content = await messageContent(body),
         contentKey = JSON.stringify({ kind: body.kind, ...content });
       const key = hash(`${req.actor}:${body.clientMessageId}`),
         messageId = uid();
@@ -151,6 +235,19 @@ export function registerFirestoreChat(
           tx
         );
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        if (body.kind === "image") {
+          const mediaDoc = (
+            await tx.get(ctx.ref("media", body.payload.mediaId))
+          ).data();
+          if (
+            !mediaDoc ||
+            mediaDoc.scope !== "chat" ||
+            mediaDoc.userId !== req.actor ||
+            mediaDoc.matchId !== req.params.id
+          ) {
+            fail(404, "NOT_FOUND", "Không tìm thấy ảnh trong cuộc trò chuyện");
+          }
+        }
         const existing = (await tx.get(ctx.ref("messageKeys", key))).data();
         if (existing) {
           if (
@@ -196,6 +293,13 @@ export function registerFirestoreChat(
         });
         tx.update(ctx.ref("matches", req.params.id), {
           lastMessageAt: createdAt,
+          lastMessage: {
+            id: messageId,
+            kind: body.kind,
+            ...(typeof message.text === "string" ? { text: message.text } : {}),
+            senderId: req.actor,
+            createdAt,
+          },
         });
         return { message, created: true };
       });
@@ -237,6 +341,43 @@ export function registerFirestoreChat(
       return { data: { read: true } };
     }
   );
+  app.post<{ Params: { id: string; messageId: string } }>(
+    "/v1/matches/:id/messages/:messageId/flag-media",
+    async (req) => {
+      const updated = await ctx.db.runTransaction(async (tx) => {
+        await requireActiveFirestoreMatch(ctx, req.actor, req.params.id, tx);
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const msgRef = ctx.ref("messages", req.params.messageId);
+        const msg = (await tx.get(msgRef)).data();
+        if (!msg || msg.matchId !== req.params.id || msg.kind !== "image") {
+          return fail(404, "NOT_FOUND", "Không tìm thấy tin nhắn ảnh");
+        }
+        const mediaId =
+          typeof msg.payload?.mediaId === "string" ? msg.payload.mediaId : null;
+        const mediaRef = mediaId ? ctx.ref("media", mediaId) : null;
+        const mediaSnap = mediaRef ? await tx.get(mediaRef) : null;
+        const flaggedAt = ctx.date();
+        const nextPayload = {
+          ...(msg.payload ?? {}),
+          sensitive: true,
+          flaggedBy: req.actor,
+          flaggedAt,
+        };
+        tx.update(msgRef, { payload: nextPayload });
+        if (mediaRef && mediaSnap?.exists) {
+          tx.update(mediaRef, {
+            sensitive: true,
+            moderationStatus: "flagged",
+            flaggedAt,
+          });
+        }
+        return { ...msg, payload: nextPayload };
+      });
+      const dto = messageDto(updated);
+      ctx.io?.to(`match:${req.params.id}`).emit("message:updated", dto);
+      return { data: dto };
+    }
+  );
 }
 
 export function configureFirestoreSocket(ctx: FirestoreContext) {
@@ -269,20 +410,30 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
     let closed = false;
     void socket.join(`user:${socket.data.userId}`);
     // Membership query observes committed matches from other backend processes.
+    // Use ascending limit(50) to match the existing Cloud Firestore composite index
+    // (memberIds CONTAINS, status ASC, createdAt ASC, id ASC); never disconnect on listener error.
+    const connectedAtMs = ctx.config.now();
+    let initialMatchesSeen = false;
     const stopNewMatches = ctx.collection("matches")
       .where("memberIds", "array-contains", socket.data.userId)
       .where("status", "==", "active")
-      .orderBy("createdAt").orderBy("id").limitToLast(50)
+      .orderBy("createdAt").orderBy("id").limit(50)
       .onSnapshot(snapshot => {
+        const isInitial = !initialMatchesSeen;
+        initialMatchesSeen = true;
         for (const change of snapshot.docChanges()) {
           if (change.type !== "added" || change.doc.data().status !== "active") continue;
+          if (isInitial) {
+            const createdMs = Date.parse(String(change.doc.data().createdAt ?? ""));
+            if (!Number.isFinite(createdMs) || createdMs < connectedAtMs - 2000) continue;
+          }
           void (async () => {
             await authenticate(ctx, socket.data.token);
             await requireActiveFirestoreMatch(ctx, socket.data.userId, change.doc.id);
             if (!closed && socket.connected) socket.emit("match:created", { matchId: change.doc.id });
           })().catch(() => {});
         }
-      }, () => { socket.disconnect(true); });
+      }, () => {});
     socket.on("disconnect", () => {
       closed = true;
       clearTimeout(expiry);
@@ -302,6 +453,17 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
           Object.keys(body).some((key) => key !== "matchId")
         )
           fail(400, "VALIDATION_ERROR", "Thiếu matchId hợp lệ");
+        const room = `match:${body.matchId}`;
+        if (subscriptions.has(body.matchId) && socket.rooms.has(room)) {
+          await requireActiveFirestoreMatch(
+            ctx,
+            socket.data.userId,
+            body.matchId
+          );
+          if (closed || !socket.connected) return;
+          ack({ ok: true });
+          return;
+        }
         const occupied = new Set([
           ...subscriptions.keys(),
           ...pendingSubscriptions.keys(),
@@ -317,7 +479,6 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
           socket.data.userId,
           body.matchId
         );
-        const room = `match:${body.matchId}`;
         if (closed || !socket.connected) {
           await socket.leave(room);
           return;

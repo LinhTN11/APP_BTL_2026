@@ -1,7 +1,11 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Palette, useSemanticColors } from '../theme/palette';
 import { s } from './styles';
+
+const styles = StyleSheet.create({
+  ghostFrame: { borderWidth: 0 },
+});
 
 export function Button({
   label,
@@ -12,6 +16,9 @@ export function Button({
   secondary = false,
   danger = false,
   pill = false,
+  ghost = false,
+  iconOnly = false,
+  circleSize = 54,
   icon,
 }: {
   label: string;
@@ -22,16 +29,22 @@ export function Button({
   secondary?: boolean;
   danger?: boolean;
   pill?: boolean;
+  ghost?: boolean;
+  iconOnly?: boolean;
+  circleSize?: number;
   icon?: React.ReactNode;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
+  const isGhost = ghost && !primary && !danger && !secondary;
   const backgroundColor = primary
     ? p.primary
     : danger
     ? semantic.errorSoft
     : secondary
     ? semantic.accentSoft
+    : isGhost
+    ? 'transparent'
     : p.surface;
   const borderColor = primary
     ? p.primary
@@ -39,6 +52,8 @@ export function Button({
     ? p.error
     : secondary
     ? p.accent
+    : isGhost
+    ? 'transparent'
     : p.border;
   const textColor = primary
     ? p.onPrimary
@@ -52,9 +67,17 @@ export function Button({
       style={[
         s.control,
         s.buttonFrame,
+        isGhost && styles.ghostFrame,
         pill && s.pillRadius,
         primary && s.primaryShadow,
         disabled && s.disabledButtonFrame,
+        iconOnly && {
+          width: circleSize,
+          height: circleSize,
+          minHeight: circleSize,
+          borderRadius: circleSize / 2,
+          paddingHorizontal: 0,
+        },
         {
           backgroundColor,
           borderColor,
@@ -63,6 +86,7 @@ export function Button({
     >
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={label}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
@@ -70,20 +94,31 @@ export function Button({
           s.button,
           compact && s.compactButton,
           primary && s.primaryButton,
+          iconOnly && {
+            width: circleSize,
+            height: circleSize,
+            minHeight: circleSize,
+            paddingHorizontal: 0,
+            paddingVertical: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
           { opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
         ]}
       >
         <View style={s.buttonInner}>
           {icon}
-          <Text
-            style={[
-              s.buttonText,
-              compact && s.compactButtonText,
-              { color: textColor },
-            ]}
-          >
-            {label}
-          </Text>
+          {!iconOnly && (
+            <Text
+              style={[
+                s.buttonText,
+                compact && s.compactButtonText,
+                { color: textColor },
+              ]}
+            >
+              {label}
+            </Text>
+          )}
         </View>
       </Pressable>
     </View>

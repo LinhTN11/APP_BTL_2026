@@ -3,6 +3,8 @@ import type { FastifyInstance } from "fastify";
 import type { DocumentData, Transaction } from "firebase-admin/firestore";
 import { FirestoreContext, fail, uid } from "./context.js";
 import { getEffectiveEntitlement } from "./entitlements.js";
+import { tryContactBlockHash } from "./safety.js";
+import { EXPLORE_TOPICS, EXPLORE_VIBES } from "./venues.js";
 import { object, uuid, enumString, str } from "../schemas.js";
 
 // Both instances address exactly the same document, including before a match exists.
@@ -112,13 +114,60 @@ export async function firestoreMatchDto(
   match: DocumentData,
   actor: string
 ) {
+  const otherId = match.memberIds.find((id: string) => id !== actor);
+  const [[otherUserDoc, otherProfileDoc, readCursorDoc], legacyLatestSnap] =
+    await Promise.all([
+      ctx.db.getAll(
+        ctx.ref("users", otherId),
+        ctx.ref("profiles", otherId),
+        ctx.ref("readCursors", `${actor}_${match.id}`)
+      ),
+      !match.lastMessage && typeof match.lastMessageAt === "string"
+        ? ctx
+            .collection("messages")
+            .where("matchId", "==", match.id)
+            .orderBy("createdAt")
+            .orderBy("id")
+            .startAt(match.lastMessageAt)
+            .limit(5)
+            .get()
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+  const otherUserData = otherUserDoc.data();
+  const otherProfileData = otherProfileDoc.data();
+  if (!ctx.availableUser(otherUserData) || !otherProfileData)
+    return fail(404, "NOT_FOUND", "Không tìm thấy hồ sơ");
+  const otherUser = { id: otherId, displayName: otherProfileData.displayName };
+  const mediaIds = (otherProfileData.mediaIds as string[] | undefined) ?? [];
+  const firstMediaId = mediaIds[0] ?? null;
+  const avatarUrl = firstMediaId ? `/v1/media/${firstMediaId}/content` : null;
+  const latest =
+    match.lastMessage ?? legacyLatestSnap?.docs.at(-1)?.data() ?? null;
+  const readCursor = readCursorDoc.data();
+  const lastMessage = latest
+    ? {
+        id: String(latest.id),
+        kind: latest.kind as "text" | "gif" | "sticker" | "location" | "image",
+        ...(typeof latest.text === "string" ? { text: latest.text } : {}),
+        senderId: String(latest.senderId),
+        createdAt: String(latest.createdAt),
+      }
+    : null;
+  const hasUnread =
+    !!latest &&
+    latest.senderId !== actor &&
+    readCursor?.messageId !== latest.id &&
+    (!readCursor?.readAt ||
+      Date.parse(String(latest.createdAt)) >
+        Date.parse(String(readCursor.readAt)));
   return {
     id: match.id,
-    otherUser: await ctx.user(
-      match.memberIds.find((id: string) => id !== actor)
-    ),
+    otherUser: { ...otherUser, avatarUrl },
     status: match.status,
     createdAt: match.createdAt,
+    lastMessage,
+    hasUnread,
   };
 }
 export function endFirestoreMatchRooms(
@@ -182,12 +231,44 @@ export function registerFirestoreMatching(
 ) {
   app.get("/v1/discovery", async (req) => {
     const { limit, cursor } = pagination(req.query);
+    const queryObj = (req.query ?? {}) as Record<string, unknown>;
+    const topicId =
+      typeof queryObj.topic === "string" ? queryObj.topic.trim() : "";
+    const vibeId =
+      typeof queryObj.vibe === "string" ? queryObj.vibe.trim() : "";
+    const mbtiFilter =
+      typeof queryObj.mbti === "string"
+        ? queryObj.mbti.trim().toUpperCase()
+        : "";
+    const musicFilter =
+      typeof queryObj.music === "string"
+        ? queryObj.music.trim().toLowerCase()
+        : "";
+    const activeTopic = topicId
+      ? EXPLORE_TOPICS.find((t) => t.id === topicId)
+      : undefined;
+    const activeVibe = vibeId
+      ? EXPLORE_VIBES.find((v) => v.id === vibeId)
+      : undefined;
     const entitlement = await getEffectiveEntitlement(ctx, req.actor);
-    const [preferenceDoc, locationDoc, ownProfileDoc] = await ctx.db.getAll(
-      ctx.ref("preferences", req.actor),
-      ctx.ref("locations", req.actor),
-      ctx.ref("profiles", req.actor)
+    const [preferenceDoc, locationDoc, ownProfileDoc, ownUserDoc] =
+      await ctx.db.getAll(
+        ctx.ref("preferences", req.actor),
+        ctx.ref("locations", req.actor),
+        ctx.ref("profiles", req.actor),
+        ctx.ref("users", req.actor)
+      );
+    const ownContactBlockSnap = await ctx
+      .collection("contactBlocks")
+      .where("actorId", "==", req.actor)
+      .get()
+      .catch(() => null);
+    const ownBlockedPhoneHashes = new Set<string>(
+      (ownContactBlockSnap?.docs ?? [])
+        .map((d) => d.data()?.phoneHash)
+        .filter((h): h is string => typeof h === "string" && h.length > 0)
     );
+    const ownPhoneHash = tryContactBlockHash(ownUserDoc.data()?.phone);
     const ownProfile = ownProfileDoc.data();
     const ownHasMedia = await hasValidProfileMedia(ctx, req.actor, ownProfile);
     const ownMissing = missingProfileRequirements(ctx, ownProfile, ownHasMedia);
@@ -199,7 +280,8 @@ export function registerFirestoreMatching(
       advancedFilters: {},
     };
     const ownLocation = locationDoc.data(),
-      data = [];
+      candidates: Array<{ dto: any; boosted: boolean }> = [];
+    const nowMs = ctx.config.now();
     let after = cursor,
       scanned = 0,
       exhausted = false;
@@ -208,7 +290,7 @@ export function registerFirestoreMatching(
     let excludedByFilter = 0;
     let excludedByRadius = 0;
     // Bounded scan windows avoid loading an entire cloud collection when filters exclude most candidates.
-    while (data.length < limit && scanned < 200 && !exhausted) {
+    while (candidates.length < limit && scanned < 200 && !exhausted) {
       let query = ctx
         .collection("users")
         .where("accountStatus", "==", "active")
@@ -229,13 +311,17 @@ export function registerFirestoreMatching(
         scanned++;
         after = [user.createdAt, user.id];
         if (target === req.actor || !ctx.availableUser(user)) continue;
+        const targetPhoneHash = tryContactBlockHash(user.phone);
+        if (targetPhoneHash && ownBlockedPhoneHashes.has(targetPhoneHash)) {
+          excludedByInteraction++;
+          continue;
+        }
         const docs = await ctx.db.getAll(
           ctx.ref("profiles", target),
           ctx.ref("blocks", `${req.actor}_${target}`),
           ctx.ref("blocks", `${target}_${req.actor}`),
           ctx.ref("swipes", `${req.actor}_${target}`),
-          ctx.ref("matches", pairDocumentId(req.actor, target)),
-          ctx.ref("locations", target)
+          ctx.ref("matches", pairDocumentId(req.actor, target))
         );
         if (docs.slice(1, 5).some((document) => document.exists)) {
           excludedByInteraction++;
@@ -245,6 +331,17 @@ export function registerFirestoreMatching(
         if (!complete(ctx, profile) || profile!.visibility !== "public") {
           excludedByIncomplete++;
           continue;
+        }
+        // F35 Incognito: only visible to people the incognito user already liked.
+        if (profile!.incognito === true) {
+          const reverseSwipe = (
+            await ctx.ref("swipes", `${target}_${req.actor}`).get()
+          ).data();
+          const reverseAction = reverseSwipe?.action;
+          if (reverseAction !== "like" && reverseAction !== "super_like") {
+            excludedByFilter++;
+            continue;
+          }
         }
         const age = ctx.age(profile!.dateOfBirth);
         if (
@@ -292,32 +389,99 @@ export function registerFirestoreMatching(
           excludedByFilter++;
           continue;
         }
-        const location = docs[5].data();
-        if (
-          ownLocation?.consent &&
-          location?.consent &&
-          kilometres(ownLocation, location) > preferences.radiusKm
-        ) {
-          excludedByRadius++;
-          continue;
+        if (activeTopic) {
+          const interestsLower = ((profile!.interests as string[]) ?? []).map(
+            (x) => x.toLowerCase()
+          );
+          const bioLower = String(profile!.bio ?? "").toLowerCase();
+          const matchesTopic = activeTopic.keywords.some(
+            (kw) =>
+              interestsLower.some((i) => i.includes(kw)) ||
+              bioLower.includes(kw)
+          );
+          if (!matchesTopic) {
+            excludedByFilter++;
+            continue;
+          }
         }
-        // Recheck block visibility before returning the public profile DTO.
-        if (await ctx.blocked(req.actor, target)) {
+        if (activeVibe) {
+          const goals: readonly string[] = activeVibe.datingGoals;
+          if (!goals.includes(String(profile!.datingGoal ?? ""))) {
+            excludedByFilter++;
+            continue;
+          }
+        }
+        if (mbtiFilter) {
+          const visibleMbti =
+            profile!.personality &&
+            profile!.personality.visible !== false &&
+            typeof profile!.personality.type === "string"
+              ? profile!.personality.type.toUpperCase()
+              : "";
+          if (visibleMbti !== mbtiFilter) {
+            excludedByFilter++;
+            continue;
+          }
+        }
+        if (musicFilter) {
+          const artists: string[] = Array.isArray(profile!.music?.artists)
+            ? profile!.music.artists
+            : [];
+          const genres: string[] = Array.isArray(profile!.music?.genres)
+            ? profile!.music.genres
+            : [];
+          const matchedMusic = [...artists, ...genres].some((item) =>
+            String(item).toLowerCase().includes(musicFilter)
+          );
+          if (!matchedMusic) {
+            excludedByFilter++;
+            continue;
+          }
+        }
+        const stage2 = await ctx.db.getAll(
+          ctx.ref("locations", target),
+          ctx.ref("boosts", target),
+          ...(ownPhoneHash
+            ? [ctx.ref("contactBlocks", `${target}_${ownPhoneHash}`)]
+            : [])
+        );
+        if (ownPhoneHash && stage2[2]?.exists) {
           excludedByInteraction++;
           continue;
         }
-        const dto = await ctx.profile(target);
+        const location = stage2[0].data();
+        let distanceKm: number | null = null;
+        if (ownLocation?.consent && location?.consent) {
+          const dist = kilometres(ownLocation, location);
+          if (dist > preferences.radiusKm) {
+            excludedByRadius++;
+            continue;
+          }
+          distanceKm = Math.max(1, Math.round(dist));
+        }
+        const dto = await ctx.profile(target, false, profile);
         if (!(dto.media?.length > 0)) {
           excludedByIncomplete++;
           continue;
         }
-        data.push(dto);
-        if (data.length === limit) break;
+        const boostDoc = stage2[1].data();
+        const boosted =
+          !!boostDoc &&
+          typeof boostDoc.expiresAt === "string" &&
+          Date.parse(boostDoc.expiresAt) > nowMs;
+        candidates.push({
+          dto: { ...dto, ...(distanceKm !== null ? { distanceKm } : {}) },
+          boosted,
+        });
+        if (candidates.length === limit) break;
       }
       exhausted =
         consumed === snapshot.size &&
         snapshot.size < Math.min(50, 200 - scanned + consumed);
     }
+    const data = candidates
+      .sort((a, b) => Number(b.boosted) - Number(a.boosted))
+      .map((item) => item.dto);
     let emptyReason: string | undefined;
     if (data.length === 0 && exhausted) {
       if (excludedByFilter > 0 || excludedByRadius > 0) {
@@ -368,12 +532,14 @@ export function registerFirestoreMatching(
       },
     },
     async (req) => {
-      const { targetUserId, action } = req.body as any,
+      const { targetUserId, action, gateAnswer } = req.body as any,
         actor = req.actor;
       if (actor === targetUserId)
         fail(422, "SELF_ACTION", "Không thể chọn chính mình");
       const id = pairDocumentId(actor, targetUserId),
-        swipeRef = ctx.ref("swipes", `${actor}_${targetUserId}`);
+        swipeRef = ctx.ref("swipes", `${actor}_${targetUserId}`),
+        dayKey = new Date(ctx.config.now()).toISOString().slice(0, 10),
+        likeUsageRef = ctx.ref("dailyLikeUsage", `${actor}_${dayKey}`);
       const result = await ctx.db.runTransaction(async (tx) => {
         const refs = [
           ctx.ref("users", actor),
@@ -385,6 +551,7 @@ export function registerFirestoreMatching(
           ctx.ref("matches", id),
           swipeRef,
           ctx.ref("swipes", `${targetUserId}_${actor}`),
+          likeUsageRef,
         ];
         const docs = await tx.getAll(...refs),
           [
@@ -397,8 +564,10 @@ export function registerFirestoreMatching(
             match,
             swipe,
             reverseSwipe,
+            likeUsage,
           ] = docs.map((x) => x.data());
         await requireTransactionSession(ctx, tx, actor, req.sessionId);
+        const actorEntitlement = await getEffectiveEntitlement(ctx, actor, tx);
         if (!ctx.availableUser(target))
           fail(404, "NOT_FOUND", "Không tìm thấy hồ sơ");
         const ownHasMedia = await hasValidProfileMedia(
@@ -449,6 +618,35 @@ export function registerFirestoreMatching(
           fail(409, "MATCH_ENDED", "Kết nối đã kết thúc; không tự match lại");
         if (swipe && swipe.action !== action)
           fail(409, "SWIPE_CONFLICT", "Đã chọn hồ sơ này");
+        if (
+          !swipe &&
+          action === "like" &&
+          targetProfile?.likeGate?.answer &&
+          typeof targetProfile.likeGate.answer === "string"
+        ) {
+          const expected = targetProfile.likeGate.answer.trim().toLowerCase();
+          const provided =
+            typeof gateAnswer === "string" ? gateAnswer.trim().toLowerCase() : "";
+          if (!provided || provided !== expected) {
+            fail(
+              422,
+              "GATE_ANSWER_INCORRECT",
+              "Câu trả lời câu hỏi trước khi thích chưa chính xác."
+            );
+          }
+        }
+        if (
+          !swipe &&
+          action === "like" &&
+          actorEntitlement.plan === "free" &&
+          (typeof likeUsage?.count === "number" ? likeUsage.count : 0) >= 25
+        ) {
+          fail(
+            429,
+            "LIKE_QUOTA_EXCEEDED",
+            "Gói Miễn phí giới hạn 25 lượt Thích mỗi ngày. Nâng cấp Gặp Plus hoặc Gold để Thích không giới hạn."
+          );
+        }
         const savedSwipe = swipe ?? {
           id: uid(),
           actorId: actor,
@@ -457,7 +655,17 @@ export function registerFirestoreMatching(
           createdAt: ctx.date(),
         };
         let savedMatch = match;
-        if (!swipe) tx.create(swipeRef, savedSwipe);
+        if (!swipe) {
+          tx.create(swipeRef, savedSwipe);
+          if (action === "like") {
+            tx.set(likeUsageRef, {
+              userId: actor,
+              day: dayKey,
+              count: (typeof likeUsage?.count === "number" ? likeUsage.count : 0) + 1,
+              updatedAt: ctx.date(),
+            });
+          }
+        }
         if (!match && action === "like" && (reverseSwipe?.action === "like" || reverseSwipe?.action === "super_like")) {
           savedMatch = {
             id,

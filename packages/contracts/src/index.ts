@@ -44,6 +44,7 @@ export interface AdvancedFilters extends Omit<AdvancedProfile, "heightCm"> {
 export interface User {
   id: string;
   displayName: string;
+  avatarUrl?: string | null;
 }
 export interface Session {
   token: string;
@@ -67,6 +68,10 @@ export interface Profile {
   userId: string;
   displayName: string;
   dateOfBirth?: string;
+  visibility?: "public" | "hidden";
+  incognito?: boolean;
+  distanceKm?: number | null;
+  reputationBadges?: string[];
   age: number;
   gender: Gender;
   bio: string;
@@ -76,8 +81,29 @@ export interface Profile {
   media: Media[];
   verification?: { status: string; mode: ProviderMode };
   advanced?: AdvancedProfile;
-  personality?: null;
-  mood?: null;
+  personality?: {
+    type: string;
+    summary: string;
+    version: string;
+    visible: boolean;
+    answeredAt: string;
+  } | null;
+  mood?: {
+    code: string;
+    label: string;
+    expiresAt: string;
+    updatedAt: string;
+  } | null;
+  music?: {
+    artists: string[];
+    genres: string[];
+    provider: "manual" | "demo_spotify";
+    updatedAt: string;
+  } | null;
+  likeGate?: {
+    question: string;
+    updatedAt: string;
+  } | null;
 }
 export type PublicProfile = Omit<Profile, "dateOfBirth">;
 export interface Preferences {
@@ -87,18 +113,27 @@ export interface Preferences {
   radiusKm: number;
   advancedFilters?: AdvancedFilters;
 }
+export interface MatchLastMessage {
+  id: string;
+  kind: "text" | "gif" | "sticker" | "location" | "image";
+  text?: string;
+  senderId: string;
+  createdAt: string;
+}
 export interface Match {
   id: string;
   otherUser: User;
   status: "active" | "ended";
   createdAt: string;
+  lastMessage?: MatchLastMessage | null;
+  hasUnread?: boolean;
 }
 export interface Message {
   id: string;
   matchId: string;
   senderId: string;
   clientMessageId: string;
-  kind: "text" | "gif" | "sticker" | "location";
+  kind: "text" | "gif" | "sticker" | "location" | "image";
   text?: string;
   payload?: Record<string, unknown>;
   createdAt: string;
@@ -148,6 +183,8 @@ export type ProfilePatch = Partial<
     | "gender"
     | "bio"
     | "datingGoal"
+    | "visibility"
+    | "incognito"
     | "interests"
     | "advanced"
   >
@@ -161,6 +198,7 @@ export interface LocationInput {
 export interface SwipeInput {
   targetUserId: string;
   action: "like" | "pass";
+  gateAnswer?: string;
 }
 export interface SwipeResult {
   swipeId: string;
@@ -215,6 +253,7 @@ export interface PlanDefinition {
   name: string;
   description: string;
   durationDays: number | null;
+  priceVnd: number;
   features: PlanFeatures;
 }
 
@@ -223,6 +262,7 @@ export interface EntitlementSummary {
   mode: "real" | "demo";
   expiresAt: string | null;
   features: PlanFeatures;
+  walletBalanceVnd?: number;
   superLikesUsedToday: number;
   superLikesRemaining: number;
 }
@@ -290,4 +330,35 @@ export interface AiPracticeSession {
   messages: AiPracticeMessage[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface VenueItem {
+  id: string;
+  name: string;
+  category: string;
+  district: string;
+  address: string;
+  source: string;
+  safetyNotes: string[];
+  voucher: {
+    mode: "demo";
+    title: string;
+    code: string;
+    notice: string;
+  } | null;
+  reviewCount: number;
+  avgRating: number | null;
+}
+
+export interface SafetyKeywordItem {
+  id: string;
+  keyword: string;
+  createdAt: string;
+}
+
+export interface BoostStatus {
+  active: boolean;
+  tier: "boost" | "super_boost" | null;
+  expiresAt: string | null;
+  mode: "demo" | "unavailable" | "real";
 }

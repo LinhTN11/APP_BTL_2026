@@ -24,7 +24,11 @@ export const emptyProfile = (id: string) => ({
   mediaIds: [],
   visibility: "public",
 });
-export async function authenticate(ctx: FirestoreContext, token?: string) {
+export async function authenticate(
+  ctx: FirestoreContext,
+  token?: string,
+  options?: { allowRestricted?: boolean }
+) {
   if (!token || token.length > 512)
     return fail(401, "UNAUTHORIZED", "Vui lòng đăng nhập");
   const sessionKey = hash(token),
@@ -36,7 +40,14 @@ export async function authenticate(ctx: FirestoreContext, token?: string) {
   )
     return fail(401, "SESSION_EXPIRED", "Phiên đăng nhập không còn hiệu lực");
   const user = (await ctx.ref("users", session.userId).get()).data();
-  if (!ctx.availableUser(user) || (!ctx.config.demoMode && session.mode === "demo"))
+  const isRestrictedAllowed =
+    options?.allowRestricted === true &&
+    user?.accountStatus === "restricted" &&
+    (ctx.config.demoMode || (!user.demoAccount && user.mode !== "demo"));
+  if (
+    (!ctx.availableUser(user) && !isRestrictedAllowed) ||
+    (!ctx.config.demoMode && session.mode === "demo")
+  )
     return fail(401, "SESSION_EXPIRED", "Phiên đăng nhập không còn hiệu lực");
   return {
     userId: session.userId as string,

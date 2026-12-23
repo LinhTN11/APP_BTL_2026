@@ -2,16 +2,16 @@ import { Api, type Profile, type Session } from '../../shared/api';
 
 export interface FirebaseAuthMethods {
   firebase:
-    | {
-        mode: 'real';
-        config: {
-          apiKey: string;
-          appId: string;
-          authDomain: string;
-          projectId: string;
-        };
-      }
-    | { mode: 'unavailable'; reason: string };
+  | {
+    mode: 'real';
+    config: {
+      apiKey: string;
+      appId: string;
+      authDomain: string;
+      projectId: string;
+    };
+  }
+  | { mode: 'unavailable'; reason: string };
   email: { mode: 'real' | 'unavailable'; reason?: string };
   google: {
     mode: 'real' | 'unavailable';
@@ -55,4 +55,22 @@ export function completeSetupProfile(
 
 export function revokeSession(api: Api) {
   return api.request<{ revoked: boolean }>('/v1/auth/logout', 'POST');
+}
+
+export interface OtpChallenge {
+  challengeId: string;
+  expiresAt: string;
+  mode: 'demo';
+  demoCode?: string;
+}
+
+export function requestOtp(api: Api, phone: string) {
+  return api.request<OtpChallenge>('/v1/auth/otp/request', 'POST', { phone });
+}
+
+export function verifyOtp(api: Api, challengeId: string, code: string) {
+  return api.request<Session>('/v1/auth/otp/verify', 'POST', {
+    challengeId,
+    code,
+  });
 }

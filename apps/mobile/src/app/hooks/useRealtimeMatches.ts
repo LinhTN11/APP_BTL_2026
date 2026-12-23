@@ -34,6 +34,41 @@ export function useRealtimeMatches({
   activeRef.current = active;
   const alive = useRef(true);
   const endedMatchIds = useRef(new Set<string>());
+  const subscribedMatchIds = useRef(new Set<string>());
+
+  const subscribeMatch = useCallback(
+    (
+      socket: ReturnType<typeof io>,
+      matchId: string,
+      failureMessage: (
+        timeout: Error | null,
+        ack?: { ok?: boolean; error?: { message?: string } },
+      ) => string,
+    ) => {
+      if (subscribedMatchIds.current.has(matchId)) {
+        return;
+      }
+      subscribedMatchIds.current.add(matchId);
+      socket
+        .timeout(8000)
+        .emit(
+          'match:subscribe',
+          { matchId },
+          (
+            timeout: Error | null,
+            ack: { ok?: boolean; error?: { message?: string } },
+          ) => {
+            if (timeout || !ack?.ok) {
+              subscribedMatchIds.current.delete(matchId);
+              if (alive.current) {
+                setSocketState(failureMessage(timeout, ack));
+              }
+            }
+          },
+        );
+    },
+    [],
+  );
 
   const loadMatches = useCallback(async () => {
     try {
@@ -60,6 +95,33 @@ export function useRealtimeMatches({
     (matchId: string, messages: Message[]) => {
       if (alive.current) {
         dispatch({ type: 'messages', sessionKey: userId, matchId, messages });
+        const latest = messages.at(-1);
+        if (latest) {
+          setMatches(previous =>
+            previous.map(match =>
+              match.id === matchId
+                ? {
+                    ...match,
+                    lastMessage: {
+                      id: latest.id,
+                      kind: latest.kind,
+                      ...(typeof latest.text === 'string'
+                        ? { text: latest.text }
+                        : {}),
+                      senderId: latest.senderId,
+                      createdAt: latest.createdAt,
+                    },
+                    hasUnread:
+                      activeRef.current?.id === matchId
+                        ? false
+                        : latest.senderId !== userId
+                          ? true
+                          : match.hasUnread,
+                  }
+                : match,
+            ),
+          );
+        }
       }
     },
     [userId],
@@ -71,6 +133,7 @@ export function useRealtimeMatches({
         return;
       }
       endedMatchIds.current.add(matchId);
+      subscribedMatchIds.current.delete(matchId);
       dispatch({ type: 'ended', sessionKey: userId, matchId });
       setMatches(previous => previous.filter(match => match.id !== matchId));
       setCelebratedMatch(previous =>
@@ -109,6 +172,7 @@ export function useRealtimeMatches({
       reconnection: true,
     });
     socketRef.current = socket;
+    const subscribed = subscribedMatchIds.current;
     let syncRunning = false;
     let syncAgain = false;
     let disposed = false;
@@ -141,26 +205,13 @@ export function useRealtimeMatches({
           ended(activeRef.current.id);
         }
         for (const match of result.filter(item => item.status === 'active')) {
-          socket
-            .timeout(8000)
-            .emit(
-              'match:subscribe',
-              { matchId: match.id },
-              (
-                timeout: Error | null,
-                ack: { ok?: boolean; error?: { message?: string } },
-              ) => {
-                if (alive.current && (timeout || !ack?.ok)) {
-                  setSocketState(
-                    timeout
-                      ? 'Room chưa xác nhận; dùng Tải lại.'
-                      : `Room bị từ chối: ${
-                          ack?.error?.message ?? 'không còn quyền'
-                        }`,
-                  );
-                }
-              },
-            );
+          subscribeMatch(socket, match.id, (timeout, ack) =>
+            timeout
+              ? 'Room chưa xác nhận; dùng Tải lại.'
+              : `Room bị từ chối: ${
+                  ack?.error?.message ?? 'không còn quyền'
+                }`,
+          );
         }
         if (activeRef.current) {
           const id = activeRef.current.id;
@@ -180,9 +231,10 @@ export function useRealtimeMatches({
     };
 
     socket.on('connect', sync);
-    socket.on('disconnect', () =>
-      setSocketState('Realtime ngắt; đang thử lại. Có thể Tải lại REST.'),
-    );
+    socket.on('disconnect', () => {
+      subscribedMatchIds.current.clear();
+      setSocketState('Realtime ngắt; đang thử lại. Có thể Tải lại REST.');
+    });
     socket.on('connect_error', () =>
       setSocketState('Chưa có realtime; có thể Tải lại REST.'),
     );
@@ -205,12 +257,13 @@ export function useRealtimeMatches({
     });
     return () => {
       disposed = true;
+      subscribed.clear();
       clearTimeout(matchRefresh);
       appState.remove();
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [api, ended, onMessages, saved, loadMatches]);
+  }, [api, ended, onMessages, saved, loadMatches, subscribeMatch]);
 
   useEffect(() => {
     const socket = socketRef.current;
@@ -218,19 +271,35 @@ export function useRealtimeMatches({
       return;
     }
     for (const match of matches.filter(item => item.status === 'active')) {
-      socket
-        .timeout(8000)
-        .emit(
-          'match:subscribe',
-          { matchId: match.id },
-          (error: Error | null, ack: { ok?: boolean }) => {
-            if (alive.current && (error || !ack?.ok)) {
-              setSocketState('Chưa vào được room. Thử tải lại kết nối.');
-            }
-          },
-        );
+      subscribeMatch(
+        socket,
+        match.id,
+        () => 'Chưa vào được room. Thử tải lại kết nối.',
+      );
     }
-  }, [matches]);
+  }, [matches, subscribeMatch]);
+
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (!active) {
+      return;
+    }
+    setMatches(previous =>
+      previous.map(match =>
+        match.id === active.id && match.hasUnread
+          ? { ...match, hasUnread: false }
+          : match,
+      ),
+    );
+    if (!socket?.connected) {
+      return;
+    }
+    subscribeMatch(
+      socket,
+      active.id,
+      () => 'Chưa vào được room. Thử tải lại kết nối.',
+    );
+  }, [active, subscribeMatch]);
 
   const isEnded = (matchId: string) => endedMatchIds.current.has(matchId);
 

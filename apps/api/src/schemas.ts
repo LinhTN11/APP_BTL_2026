@@ -54,6 +54,8 @@ export const profilePatch = object(
     gender: enumString(genders),
     bio: { type: "string", maxLength: 1000 },
     datingGoal: enumString(["relationship", "friendship", "casual", "unsure"]),
+    visibility: enumString(["public", "hidden"]),
+    incognito: { type: "boolean" },
     interests: {
       type: "array",
       maxItems: 20,
@@ -105,7 +107,7 @@ export const coords = object({
 export const messageBody = object(
   {
     clientMessageId: uuid,
-    kind: enumString(["text", "gif", "sticker", "location"]),
+    kind: enumString(["text", "gif", "sticker", "location", "image"]),
     text: { type: "string", minLength: 1, maxLength: 2000 },
     payload: { type: "object" },
   },
