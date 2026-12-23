@@ -158,18 +158,151 @@ async function fetchNotoCatalog(): Promise<StickerCatalogItem[]> {
   return cachedRemoteItems;
 }
 
+const klipyItemCache = new Map<string, StickerCatalogItem>();
+
+interface KlipyMediaFormat {
+  url?: string;
+}
+
+interface KlipyEntry {
+  id?: string | number;
+  slug?: string;
+  title?: string;
+  file?: {
+    hd?: Record<string, KlipyMediaFormat>;
+    md?: Record<string, KlipyMediaFormat>;
+    sm?: Record<string, KlipyMediaFormat>;
+  };
+  media_formats?: Record<string, KlipyMediaFormat>;
+}
+
+function pickKlipyUrl(entry: KlipyEntry, kind: "gif" | "sticker") {
+  const fromFiles =
+    entry.file?.md?.webp?.url ||
+    entry.file?.md?.gif?.url ||
+    entry.file?.sm?.webp?.url ||
+    entry.file?.sm?.gif?.url ||
+    entry.file?.hd?.webp?.url ||
+    entry.file?.hd?.gif?.url;
+  const fromMedia =
+    entry.media_formats?.webp?.url ||
+    entry.media_formats?.tinygif?.url ||
+    entry.media_formats?.gif?.url;
+  const preview =
+    entry.file?.sm?.webp?.url ||
+    entry.file?.sm?.gif?.url ||
+    entry.media_formats?.tinygif?.url ||
+    fromFiles ||
+    fromMedia ||
+    "";
+  const url = (kind === "gif" ? entry.file?.md?.gif?.url || entry.media_formats?.gif?.url : "") || fromFiles || fromMedia || preview;
+  return { url, previewUrl: preview };
+}
+
+async function fetchKlipyEndpoint(
+  apiKey: string,
+  kind: "gif" | "sticker",
+  query: string,
+): Promise<StickerCatalogItem[]> {
+  const segment = kind === "gif" ? "gifs" : "stickers";
+  const action = query ? "search" : "trending";
+  const qs = new URLSearchParams({
+    page: "1",
+    per_page: "24",
+    locale: "vi",
+    content_filter: "medium",
+  });
+  if (query) {
+    qs.set("q", query);
+  }
+  const url = `https://api.klipy.com/api/v1/${encodeURIComponent(
+    apiKey,
+  )}/${segment}/${action}?${qs.toString()}`;
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(4500),
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`KLIPY HTTP ${response.status}`);
+  }
+  const json = (await response.json()) as {
+    data?: { data?: KlipyEntry[] } | KlipyEntry[];
+  };
+  const rows = Array.isArray(json?.data)
+    ? json.data
+    : Array.isArray(json?.data?.data)
+      ? json.data.data
+      : [];
+  const items: StickerCatalogItem[] = [];
+  for (const row of rows) {
+    const rawId = row?.id ?? row?.slug;
+    if (!rawId) {
+      continue;
+    }
+    const { url: mediaUrl, previewUrl } = pickKlipyUrl(row, kind);
+    if (!mediaUrl && !previewUrl) {
+      continue;
+    }
+    const id = `klipy-${kind}-${String(rawId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+    const label = String(row.title || row.slug || id).slice(0, 60);
+    const item: StickerCatalogItem = {
+      id,
+      codepoint: "",
+      label,
+      category: kind === "gif" ? "GIF" : "Sticker",
+      kind,
+      url: mediaUrl || previewUrl,
+      previewUrl: previewUrl || mediaUrl,
+      lottieUrl: "",
+      tags: [id, label.toLowerCase(), ...(query ? [query.toLowerCase()] : [])],
+    };
+    klipyItemCache.set(`${kind}:${id}`, item);
+    items.push(item);
+  }
+  while (klipyItemCache.size > 400) {
+    const oldest = klipyItemCache.keys().next().value;
+    if (oldest !== undefined) {
+      klipyItemCache.delete(oldest);
+    }
+  }
+  return items;
+}
+
 export async function getStickerCatalog(
   query?: string
 ): Promise<StickerCatalogResponse> {
+  const q = (query ?? "").trim();
+  const klipyKey = (process.env.KLIPY_API_KEY ?? "").trim();
+  if (klipyKey) {
+    try {
+      const [gifs, stickers] = await Promise.all([
+        fetchKlipyEndpoint(klipyKey, "gif", q),
+        fetchKlipyEndpoint(klipyKey, "sticker", q),
+      ]);
+      const items = [...stickers, ...gifs];
+      if (items.length > 0) {
+        return {
+          provider: "klipy",
+          mode: "real",
+          gifs: gifs.map((i) => i.id),
+          stickers: stickers.map((i) => i.id),
+          items,
+        };
+      }
+    } catch {
+      // KLIPY unavailable or invalid key: fall back to official Google Noto Animated Emoji.
+    }
+  }
+
   const all = await fetchNotoCatalog();
-  const q = (query ?? "").trim().toLowerCase();
-  const filtered = q
+  const lower = q.toLowerCase();
+  const filtered = lower
     ? all.filter(
         (item) =>
-          item.id.toLowerCase().includes(q) ||
-          item.label.toLowerCase().includes(q) ||
-          item.category.toLowerCase().includes(q) ||
-          item.tags.some((t) => t.toLowerCase().includes(q))
+          item.id.toLowerCase().includes(lower) ||
+          item.label.toLowerCase().includes(lower) ||
+          item.category.toLowerCase().includes(lower) ||
+          item.tags.some((t) => t.toLowerCase().includes(lower))
       )
     : all;
   return {
@@ -185,6 +318,8 @@ export async function findStickerItem(
   kind: "gif" | "sticker",
   catalogId: string
 ): Promise<StickerCatalogItem | undefined> {
+  const klipyCached = klipyItemCache.get(`${kind}:${catalogId}`);
+  if (klipyCached) return klipyCached;
   const builtin = BUILTIN_ITEMS.find(
     (item) => item.kind === kind && item.id === catalogId
   );

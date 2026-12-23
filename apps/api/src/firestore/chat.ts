@@ -412,13 +412,21 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
     // Membership query observes committed matches from other backend processes.
     // Use ascending limit(50) to match the existing Cloud Firestore composite index
     // (memberIds CONTAINS, status ASC, createdAt ASC, id ASC); never disconnect on listener error.
+    const connectedAtMs = ctx.config.now();
+    let initialMatchesSeen = false;
     const stopNewMatches = ctx.collection("matches")
       .where("memberIds", "array-contains", socket.data.userId)
       .where("status", "==", "active")
       .orderBy("createdAt").orderBy("id").limit(50)
       .onSnapshot(snapshot => {
+        const isInitial = !initialMatchesSeen;
+        initialMatchesSeen = true;
         for (const change of snapshot.docChanges()) {
           if (change.type !== "added" || change.doc.data().status !== "active") continue;
+          if (isInitial) {
+            const createdMs = Date.parse(String(change.doc.data().createdAt ?? ""));
+            if (!Number.isFinite(createdMs) || createdMs < connectedAtMs - 2000) continue;
+          }
           void (async () => {
             await authenticate(ctx, socket.data.token);
             await requireActiveFirestoreMatch(ctx, socket.data.userId, change.doc.id);
@@ -445,6 +453,17 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
           Object.keys(body).some((key) => key !== "matchId")
         )
           fail(400, "VALIDATION_ERROR", "Thiếu matchId hợp lệ");
+        const room = `match:${body.matchId}`;
+        if (subscriptions.has(body.matchId) && socket.rooms.has(room)) {
+          await requireActiveFirestoreMatch(
+            ctx,
+            socket.data.userId,
+            body.matchId
+          );
+          if (closed || !socket.connected) return;
+          ack({ ok: true });
+          return;
+        }
         const occupied = new Set([
           ...subscriptions.keys(),
           ...pendingSubscriptions.keys(),
@@ -460,7 +479,6 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
           socket.data.userId,
           body.matchId
         );
-        const room = `match:${body.matchId}`;
         if (closed || !socket.connected) {
           await socket.leave(room);
           return;

@@ -115,11 +115,13 @@ export async function firestoreMatchDto(
   actor: string
 ) {
   const otherId = match.memberIds.find((id: string) => id !== actor);
-  const [otherUser, otherProfileDoc, readCursorDoc, legacyLatestSnap] =
+  const [[otherUserDoc, otherProfileDoc, readCursorDoc], legacyLatestSnap] =
     await Promise.all([
-      ctx.user(otherId),
-      ctx.ref("profiles", otherId).get(),
-      ctx.ref("readCursors", `${actor}_${match.id}`).get(),
+      ctx.db.getAll(
+        ctx.ref("users", otherId),
+        ctx.ref("profiles", otherId),
+        ctx.ref("readCursors", `${actor}_${match.id}`)
+      ),
       !match.lastMessage && typeof match.lastMessageAt === "string"
         ? ctx
             .collection("messages")
@@ -132,7 +134,12 @@ export async function firestoreMatchDto(
             .catch(() => null)
         : Promise.resolve(null),
     ]);
-  const mediaIds = (otherProfileDoc.data()?.mediaIds as string[] | undefined) ?? [];
+  const otherUserData = otherUserDoc.data();
+  const otherProfileData = otherProfileDoc.data();
+  if (!ctx.availableUser(otherUserData) || !otherProfileData)
+    return fail(404, "NOT_FOUND", "Không tìm thấy hồ sơ");
+  const otherUser = { id: otherId, displayName: otherProfileData.displayName };
+  const mediaIds = (otherProfileData.mediaIds as string[] | undefined) ?? [];
   const firstMediaId = mediaIds[0] ?? null;
   const avatarUrl = firstMediaId ? `/v1/media/${firstMediaId}/content` : null;
   const latest =
@@ -314,18 +321,9 @@ export function registerFirestoreMatching(
           ctx.ref("blocks", `${req.actor}_${target}`),
           ctx.ref("blocks", `${target}_${req.actor}`),
           ctx.ref("swipes", `${req.actor}_${target}`),
-          ctx.ref("matches", pairDocumentId(req.actor, target)),
-          ctx.ref("locations", target),
-          ctx.ref("boosts", target),
-          ctx.ref("swipes", `${target}_${req.actor}`),
-          ...(ownPhoneHash
-            ? [ctx.ref("contactBlocks", `${target}_${ownPhoneHash}`)]
-            : [])
+          ctx.ref("matches", pairDocumentId(req.actor, target))
         );
-        if (
-          docs.slice(1, 5).some((document) => document.exists) ||
-          (ownPhoneHash && docs[8]?.exists)
-        ) {
+        if (docs.slice(1, 5).some((document) => document.exists)) {
           excludedByInteraction++;
           continue;
         }
@@ -336,7 +334,10 @@ export function registerFirestoreMatching(
         }
         // F35 Incognito: only visible to people the incognito user already liked.
         if (profile!.incognito === true) {
-          const reverseAction = docs[7].data()?.action;
+          const reverseSwipe = (
+            await ctx.ref("swipes", `${target}_${req.actor}`).get()
+          ).data();
+          const reverseAction = reverseSwipe?.action;
           if (reverseAction !== "like" && reverseAction !== "super_like") {
             excludedByFilter++;
             continue;
@@ -437,7 +438,18 @@ export function registerFirestoreMatching(
             continue;
           }
         }
-        const location = docs[5].data();
+        const stage2 = await ctx.db.getAll(
+          ctx.ref("locations", target),
+          ctx.ref("boosts", target),
+          ...(ownPhoneHash
+            ? [ctx.ref("contactBlocks", `${target}_${ownPhoneHash}`)]
+            : [])
+        );
+        if (ownPhoneHash && stage2[2]?.exists) {
+          excludedByInteraction++;
+          continue;
+        }
+        const location = stage2[0].data();
         let distanceKm: number | null = null;
         if (ownLocation?.consent && location?.consent) {
           const dist = kilometres(ownLocation, location);
@@ -447,17 +459,12 @@ export function registerFirestoreMatching(
           }
           distanceKm = Math.max(1, Math.round(dist));
         }
-        // Recheck block visibility before returning the public profile DTO.
-        if (await ctx.blocked(req.actor, target)) {
-          excludedByInteraction++;
-          continue;
-        }
-        const dto = await ctx.profile(target);
+        const dto = await ctx.profile(target, false, profile);
         if (!(dto.media?.length > 0)) {
           excludedByIncomplete++;
           continue;
         }
-        const boostDoc = docs[6].data();
+        const boostDoc = stage2[1].data();
         const boosted =
           !!boostDoc &&
           typeof boostDoc.expiresAt === "string" &&

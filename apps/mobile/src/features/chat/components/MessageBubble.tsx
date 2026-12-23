@@ -1,47 +1,117 @@
-import React, { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import LottieView from 'lottie-react-native';
 import type { Api, Message } from '../../../shared/api';
-import { PinIcon } from '../../../shared/icons';
 import { useReducedMotion } from '../../../shared/motion/motion';
 import { fonts } from '../../../shared/theme/typography';
 import { Palette, useSemanticColors } from '../../../shared/ui';
+import { getMessengerImageSize, resolveMessageImageUrl } from '../utils/chatMedia';
+import { EyeOffIcon, PhotoIcon } from './ChatIcons';
+import { LocationPreview } from './LocationMap';
 
-function openMap(latitude: unknown, longitude: unknown) {
-  if (typeof latitude === 'number' && typeof longitude === 'number') {
-    void Linking.openURL(
-      `https://maps.google.com/?q=${latitude},${longitude}`,
-    ).catch(() => {});
-  }
-}
-
-export function MessageBubble({
+export const MessageBubble = React.memo(function MessageBubble({
   api,
   message,
   isMe,
+  otherName,
+  peerAvatarUrl,
+  showPeerAvatar = true,
+  clusterPosition = 'single',
+  tightBottom = false,
+  showStatus = false,
+  showExactTime = false,
   seen = false,
+  flashNonce,
   blockedKeywords,
   onPressImage,
+  onPressLocation,
+  onToggleTime,
 }: {
   api?: Api;
   message: Message;
   isMe: boolean;
   otherName: string;
+  peerAvatarUrl?: string | null;
+  showPeerAvatar?: boolean;
+  clusterPosition?: 'single' | 'first' | 'middle' | 'last';
+  tightBottom?: boolean;
+  showStatus?: boolean;
+  showExactTime?: boolean;
   seen?: boolean;
+  flashNonce?: number;
   blockedKeywords?: string[];
   onPressImage?: (info: {
     url: string;
     messageId: string;
     isMe: boolean;
     sensitive: boolean;
+    width?: number;
+    height?: number;
   }) => void;
+  onPressLocation?: (info: {
+    latitude: number;
+    longitude: number;
+    createdAt: string;
+  }) => void;
+  onToggleTime?: () => void;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
   const reducedMotion = useReducedMotion();
+  const { width: windowWidth } = useWindowDimensions();
   const [lottieFailed, setLottieFailed] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [imageRevealed, setImageRevealed] = useState(false);
+  const [imgLoading, setImgLoading] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  const [loadedSize, setLoadedSize] = useState<{
+    url: string;
+    width: number;
+    height: number;
+  } | null>(null);
+  const flashAnim = useRef(new Animated.Value(0)).current;
+  const lastFlashRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (flashNonce === undefined || flashNonce === lastFlashRef.current) {
+      return;
+    }
+    lastFlashRef.current = flashNonce;
+    flashAnim.stopAnimation();
+    if (reducedMotion) {
+      flashAnim.setValue(0);
+      return;
+    }
+    flashAnim.setValue(0);
+    const anim = Animated.sequence([
+      Animated.timing(flashAnim, {
+        toValue: 1,
+        duration: 150,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+      Animated.delay(550),
+      Animated.timing(flashAnim, {
+        toValue: 0,
+        duration: 450,
+        useNativeDriver: true,
+        isInteraction: false,
+      }),
+    ]);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [flashAnim, flashNonce, reducedMotion]);
 
   const matchedKeyword =
     !isMe &&
@@ -57,73 +127,89 @@ export function MessageBubble({
         )
       : undefined;
 
-  const timeText = new Date(message.createdAt).toLocaleTimeString('vi-VN', {
+  const exactTimeText = new Date(message.createdAt).toLocaleTimeString('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
   });
 
   const myBubbleBg = p.primary;
   const myTextColor = p.onPrimary;
-  const isMedia =
-    message.kind === 'image' ||
-    message.kind === 'gif' ||
-    message.kind === 'sticker';
+  const isSticker = message.kind === 'gif' || message.kind === 'sticker';
+  const isImage = message.kind === 'image';
+  const isLocation = message.kind === 'location';
 
   const renderContent = () => {
     if (message.kind === 'location') {
-      return (
-        <View style={styles.locationCard}>
-          <View style={styles.locationCardHeader}>
-            <PinIcon size={16} color={isMe ? myTextColor : p.accent} />
-            <Text
-              style={[
-                styles.messageContent,
-                styles.locationCardText,
-                { color: isMe ? myTextColor : p.ink },
-              ]}
-            >
-              {`Vị trí do người gửi chia sẻ: ${message.payload?.latitude}, ${message.payload?.longitude}`}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Mở vị trí trên bản đồ"
+      const latitude = message.payload?.latitude;
+      const longitude = message.payload?.longitude;
+      if (
+        typeof latitude === 'number' &&
+        Number.isFinite(latitude) &&
+        typeof longitude === 'number' &&
+        Number.isFinite(longitude)
+      ) {
+        return (
+          <LocationPreview
+            id={message.id}
+            latitude={latitude}
+            longitude={longitude}
             onPress={() =>
-              openMap(message.payload?.latitude, message.payload?.longitude)
+              onPressLocation?.({
+                latitude,
+                longitude,
+                createdAt: message.createdAt,
+              })
             }
-            style={[
-              styles.mapBtn,
-              isMe
-                ? styles.mapBtnMe
-                : { backgroundColor: semantic.accentSoft },
-            ]}
-          >
-            <Text
-              style={[
-                styles.mapBtnText,
-                { color: isMe ? myTextColor : p.accent },
-              ]}
-            >
-              Mở trên bản đồ
-            </Text>
-          </Pressable>
-        </View>
+            onToggleTime={onToggleTime}
+          />
+        );
+      }
+      return (
+        <Text
+          style={[
+            styles.messageContent,
+            { color: isMe ? myTextColor : p.ink },
+          ]}
+        >
+          Đã chia sẻ một vị trí
+        </Text>
       );
     }
 
     if (message.kind === 'image') {
-      const rawUrl =
-        typeof message.payload?.url === 'string'
-          ? message.payload.url
-          : typeof message.payload?.mediaId === 'string'
-            ? `/v1/media/${message.payload.mediaId}/content`
-            : '';
+      const rawUrl = resolveMessageImageUrl(message);
       const isSensitive = message.payload?.sensitive === true;
-      const shouldShield = (!isMe || isSensitive) && !imageRevealed;
+      const shouldShield = isSensitive && !imageRevealed;
       const source = api && rawUrl ? api.mediaSource(rawUrl) : undefined;
       if (source) {
+        const payloadWidth =
+          typeof message.payload?.width === 'number' &&
+          Number.isFinite(message.payload.width) &&
+          message.payload.width > 0
+            ? message.payload.width
+            : undefined;
+        const payloadHeight =
+          typeof message.payload?.height === 'number' &&
+          Number.isFinite(message.payload.height) &&
+          message.payload.height > 0
+            ? message.payload.height
+            : undefined;
+        const naturalWidth =
+          loadedSize?.url === rawUrl ? loadedSize.width : payloadWidth;
+        const naturalHeight =
+          loadedSize?.url === rawUrl ? loadedSize.height : payloadHeight;
+        const frameSize = getMessengerImageSize(
+          { width: naturalWidth, height: naturalHeight },
+          windowWidth,
+        );
         return (
-          <View style={styles.chatPhotoWrap}>
+          <View
+            style={[
+              styles.messengerImageFrame,
+              frameSize,
+              { backgroundColor: p.surface },
+            ]}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -134,29 +220,73 @@ export function MessageBubble({
               onPress={() => {
                 if (shouldShield) {
                   setImageRevealed(true);
-                } else {
+                } else if (!imgFailed) {
                   onPressImage?.({
                     url: rawUrl,
                     messageId: message.id,
                     isMe,
                     sensitive: isSensitive,
+                    width: naturalWidth,
+                    height: naturalHeight,
                   });
                 }
               }}
+              style={StyleSheet.absoluteFill}
             >
-              <Image
-                source={source}
-                blurRadius={shouldShield ? 18 : 0}
-                accessibilityLabel="Ảnh trong cuộc trò chuyện"
-                style={styles.chatPhoto}
-                resizeMode="cover"
-              />
-              {shouldShield && (
+              {imgFailed ? (
+                <View style={styles.imageFallback}>
+                  <PhotoIcon size={24} color={p.muted} />
+                  <Text style={[styles.imageFallbackText, { color: p.muted }]}>
+                    Không tải được ảnh
+                  </Text>
+                </View>
+              ) : (
+                <Image
+                  source={source}
+                  blurRadius={shouldShield ? 18 : 0}
+                  accessibilityLabel="Ảnh trong cuộc trò chuyện"
+                  style={StyleSheet.absoluteFill}
+                  resizeMode="cover"
+                  onLoadStart={() => {
+                    setImgFailed(false);
+                    setImgLoading(true);
+                  }}
+                  onLoadEnd={() => setImgLoading(false)}
+                  onError={() => {
+                    setImgLoading(false);
+                    setImgFailed(true);
+                  }}
+                  onLoad={({ nativeEvent }) => {
+                    const src = nativeEvent?.source;
+                    if (
+                      src &&
+                      typeof src.width === 'number' &&
+                      src.width > 0 &&
+                      typeof src.height === 'number' &&
+                      src.height > 0
+                    ) {
+                      setLoadedSize(prev =>
+                        prev &&
+                        prev.url === rawUrl &&
+                        prev.width === src.width &&
+                        prev.height === src.height
+                          ? prev
+                          : { url: rawUrl, width: src.width, height: src.height },
+                      );
+                    }
+                  }}
+                />
+              )}
+              {imgLoading && !imgFailed && (
+                <View style={styles.imageLoadingOverlay} pointerEvents="none">
+                  <ActivityIndicator size="small" color={p.accent} />
+                </View>
+              )}
+              {shouldShield && !imgFailed && (
                 <View style={styles.photoShieldOverlay}>
+                  <EyeOffIcon size={20} color="#FFFFFF" />
                   <Text style={styles.photoShieldTitle}>
-                    {isSensitive
-                      ? 'Ảnh bị đánh dấu nhạy cảm'
-                      : 'Ảnh được làm mờ bảo vệ'}
+                    Ảnh bị đánh dấu nhạy cảm
                   </Text>
                   <View style={styles.photoShieldPill}>
                     <Text style={styles.photoShieldBtnText}>Nhấn để xem</Text>
@@ -164,16 +294,15 @@ export function MessageBubble({
                 </View>
               )}
             </Pressable>
-            {(!isMe || isSensitive) && imageRevealed && (
+            {isSensitive && imageRevealed && !imgFailed && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Làm mờ lại ảnh"
+                hitSlop={6}
                 onPress={() => setImageRevealed(false)}
-                style={styles.reblurBtn}
+                style={styles.reblurPill}
               >
-                <Text style={[styles.hideAgainText, { color: p.muted }]}>
-                  Làm mờ lại ảnh
-                </Text>
+                <Text style={styles.reblurPillText}>Làm mờ lại</Text>
               </Pressable>
             )}
           </View>
@@ -217,11 +346,6 @@ export function MessageBubble({
               style={styles.stickerMedia}
               onAnimationFailure={() => setLottieFailed(true)}
             />
-            {!!label && (
-              <Text style={[styles.stickerCaption, { color: p.muted }]}>
-                {label}
-              </Text>
-            )}
           </View>
         );
       }
@@ -232,14 +356,11 @@ export function MessageBubble({
             <Image
               source={{ uri: imageUrl }}
               accessibilityLabel={label || 'Sticker'}
-              style={styles.stickerMedia}
-              resizeMode="contain"
+              style={
+                message.kind === 'gif' ? styles.gifMedia : styles.stickerMedia
+              }
+              resizeMode={message.kind === 'gif' ? 'cover' : 'contain'}
             />
-            {!!label && (
-              <Text style={[styles.stickerCaption, { color: p.muted }]}>
-                {label}
-              </Text>
-            )}
           </View>
         );
       }
@@ -299,86 +420,225 @@ export function MessageBubble({
     );
   };
 
+  const clusterRadiusStyle = isMe
+    ? clusterPosition === 'first'
+      ? styles.myFirst
+      : clusterPosition === 'middle'
+        ? styles.myMiddle
+        : clusterPosition === 'last'
+          ? styles.myLast
+          : null
+    : clusterPosition === 'first'
+      ? styles.theirFirst
+      : clusterPosition === 'middle'
+        ? styles.theirMiddle
+        : clusterPosition === 'last'
+          ? styles.theirLast
+          : null;
+
+  const bubbleStyle = isSticker
+    ? [styles.stickerBubble]
+    : isImage || isLocation
+      ? [styles.imageBubbleBare]
+      : [
+          styles.messageBubble,
+          isMe
+            ? [{ backgroundColor: myBubbleBg }]
+            : [
+                { backgroundColor: p.surface },
+                !semantic.isDark && {
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: p.border,
+                },
+              ],
+          clusterRadiusStyle,
+        ];
+
+  const bubbleNode =
+    message.kind === 'image' || message.kind === 'location' || !onToggleTime ? (
+      <View style={bubbleStyle}>{renderContent()}</View>
+    ) : (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Xem thời gian tin nhắn"
+        onPress={onToggleTime}
+        style={({ pressed }) => [bubbleStyle, pressed && styles.bubblePressed]}
+      >
+        {renderContent()}
+      </Pressable>
+    );
+
   return (
-    <View
-      style={[
-        styles.bubbleWrap,
-        isMe ? styles.bubbleWrapMe : styles.bubbleWrapThem,
-      ]}
-    >
-      <View style={isMe ? styles.myColumn : styles.themColumn}>
-        <View
-          style={[
-            styles.messageBubble,
-            isMedia
-              ? [
-                  styles.mediaBubble,
-                  { backgroundColor: p.surface, borderColor: p.border },
-                ]
-              : isMe
-                ? [styles.myBubble, { backgroundColor: myBubbleBg }]
-                : [
-                    styles.theirBubble,
-                    { backgroundColor: p.surface, borderColor: p.border },
-                  ],
-          ]}
-        >
-          {renderContent()}
-        </View>
-        <Text
-          style={[
-            styles.metaFooter,
-            isMe ? styles.metaFooterRight : styles.metaFooterLeft,
-            { color: p.muted },
-          ]}
-        >
-          {isMe ? `${seen ? 'Đã xem' : 'Đã gửi'} · ${timeText}` : timeText}
+    <View style={[styles.group, tightBottom && styles.groupTight]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.flashHighlight,
+          {
+            backgroundColor: p.accent,
+            opacity: flashAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 0.22],
+            }),
+          },
+        ]}
+      />
+      {showExactTime && (
+        <Text style={[styles.exactTime, { color: p.muted }]}>
+          {exactTimeText}
         </Text>
+      )}
+      <View
+        style={[
+          styles.bubbleRow,
+          isMe ? styles.bubbleRowMe : styles.bubbleRowThem,
+        ]}
+      >
+        {!isMe && (
+          <View style={styles.avatarSlot}>
+            {showPeerAvatar ? (
+              api && peerAvatarUrl ? (
+                <Image
+                  source={api.mediaSource(peerAvatarUrl)}
+                  style={styles.peerAvatarImg}
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.peerAvatar,
+                    { backgroundColor: semantic.accentSoft },
+                  ]}
+                >
+                  <Text style={[styles.peerAvatarInitial, { color: p.accent }]}>
+                    {otherName.slice(0, 1).toUpperCase()}
+                  </Text>
+                </View>
+              )
+            ) : null}
+          </View>
+        )}
+        <View style={isMe ? styles.myColumn : styles.themColumn}>
+          {bubbleNode}
+        </View>
       </View>
+      {isMe && showStatus && (
+        <Text style={[styles.statusFooter, { color: p.muted }]}>
+          {seen ? 'Đã xem' : 'Đã gửi'}
+        </Text>
+      )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  bubbleWrap: { width: '100%', flexDirection: 'row' },
-  bubbleWrapMe: { justifyContent: 'flex-end' },
-  bubbleWrapThem: { justifyContent: 'flex-start' },
-  myColumn: { maxWidth: '78%', alignItems: 'flex-end', gap: 4 },
-  themColumn: { maxWidth: '78%', alignItems: 'flex-start', gap: 4 },
+  group: { width: '100%', gap: 3, marginBottom: 10 },
+  groupTight: { marginBottom: 2 },
+  flashHighlight: {
+    position: 'absolute',
+    top: -4,
+    bottom: -4,
+    left: -8,
+    right: -8,
+    borderRadius: 16,
+  },
+  exactTime: {
+    fontFamily: fonts.body,
+    fontSize: 11.5,
+    lineHeight: 16,
+    textAlign: 'center',
+    paddingVertical: 2,
+  },
+  bubbleRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+  },
+  bubbleRowMe: { justifyContent: 'flex-end' },
+  bubbleRowThem: { justifyContent: 'flex-start' },
+  avatarSlot: {
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  peerAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  peerAvatarImg: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  peerAvatarInitial: { fontFamily: fonts.strong, fontSize: 13.5 },
+  myColumn: { maxWidth: '82%', alignItems: 'flex-end' },
+  themColumn: { maxWidth: '82%', alignItems: 'flex-start' },
   messageBubble: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: 20,
   },
-  mediaBubble: {
-    padding: 6,
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
+  stickerBubble: {
+    backgroundColor: 'transparent',
+    padding: 2,
   },
-  myBubble: {
-    borderBottomRightRadius: 4,
+  bubblePressed: { opacity: 0.8 },
+  imageBubbleBare: {
+    backgroundColor: 'transparent',
+    padding: 0,
   },
-  theirBubble: {
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
+  myFirst: {
+    borderBottomRightRadius: 5,
+  },
+  myMiddle: {
+    borderTopRightRadius: 5,
+    borderBottomRightRadius: 5,
+  },
+  myLast: {
+    borderTopRightRadius: 5,
+  },
+  theirFirst: {
+    borderBottomLeftRadius: 5,
+  },
+  theirMiddle: {
+    borderTopLeftRadius: 5,
+    borderBottomLeftRadius: 5,
+  },
+  theirLast: {
+    borderTopLeftRadius: 5,
   },
   messageContent: {
     fontFamily: fonts.body,
-    fontSize: 15.5,
+    fontSize: 14.5,
     lineHeight: 21,
   },
-  chatPhotoWrap: {
-    gap: 4,
+  messengerImageFrame: {
+    borderRadius: 18,
+    overflow: 'hidden',
   },
-  chatPhoto: {
-    width: 220,
-    height: 220,
-    borderRadius: 14,
+  imageFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  imageFallbackText: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  imageLoadingOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   photoShieldOverlay: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 14,
+    borderRadius: 18,
     backgroundColor: 'rgba(15, 16, 22, 0.56)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -402,30 +662,41 @@ const styles = StyleSheet.create({
     fontFamily: fonts.strong,
     fontSize: 12,
   },
-  reblurBtn: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 4,
+  reblurPill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(12, 13, 10, 0.62)',
+  },
+  reblurPillText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.strong,
+    fontSize: 11,
   },
   stickerWrap: {
     alignItems: 'center',
-    padding: 6,
-    gap: 4,
+    padding: 2,
   },
   stickerMedia: {
-    width: 112,
-    height: 112,
+    width: 120,
+    height: 120,
   },
-  stickerCaption: {
+  gifMedia: {
+    width: 148,
+    height: 148,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  statusFooter: {
     fontFamily: fonts.body,
-    fontSize: 11,
+    fontSize: 11.5,
+    lineHeight: 15,
+    alignSelf: 'flex-end',
+    paddingRight: 4,
   },
-  metaFooter: {
-    fontFamily: fonts.body,
-    fontSize: 11,
-    lineHeight: 14,
-  },
-  metaFooterRight: { paddingRight: 4 },
-  metaFooterLeft: { paddingLeft: 4 },
   locationCard: { gap: 8 },
   locationCardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   locationCardText: { flex: 1 },

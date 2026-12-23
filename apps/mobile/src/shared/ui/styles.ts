@@ -55,7 +55,6 @@ export const s = StyleSheet.create({
   },
   feedbackBanner: {
     borderRadius: 14,
-    borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },

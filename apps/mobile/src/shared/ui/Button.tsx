@@ -1,7 +1,11 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Palette, useSemanticColors } from '../theme/palette';
 import { s } from './styles';
+
+const styles = StyleSheet.create({
+  ghostFrame: { borderWidth: 0 },
+});
 
 export function Button({
   label,
@@ -12,6 +16,7 @@ export function Button({
   secondary = false,
   danger = false,
   pill = false,
+  ghost = false,
   iconOnly = false,
   circleSize = 54,
   icon,
@@ -24,18 +29,22 @@ export function Button({
   secondary?: boolean;
   danger?: boolean;
   pill?: boolean;
+  ghost?: boolean;
   iconOnly?: boolean;
   circleSize?: number;
   icon?: React.ReactNode;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
+  const isGhost = ghost && !primary && !danger && !secondary;
   const backgroundColor = primary
     ? p.primary
     : danger
     ? semantic.errorSoft
     : secondary
     ? semantic.accentSoft
+    : isGhost
+    ? 'transparent'
     : p.surface;
   const borderColor = primary
     ? p.primary
@@ -43,6 +52,8 @@ export function Button({
     ? p.error
     : secondary
     ? p.accent
+    : isGhost
+    ? 'transparent'
     : p.border;
   const textColor = primary
     ? p.onPrimary
@@ -56,6 +67,7 @@ export function Button({
       style={[
         s.control,
         s.buttonFrame,
+        isGhost && styles.ghostFrame,
         pill && s.pillRadius,
         primary && s.primaryShadow,
         disabled && s.disabledButtonFrame,

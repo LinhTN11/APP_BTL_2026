@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
 import { Api, ApiError, type Match, type Message } from '../../../shared/api';
 import { currentLocation } from '../../../shared/services/location';
 import type { Task } from '../../../shared/ui';
@@ -47,6 +47,8 @@ export function useChatThread({
   const epoch = useRef(0);
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const locatingRef = useRef(false);
   const [catalog, setCatalog] = useState<ChatCatalog | null>(null);
   const [otherReadAt, setOtherReadAt] = useState<string | null>(null);
   const [blockedKeywords, setBlockedKeywords] = useState<string[]>([]);
@@ -163,38 +165,32 @@ export function useChatThread({
     }
   };
 
-  const shareLocation = () =>
-    task.run(async () => {
-      const requestEpoch = epoch.current;
-      const location = await currentLocation();
-      if (!alive.current || requestEpoch !== epoch.current) {
-        return;
+  const shareLocation = async () => {
+    if (locatingRef.current || !alive.current) {
+      return;
+    }
+    const requestEpoch = epoch.current;
+    locatingRef.current = true;
+    setLocating(true);
+    try {
+      await task.run(async () => {
+        const location = await currentLocation();
+        if (!alive.current || requestEpoch !== epoch.current) {
+          return;
+        }
+        await send({
+          clientMessageId: newClientMessageId(),
+          kind: 'location',
+          payload: location,
+        });
+      });
+    } finally {
+      locatingRef.current = false;
+      if (alive.current) {
+        setLocating(false);
       }
-      Alert.alert(
-        `Gửi vị trí cho ${match.otherUser.displayName}?`,
-        `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(
-          5,
-        )}. Người nhận có thể lưu lại tin vị trí.`,
-        [
-          { text: 'Hủy', style: 'cancel' },
-          {
-            text: 'Đồng ý gửi một lần',
-            onPress: () => {
-              if (!alive.current || requestEpoch !== epoch.current) {
-                return;
-              }
-              void task.run(() =>
-                send({
-                  clientMessageId: newClientMessageId(),
-                  kind: 'location',
-                  payload: location,
-                }),
-              );
-            },
-          },
-        ],
-      );
-    });
+    }
+  };
 
   const updateDraft = (value: string) => {
     draftRef.current = value;
@@ -240,6 +236,7 @@ export function useChatThread({
   return {
     loaded,
     sending,
+    locating,
     catalog,
     otherReadAt,
     blockedKeywords,

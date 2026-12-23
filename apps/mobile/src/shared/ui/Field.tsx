@@ -1,7 +1,37 @@
 import React, { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Palette } from '../theme/palette';
 import { s } from './styles';
+
+const fieldStyles = StyleSheet.create({
+  borderlessFrame: {
+    borderWidth: 0,
+  },
+  pillCompactFrame: {
+    borderRadius: 18,
+    paddingRight: 2,
+  },
+  pillCompactInput: {
+    borderRadius: 18,
+    minHeight: 36,
+    paddingVertical: 6,
+    paddingLeft: 14,
+    paddingRight: 14,
+    fontSize: 14.5,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+    maxHeight: 108,
+  },
+  pillCompactInputWithAction: {
+    paddingRight: 4,
+  },
+  pillRightAction: {
+    paddingRight: 3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
 
 export function Field({
   label,
@@ -21,6 +51,8 @@ export function Field({
   rightAction,
   hint,
   pill = false,
+  backgroundColor,
+  borderless = false,
 }: {
   label: string;
   value: string;
@@ -39,6 +71,8 @@ export function Field({
   rightAction?: React.ReactNode;
   hint?: string;
   pill?: boolean;
+  backgroundColor?: string;
+  borderless?: boolean;
 }) {
   const p = React.useContext(Palette);
   const [focused, setFocused] = useState(false);
@@ -52,12 +86,17 @@ export function Field({
       <View
         style={[
           s.fieldMaterial,
-          focused && s.fieldMaterialFocused,
+          focused && !borderless && s.fieldMaterialFocused,
+          borderless && fieldStyles.borderlessFrame,
           !editable && s.disabledField,
-          pill && { borderRadius: 24, paddingRight: 2 },
+          pill && fieldStyles.pillCompactFrame,
           {
-            backgroundColor: p.surface,
-            borderColor: focused ? p.accent : p.border,
+            backgroundColor: backgroundColor ?? p.surface,
+            borderColor: borderless
+              ? 'transparent'
+              : focused
+                ? p.accent
+                : p.border,
           },
         ]}
       >
@@ -88,10 +127,17 @@ export function Field({
             { color: p.ink },
             multiline && s.multiline,
             compact && s.compactInput,
-            pill && { borderRadius: 24, textAlignVertical: 'center', maxHeight: 110 },
+            pill && fieldStyles.pillCompactInput,
+            pill && !!rightAction && fieldStyles.pillCompactInputWithAction,
           ]}
         />
-        {rightAction && <View style={s.fieldRightAction}>{rightAction}</View>}
+        {rightAction && (
+          <View
+            style={[s.fieldRightAction, pill && fieldStyles.pillRightAction]}
+          >
+            {rightAction}
+          </View>
+        )}
       </View>
       {!!hint && <Text style={[s.fieldHint, { color: p.muted }]}>{hint}</Text>}
     </View>

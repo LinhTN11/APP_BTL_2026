@@ -11,9 +11,10 @@ import {
 export async function firestoreProfile(
   ctx: FirestoreContext,
   id: string,
-  own = false
+  own = false,
+  preloadedProfile?: Record<string, any>
 ) {
-  const p = (await ctx.ref("profiles", id).get()).data();
+  const p = preloadedProfile ?? (await ctx.ref("profiles", id).get()).data();
   if (!p) return fail(404, "NOT_FOUND", "Không tìm thấy hồ sơ");
   const ids = (p.mediaIds as string[]) ?? [];
   const media = ids.length

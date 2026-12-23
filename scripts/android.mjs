@@ -8,7 +8,7 @@ const deviceFlagIndex = process.argv.findIndex(
 );
 const requested =
   (deviceFlagIndex >= 0 ? process.argv[deviceFlagIndex + 1] : undefined) ||
-  process.env.ANDROID_SERIAL;
+  env.ANDROID_SERIAL;
 
 if (connected.length === 0) {
   console.error("No Android emulator or authorized USB device found.");
@@ -28,15 +28,13 @@ if (!requested && connected.length > 1) {
 }
 
 const target = requested ?? connected[0];
-for (const device of connected) {
-  for (const port of [env.PORT, "8081"]) {
-    const reverse = spawnSync(
-      adbPath(env),
-      ["-s", device, "reverse", `tcp:${port}`, `tcp:${port}`],
-      { env, stdio: "inherit", windowsHide: true }
-    );
-    if (reverse.status !== 0) process.exit(reverse.status || 1);
-  }
+for (const port of [env.PORT, "8081"]) {
+  const reverse = spawnSync(
+    adbPath(env),
+    ["-s", target, "reverse", `tcp:${port}`, `tcp:${port}`],
+    { env, stdio: "inherit", windowsHide: true }
+  );
+  if (reverse.status !== 0) process.exit(reverse.status || 1);
 }
 
 const child = spawnNpm(
