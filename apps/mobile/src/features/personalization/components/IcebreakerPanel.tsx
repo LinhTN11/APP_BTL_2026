@@ -54,7 +54,7 @@ export function IcebreakerPanel({
     <Panel style={styles.panel}>
       <View style={styles.rowBetween}>
         <Text style={[styles.title, { color: p.ink }]}>
-          Trò chơi phá băng (S32)
+          Trò chơi phá băng
         </Text>
         <Chip
           label={

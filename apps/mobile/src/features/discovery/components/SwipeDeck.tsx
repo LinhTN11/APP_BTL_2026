@@ -27,6 +27,7 @@ export function SwipeDeck({
   onSuperLike,
   onRewind,
   onOpenPremium,
+  onOpenProfile,
   onEnded,
 }: {
   api: Api;
@@ -36,9 +37,10 @@ export function SwipeDeck({
   ownProfileComplete: boolean;
   entitlement?: EntitlementSummary | null;
   onSwipe: (action: 'like' | 'pass', gateAnswer?: string) => Promise<void>;
-  onSuperLike?: () => Promise<void>;
+  onSuperLike?: (gateAnswer?: string) => Promise<void>;
   onRewind?: () => Promise<void>;
   onOpenPremium?: () => void;
+  onOpenProfile?: (profile: Profile) => void;
   onEnded: () => void;
 }) {
   const p = React.useContext(Palette);
@@ -56,11 +58,15 @@ export function SwipeDeck({
     swipe: onSwipe,
     enabled: false,
     reducedMotion,
+    hasLikeGate: false,
+    gateAnswer: '',
   });
   swipeRef.current = {
     swipe: onSwipe,
     enabled: !!profile && ownProfileComplete && !task.busy,
     reducedMotion,
+    hasLikeGate: !!profile.likeGate,
+    gateAnswer: gateAnswer.trim(),
   };
 
   const panResponder = useRef(
@@ -76,13 +82,30 @@ export function SwipeDeck({
       onPanResponderRelease: (_event, gesture) => {
         if (Math.abs(gesture.dx) > 110 && swipeRef.current.enabled) {
           const action = gesture.dx > 0 ? 'like' : 'pass';
+          if (
+            action === 'like' &&
+            swipeRef.current.hasLikeGate &&
+            !swipeRef.current.gateAnswer
+          ) {
+            Animated.spring(dragX, {
+              toValue: 0,
+              stiffness: 260,
+              damping: 22,
+              useNativeDriver: true,
+            }).start();
+            return;
+          }
+          const answer =
+            action === 'like' && swipeRef.current.hasLikeGate
+              ? swipeRef.current.gateAnswer
+              : undefined;
           Animated.timing(dragX, {
             toValue: gesture.dx > 0 ? 420 : -420,
             duration: 180,
             useNativeDriver: true,
           }).start(() => {
             dragX.setValue(0);
-            void swipeRef.current.swipe(action);
+            void swipeRef.current.swipe(action, answer);
           });
           return;
         }
@@ -143,7 +166,13 @@ export function SwipeDeck({
           }}
         >
           <View style={styles.deckCardFrame}>
-            <ProfileCard profile={profile} api={api} />
+            <ProfileCard
+              profile={profile}
+              api={api}
+              onOpenDetail={
+                onOpenProfile ? () => onOpenProfile(profile) : undefined
+              }
+            />
           {!reducedMotion && (
             <>
               <Animated.View
@@ -185,7 +214,7 @@ export function SwipeDeck({
 
       {profile.likeGate && (
         <Panel style={styles.gateBox}>
-          <Label>Câu hỏi trước khi thích (S31): {profile.likeGate.question}</Label>
+          <Label>Câu hỏi trước khi thích: {profile.likeGate.question}</Label>
           <Field
             label="Nhập câu trả lời của bạn"
             value={gateAnswer}
@@ -227,7 +256,11 @@ export function SwipeDeck({
               : 'Super Like'
           }
           icon={<Text style={[styles.dockGlyph, { color: '#3B82F6' }]}>★</Text>}
-          disabled={task.busy || !ownProfileComplete}
+          disabled={
+            task.busy ||
+            !ownProfileComplete ||
+            (!!profile.likeGate && !gateAnswer.trim())
+          }
           onPress={() => {
             if (
               (entitlement?.features?.superLikeDailyQuota ?? 0) <= 0 &&
@@ -237,7 +270,9 @@ export function SwipeDeck({
               return;
             }
             if (onSuperLike) {
-              void onSuperLike();
+              void onSuperLike(
+                profile.likeGate ? gateAnswer.trim() : undefined,
+              );
             }
           }}
         />
@@ -276,6 +311,7 @@ export function SwipeDeck({
         task={task}
         targetId={profile.userId}
         targetName={profile.displayName}
+        compact
         onEnded={onEnded}
       />
     </View>

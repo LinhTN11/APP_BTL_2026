@@ -14,6 +14,8 @@ export const CURATED_VENUES = [
     category: "Cà phê yên tĩnh",
     district: "Quận 1, TP.HCM",
     address: "Đường Sách Nguyễn Văn Bình, Bến Nghé, Quận 1",
+    latitude: 10.7801,
+    longitude: 106.6995,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Không gian mở, nhiều ánh sáng và có nhân viên thường trực.",
@@ -32,6 +34,8 @@ export const CURATED_VENUES = [
     category: "Cà phê trò chuyện",
     district: "Quận 1, TP.HCM",
     address: "27 Ngô Đức Kế, Bến Nghé, Quận 1",
+    latitude: 10.7745,
+    longitude: 106.7043,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Quán rộng rãi, bàn tách biệt vừa đủ để trò chuyện thoải mái.",
@@ -45,6 +49,8 @@ export const CURATED_VENUES = [
     category: "Nhà hàng ăn tối",
     district: "Hoàn Kiếm, Hà Nội",
     address: "18 Lý Thái Tổ, Hoàn Kiếm, Hà Nội",
+    latitude: 21.0278,
+    longitude: 105.8565,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Khu vực đông người qua lại, ánh sáng tốt vào buổi tối.",
@@ -63,6 +69,8 @@ export const CURATED_VENUES = [
     category: "Hoạt động ngoài trời",
     district: "Hai Bà Trưng, Hà Nội",
     address: "354A Lê Duẩn, Hai Bà Trưng, Hà Nội",
+    latitude: 21.0168,
+    longitude: 105.8442,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Nên đi vào ban ngày (07:00–17:30) khi đông người tập thể dục.",
@@ -91,6 +99,16 @@ export const EXPLORE_VIBES = [
   { id: "open", label: "Cởi mở & Kết bạn", datingGoals: ["friendship", "unsure"] },
 ] as const;
 
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const r = Math.PI / 180;
+  const x =
+    Math.sin(((lat2 - lat1) * r) / 2) ** 2 +
+    Math.cos(lat1 * r) *
+      Math.cos(lat2 * r) *
+      Math.sin(((lon2 - lon1) * r) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(x)));
+}
+
 export function registerFirestoreVenues(
   app: FastifyInstance,
   ctx: FirestoreContext
@@ -98,6 +116,36 @@ export function registerFirestoreVenues(
   app.get("/v1/venues", async (req) => {
     const queryObj = (req.query ?? {}) as Record<string, unknown>;
     const q = typeof queryObj.q === "string" ? queryObj.q.trim().toLowerCase() : "";
+    const matchId =
+      typeof queryObj.matchId === "string" ? queryObj.matchId.trim() : "";
+
+    // Compute approximate anchor point (own consented GPS, or midpoint with active match partner without revealing coordinates).
+    let anchor: { latitude: number; longitude: number; midpointUsed: boolean } | null = null;
+    const ownLoc = (await ctx.ref("locations", req.actor).get()).data();
+    if (ownLoc?.consent === true) {
+      anchor = {
+        latitude: ownLoc.latitude,
+        longitude: ownLoc.longitude,
+        midpointUsed: false,
+      };
+      if (matchId) {
+        const match = (await ctx.ref("matches", matchId).get()).data();
+        if (match?.status === "active" && match.memberIds?.includes(req.actor)) {
+          const otherId = match.memberIds.find((id: string) => id !== req.actor);
+          const otherLoc = otherId
+            ? (await ctx.ref("locations", otherId).get()).data()
+            : undefined;
+          if (otherLoc?.consent === true) {
+            anchor = {
+              latitude: (ownLoc.latitude + otherLoc.latitude) / 2,
+              longitude: (ownLoc.longitude + otherLoc.longitude) / 2,
+              midpointUsed: true,
+            };
+          }
+        }
+      }
+    }
+
     const filtered = CURATED_VENUES.filter(
       (v) =>
         !q ||
@@ -120,16 +168,31 @@ export function registerFirestoreVenues(
               ).toFixed(1)
             )
           : null;
+        const distanceKm = anchor
+          ? Number(
+              haversineKm(
+                anchor.latitude,
+                anchor.longitude,
+                venue.latitude,
+                venue.longitude
+              ).toFixed(1)
+            )
+          : null;
         return {
           ...venue,
           reviewCount: reviews.length,
           avgRating,
+          distanceKm,
         };
       })
     );
+    if (anchor) {
+      results.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
+    }
     return {
       data: results,
       meta: {
+        midpointUsed: anchor?.midpointUsed ?? false,
         disclaimer:
           "Địa điểm và đánh giá chỉ mang tính tham khảo; luôn ưu tiên không gian công cộng và tự chủ di chuyển.",
       },

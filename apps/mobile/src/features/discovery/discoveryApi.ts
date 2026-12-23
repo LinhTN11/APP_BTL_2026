@@ -16,7 +16,7 @@ export function getDiscoveryPage(
   api: Api,
   cursor?: string | null,
   limit = 10,
-  options?: { topic?: string; vibe?: string },
+  options?: { topic?: string; vibe?: string; mbti?: string; music?: string },
 ) {
   const params = [`limit=${limit}`];
   if (cursor) {
@@ -27,6 +27,12 @@ export function getDiscoveryPage(
   }
   if (options?.vibe) {
     params.push(`vibe=${encodeURIComponent(options.vibe)}`);
+  }
+  if (options?.mbti) {
+    params.push(`mbti=${encodeURIComponent(options.mbti)}`);
+  }
+  if (options?.music) {
+    params.push(`music=${encodeURIComponent(options.music)}`);
   }
   return api.request<Profile[]>(`/v1/discovery?${params.join('&')}`);
 }

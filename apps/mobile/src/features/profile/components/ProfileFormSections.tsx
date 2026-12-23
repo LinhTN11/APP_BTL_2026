@@ -1,7 +1,29 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Profile } from '../../../shared/api';
-import { Choice, Field, Panel, Title } from '../../../shared/ui';
+import { Button, Chip, Choice, Field, Label, Panel, Title } from '../../../shared/ui';
+
+function shiftBirthYear(current: string, deltaYears: number): string {
+  const maxYear = new Date().getFullYear() - 18;
+  const minYear = 1945;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(current.trim());
+  const baseYear = match ? Number(match[1]) : 2000;
+  const month = match ? match[2] : '06';
+  const day = match ? match[3] : '15';
+  const nextYear = Math.max(minYear, Math.min(maxYear, baseYear + deltaYears));
+  return `${nextYear}-${month}-${day}`;
+}
+
+const QUICK_INTERESTS = [
+  'Cà phê',
+  'Du lịch',
+  'Âm nhạc',
+  'Đọc sách',
+  'Thể thao',
+  'Ẩm thực',
+  'Chụp ảnh',
+  'Phim ảnh',
+];
 
 export function ProfileFormSections({
   profile,
@@ -28,6 +50,43 @@ export function ProfileFormSections({
           editable={!busy}
           onChangeText={value => onEdit({ dateOfBirth: value })}
         />
+        <View style={styles.chipRow}>
+          <Button
+            compact
+            pill
+            secondary
+            label="-1 năm"
+            disabled={busy}
+            onPress={() =>
+              onEdit({
+                dateOfBirth: shiftBirthYear(profile.dateOfBirth ?? '', -1),
+              })
+            }
+          />
+          <Button
+            compact
+            pill
+            secondary
+            label="+1 năm"
+            disabled={busy}
+            onPress={() =>
+              onEdit({
+                dateOfBirth: shiftBirthYear(profile.dateOfBirth ?? '', 1),
+              })
+            }
+          />
+          {(['1996-05-15', '1999-08-20', '2001-03-10', '2003-10-05'] as const).map(
+            preset => (
+              <Chip
+                key={preset}
+                label={preset.slice(0, 4)}
+                selected={profile.dateOfBirth?.startsWith(preset.slice(0, 4))}
+                disabled={busy}
+                onPress={() => onEdit({ dateOfBirth: preset })}
+              />
+            ),
+          )}
+        </View>
         <Choice
           label="Giới tính"
           value={profile.gender}
@@ -74,6 +133,31 @@ export function ProfileFormSections({
             onEdit({ interests: value.split(',').map(item => item.trim()) })
           }
         />
+        <Label muted>Chọn nhanh sở thích:</Label>
+        <View style={styles.chipRow}>
+          {QUICK_INTERESTS.map(tag => {
+            const cleaned = profile.interests.map(item => item.trim()).filter(Boolean);
+            const selected = cleaned.some(
+              item => item.toLowerCase() === tag.toLowerCase(),
+            );
+            return (
+              <Chip
+                key={tag}
+                label={tag}
+                selected={selected}
+                disabled={busy}
+                onPress={() => {
+                  const next = selected
+                    ? cleaned.filter(
+                        item => item.toLowerCase() !== tag.toLowerCase(),
+                      )
+                    : [...cleaned, tag];
+                  onEdit({ interests: next });
+                }}
+              />
+            );
+          })}
+        </View>
         <Field
           label="Cung hoàng đạo (tuỳ chọn)"
           value={profile.lifestyle?.zodiac ?? ''}
@@ -180,4 +264,5 @@ export function ProfileFormSections({
 
 const styles = StyleSheet.create({
   sectionCard: { padding: 18, gap: 14, borderRadius: 20 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

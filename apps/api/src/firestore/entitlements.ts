@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Transaction } from "firebase-admin/firestore";
 import { FirestoreContext, fail, hash, uid } from "./context.js";
-import { enumString, object, uuid } from "../schemas.js";
+import { enumString, object, str, uuid } from "../schemas.js";
 import {
   complete,
   encodePageCursor,
@@ -101,9 +101,6 @@ export async function getEffectiveEntitlement(
   if (!data || (data.plan !== "plus" && data.plan !== "gold")) {
     return { plan: "free", mode: "real", expiresAt: null, features: free.features };
   }
-  if (!ctx.config.demoMode && data.mode === "demo") {
-    return { plan: "free", mode: "real", expiresAt: null, features: free.features };
-  }
   if (typeof data.expiresAt === "string") {
     const expiryMs = Date.parse(data.expiresAt);
     if (!Number.isFinite(expiryMs) || expiryMs <= ctx.config.now()) {
@@ -134,10 +131,9 @@ export function registerFirestoreEntitlements(
 ) {
   app.get("/v1/plans", async () => ({
     data: {
-      billingMode: ctx.config.demoMode ? "demo" : "unavailable",
-      notice: ctx.config.demoMode
-        ? "Chế độ emulator/demo: mua gói chỉ cấp quyền mô phỏng, không thu tiền thật."
-        : "Thanh toán thật chưa tích hợp trên cloud; chỉ hiển thị danh mục quyền lợi tham khảo.",
+      billingMode: "demo",
+      notice:
+        "Ví nội bộ trên app: mỗi tài khoản mặc định có 500.000đ để mua gói Gặp Plus (99.000đ) hoặc Gặp Gold (199.000đ), không tích hợp thanh toán tiền thật.",
       plans: PLAN_CATALOG,
     },
   }));
@@ -167,13 +163,6 @@ export function registerFirestoreEntitlements(
   });
 
   app.post("/v1/demo/wallet/reset", async (req) => {
-    if (!ctx.config.demoMode) {
-      fail(
-        503,
-        "PROVIDER_UNAVAILABLE",
-        "Ví trải nghiệm chỉ khả dụng trong chế độ demo/emulator"
-      );
-    }
     const nowIso = ctx.date();
     await ctx.db.runTransaction(async (tx) => {
       await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
@@ -198,13 +187,6 @@ export function registerFirestoreEntitlements(
       },
     },
     async (req) => {
-      if (!ctx.config.demoMode) {
-        fail(
-          503,
-          "PROVIDER_UNAVAILABLE",
-          "Mua gói mô phỏng chỉ khả dụng trong chế độ demo/emulator"
-        );
-      }
       const { plan, clientPurchaseId } = req.body as {
         plan: "plus" | "gold";
         clientPurchaseId: string;
@@ -391,13 +373,20 @@ export function registerFirestoreEntitlements(
     "/v1/super-likes",
     {
       schema: {
-        body: object({
-          targetUserId: uuid,
-        }),
+        body: object(
+          {
+            targetUserId: uuid,
+            gateAnswer: str(100),
+          },
+          ["targetUserId"]
+        ),
       },
     },
     async (req) => {
-      const { targetUserId } = req.body as { targetUserId: string };
+      const { targetUserId, gateAnswer } = req.body as {
+        targetUserId: string;
+        gateAnswer?: string;
+      };
       const actor = req.actor;
       if (actor === targetUserId) {
         fail(422, "SELF_ACTION", "Không thể chọn chính mình");
@@ -488,6 +477,22 @@ export function registerFirestoreEntitlements(
         }
         if (swipe && swipe.action !== "super_like") {
           fail(409, "SWIPE_CONFLICT", "Đã chọn hồ sơ này");
+        }
+        if (
+          !swipe &&
+          targetProfile?.likeGate?.answer &&
+          typeof targetProfile.likeGate.answer === "string"
+        ) {
+          const expected = targetProfile.likeGate.answer.trim().toLowerCase();
+          const provided =
+            typeof gateAnswer === "string" ? gateAnswer.trim().toLowerCase() : "";
+          if (!provided || provided !== expected) {
+            fail(
+              422,
+              "GATE_ANSWER_INCORRECT",
+              "Câu trả lời câu hỏi trước khi thích chưa chính xác."
+            );
+          }
         }
 
         const used = typeof usage?.count === "number" ? usage.count : 0;
@@ -654,18 +659,31 @@ export function registerFirestoreEntitlements(
 
   // F34: Boost & Super Boost (S52)
   app.get("/v1/me/boost", async (req) => {
-    const doc = (await ctx.ref("boosts", req.actor).get()).data();
+    const [boostDoc, entitlement] = await Promise.all([
+      ctx.ref("boosts", req.actor).get(),
+      getEffectiveEntitlement(ctx, req.actor),
+    ]);
+    const doc = boostDoc.data();
     const nowMs = ctx.config.now();
     const active =
       !!doc &&
       typeof doc.expiresAt === "string" &&
       Date.parse(doc.expiresAt) > nowMs;
+    const mode = active
+      ? doc!.mode === "demo"
+        ? ("demo" as const)
+        : ("real" as const)
+      : ctx.config.demoMode
+      ? ("demo" as const)
+      : entitlement.plan !== "free"
+      ? ("real" as const)
+      : ("unavailable" as const);
     return {
       data: {
         active,
         tier: active ? doc!.tier : null,
         expiresAt: active ? doc!.expiresAt : null,
-        mode: ctx.config.demoMode ? ("demo" as const) : ("unavailable" as const),
+        mode,
       },
     };
   });
@@ -741,7 +759,7 @@ export function registerFirestoreEntitlements(
       .collection("swipes")
       .where("actorId", "==", req.actor)
       .orderBy("createdAt")
-      .limitToLast(10)
+      .limit(50)
       .get();
     const lastPass = [...snap.docs]
       .reverse()

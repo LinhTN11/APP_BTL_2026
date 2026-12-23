@@ -82,10 +82,12 @@ export function ProfileCard({
   profile,
   api,
   previewBadge,
+  onOpenDetail,
 }: {
   profile: Profile;
   api: Api;
   previewBadge?: string;
+  onOpenDetail?: () => void;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
@@ -154,23 +156,40 @@ export function ProfileCard({
               ))}
             </View>
           )}
-          {photos.length > 1 && (
+          {photos.length > 1 ? (
             <View style={styles.photoTapLayer}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Ảnh trước"
-                style={styles.photoTapZone}
+                style={styles.photoTapSide}
                 onPress={() =>
                   setPhotoIndex(idx => (idx > 0 ? idx - 1 : photos.length - 1))
                 }
               />
+              {onOpenDetail && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Xem chi tiết hồ sơ ${profile.displayName}`}
+                  style={styles.photoTapCenter}
+                  onPress={onOpenDetail}
+                />
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Ảnh tiếp theo"
-                style={styles.photoTapZone}
+                style={styles.photoTapSide}
                 onPress={() => setPhotoIndex(idx => (idx + 1) % photos.length)}
               />
             </View>
+          ) : (
+            onOpenDetail && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Xem chi tiết hồ sơ ${profile.displayName}`}
+                style={styles.photoTapLayer}
+                onPress={onOpenDetail}
+              />
+            )
           )}
           <View pointerEvents="none" style={styles.scrimWrap}>
             <View style={styles.scrimTop} />
@@ -193,20 +212,42 @@ export function ProfileCard({
                     <CheckIcon size={12} color="#FFFFFF" />
                   </View>
                 )}
+                {typeof profile.distanceKm === 'number' && (
+                  <View style={styles.heroTagPill}>
+                    <Text style={styles.heroTagText}>
+                      {`Cách bạn ~${profile.distanceKm} km`}
+                    </Text>
+                  </View>
+                )}
+                {profile.reputationBadges?.map(badge => (
+                  <View key={badge} style={styles.heroTagPill}>
+                    <Text style={styles.heroTagText}>{`✓ ${badge}`}</Text>
+                  </View>
+                ))}
               </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  expanded ? 'Thu gọn chi tiết hồ sơ' : 'Mở rộng chi tiết hồ sơ'
+                  onOpenDetail
+                    ? `Xem chi tiết hồ sơ ${profile.displayName}`
+                    : expanded
+                      ? 'Thu gọn chi tiết hồ sơ'
+                      : 'Mở rộng chi tiết hồ sơ'
                 }
-                onPress={() => setExpanded(v => !v)}
+                onPress={() => {
+                  if (onOpenDetail) {
+                    onOpenDetail();
+                  } else {
+                    setExpanded(v => !v);
+                  }
+                }}
                 style={({ pressed }) => [
                   styles.expandArrowBtn,
                   pressed && { opacity: 0.75 },
                 ]}
               >
                 <Text style={styles.expandArrowText}>
-                  {expanded ? '↓' : '↑'}
+                  {onOpenDetail ? '↗' : expanded ? '↓' : '↑'}
                 </Text>
               </Pressable>
             </View>
@@ -246,6 +287,12 @@ export function ProfileCard({
           <View style={styles.subheadRow}>
             <Chip label={gender} />
             <Chip label={goal} />
+            {typeof profile.distanceKm === 'number' && (
+              <Chip label={`Cách bạn ~${profile.distanceKm} km`} />
+            )}
+            {profile.reputationBadges?.map(badge => (
+              <Chip key={badge} label={`✓ ${badge}`} selected />
+            ))}
           </View>
         </View>
       )}
@@ -542,7 +589,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     zIndex: 4,
   },
-  photoTapZone: { flex: 1 },
+  photoTapSide: { flex: 1 },
+  photoTapCenter: { flex: 1.5 },
   scrimWrap: {
     position: 'absolute',
     left: 0,

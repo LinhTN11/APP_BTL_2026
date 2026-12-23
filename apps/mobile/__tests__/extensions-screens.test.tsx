@@ -171,8 +171,8 @@ test('AiChatAssistantPanel and ChatDatePlanPanel render cleanly', async () => {
         : String(node.props.children),
     )
     .join(' ');
-  expect(copy).toContain('Gợi ý câu mở lời (S47)');
-  expect(copy).toContain('Lịch hẹn trong chat (S56)');
+  expect(copy).toContain('Gợi ý câu mở lời');
+  expect(copy).toContain('Lịch hẹn trong chat');
 });
 
 test('SafetyScreen renders safety resources, content check, and contact blocks', async () => {
@@ -213,6 +213,6 @@ test('SafetyScreen renders safety resources, content check, and contact blocks',
     .join(' ');
   expect(copy).toContain('Trung tâm an toàn');
   expect(copy).toContain('An toàn cho buổi gặp đầu tiên');
-  expect(copy).toContain('Kiểm tra nội dung đáng ngờ (S35)');
+  expect(copy).toContain('Kiểm tra nội dung đáng ngờ');
   expect(copy).toContain('Chặn liên hệ theo số điện thoại');
 });

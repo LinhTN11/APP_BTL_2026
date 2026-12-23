@@ -1,6 +1,14 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Api, type Profile } from '../../../shared/api';
+import { ProfileCard } from '../../discovery/components/ProfileCard';
+import {
+  disableBiometricLock,
+  enableBiometricLock,
+  getSupportedBiometryLabel,
+  isBiometricLockEnabled,
+  type BiometryLabel,
+} from '../../../shared/services/biometrics';
 import { openLocationSettings } from '../../../shared/services/location';
 import { AppearancePreference } from '../../../shared/theme';
 import { fonts } from '../../../shared/theme/typography';
@@ -36,6 +44,7 @@ export default function MyProfile({
   api,
   onSaved,
   onDirty,
+  onLogout,
   onOpenFeatures,
   onOpenSafety,
   onOpenPremium,
@@ -45,6 +54,7 @@ export default function MyProfile({
   api: Api;
   onSaved: (profile?: Profile) => void;
   onDirty: (value: boolean) => void;
+  onLogout?: () => void;
   onOpenFeatures?: () => void;
   onOpenSafety?: () => void;
   onOpenPremium?: () => void;
@@ -54,7 +64,56 @@ export default function MyProfile({
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
   const appearance = React.useContext(AppearancePreference);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [section, setSection] = useState<'all' | 'edit' | 'settings' | 'verify'>(
+    'all',
+  );
+  const [biometricLabel, setBiometricLabel] = useState<BiometryLabel | null>(
+    null,
+  );
+  const [biometricOn, setBiometricOn] = useState(false);
+  const [biometricBusy, setBiometricBusy] = useState(false);
   const task = useTask();
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      getSupportedBiometryLabel(),
+      isBiometricLockEnabled(),
+    ]).then(([label, enabled]) => {
+      if (!active) return;
+      setBiometricLabel(label);
+      setBiometricOn(enabled);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleBiometric = (next: 'on' | 'off') => {
+    setBiometricBusy(true);
+    void task
+      .run(async () => {
+        if (next === 'on') {
+          const res = await enableBiometricLock();
+          if (!res.ok) {
+            throw new Error(
+              res.message ??
+                'Không thể bật sinh trắc học trên thiết bị hiện tại.',
+            );
+          }
+          setBiometricOn(true);
+          task.setNotice(
+            `Đã bật khóa ứng dụng bằng ${biometricLabel ?? 'sinh trắc học'}.`,
+          );
+        } else {
+          await disableBiometricLock();
+          setBiometricOn(false);
+          task.setNotice('Đã tắt khóa ứng dụng bằng sinh trắc học.');
+        }
+      })
+      .finally(() => setBiometricBusy(false));
+  };
   const editor = useProfileEditor({ api, task, onSaved, onDirty });
   const { profile, dirty } = editor;
   const firstPhoto = profile?.media.find(item => item.kind === 'image');
@@ -117,6 +176,18 @@ export default function MyProfile({
         )}
 
         <View style={styles.hubActionsRow}>
+          {profile && (
+            <View style={styles.hubActionCol}>
+              <Button
+                compact
+                pill
+                secondary={!previewOpen}
+                primary={previewOpen}
+                label={previewOpen ? 'Đóng xem trước' : 'Xem trước'}
+                onPress={() => setPreviewOpen(v => !v)}
+              />
+            </View>
+          )}
           <View style={styles.hubActionCol}>
             <Button
               compact
@@ -160,50 +231,107 @@ export default function MyProfile({
         )}
       </Panel>
 
+      {previewOpen && profile && (
+        <ProfileCard profile={profile} api={api} previewBadge="Xem trước" />
+      )}
+
       <Feedback task={task} />
 
-      <Panel style={styles.sectionCard}>
-        <Title>Cài đặt &amp; quyền riêng tư</Title>
-        <Choice
-          label="Giao diện"
-          value={appearance.mode}
-          disabled={!appearance.ready || appearance.saving}
-          options={[
-            ['system', 'Theo thiết bị'],
-            ['light', 'Sáng'],
-            ['dark', 'Tối'],
-          ]}
-          onChange={value => {
-            void appearance.setMode(value as 'system' | 'light' | 'dark');
-          }}
-        />
-        {!!appearance.error && <Label>{appearance.error}</Label>}
-        <View style={[styles.settingRow, { borderTopColor: p.border }]}>
-          <View style={styles.settingCopy}>
-            <Text style={[styles.settingTitle, { color: p.ink }]}>
-              Thông báo đẩy
-            </Text>
-            <Label muted>Chưa tích hợp push notification native.</Label>
-          </View>
-          <Text style={[styles.settingTag, { color: p.muted }]}>Chưa có</Text>
-        </View>
-        <View style={[styles.settingRow, { borderTopColor: p.border }]}>
-          <View style={styles.settingCopy}>
-            <Text style={[styles.settingTitle, { color: p.ink }]}>
-              Chế độ ẩn danh (Plus)
-            </Text>
-            <Label muted>Chưa có logic lọc ẩn danh ở Khám phá.</Label>
-          </View>
-          {onOpenPremium && (
-            <Button
-              compact
-              pill
-              label="Xem Plus"
-              onPress={onOpenPremium}
-            />
+      <Choice
+        label="Khu vực hồ sơ"
+        value={section}
+        options={[
+          ['all', 'Tất cả'],
+          ['edit', 'Sửa hồ sơ & Ảnh'],
+          ['settings', 'Cài đặt'],
+          ['verify', 'Xác minh & GPS'],
+        ]}
+        onChange={value =>
+          setSection(value as 'all' | 'edit' | 'settings' | 'verify')
+        }
+      />
+
+      {(section === 'all' || section === 'settings') && (
+        <Panel style={styles.sectionCard}>
+          <Title>Cài đặt &amp; quyền riêng tư</Title>
+          <Choice
+            label="Giao diện"
+            value={appearance.mode}
+            disabled={!appearance.ready || appearance.saving}
+            options={[
+              ['system', 'Theo thiết bị'],
+              ['light', 'Sáng'],
+              ['dark', 'Tối'],
+            ]}
+            onChange={value => {
+              void appearance.setMode(value as 'system' | 'light' | 'dark');
+            }}
+          />
+          {!!appearance.error && <Label>{appearance.error}</Label>}
+          {profile && (
+            <>
+              <Choice
+                label="Hiển thị hồ sơ trong Khám phá"
+                value={profile.visibility === 'hidden' ? 'hidden' : 'public'}
+                disabled={task.busy}
+                options={[
+                  ['public', 'Công khai'],
+                  ['hidden', 'Tạm ẩn'],
+                ]}
+                onChange={value =>
+                  editor.edit({ visibility: value as 'public' | 'hidden' })
+                }
+              />
+              <Choice
+                label="Chế độ ẩn danh (Plus / Gold)"
+                value={profile.incognito ? 'on' : 'off'}
+                disabled={task.busy}
+                options={[
+                  ['off', 'Tắt'],
+                  ['on', 'Bật ẩn danh'],
+                ]}
+                onChange={value =>
+                  editor.edit({ incognito: value === 'on' })
+                }
+              />
+              <Label muted>
+                Khi bật ẩn danh, hồ sơ chỉ hiển thị với những người bạn đã Thích.
+                Bấm “Lưu hồ sơ” để áp dụng thay đổi hiển thị/ẩn danh.
+              </Label>
+            </>
           )}
-        </View>
-      </Panel>
+          <Choice
+            label={
+              biometricLabel
+                ? `Khóa nhanh bằng ${biometricLabel} (F12)`
+                : 'Khóa nhanh bằng sinh trắc học (F12)'
+            }
+            value={biometricOn ? 'on' : 'off'}
+            disabled={biometricBusy || (!biometricLabel && !biometricOn)}
+            options={[
+              ['off', 'Tắt'],
+              ['on', 'Bật khóa'],
+            ]}
+            onChange={value => toggleBiometric(value as 'on' | 'off')}
+          />
+          <Label muted>
+            {biometricLabel
+              ? `Dùng ${biometricLabel} hoặc mã khóa máy để bảo vệ phiên đăng nhập khi mở lại ứng dụng.`
+              : 'Thiết bị chưa thiết lập vân tay/khuôn mặt trong Cài đặt Android.'}
+          </Label>
+          {onLogout && (
+            <View style={[styles.settingRow, { borderTopColor: p.border }]}>
+              <View style={styles.settingCopy}>
+                <Text style={[styles.settingTitle, { color: p.ink }]}>
+                  Phiên đăng nhập
+                </Text>
+                <Label muted>Thu hồi phiên hiện tại trên thiết bị này.</Label>
+              </View>
+              <Button compact pill label="Đăng xuất" onPress={onLogout} />
+            </View>
+          )}
+        </Panel>
+      )}
 
       {profile && (
         <>
@@ -226,49 +354,59 @@ export default function MyProfile({
             </Panel>
           )}
 
-          <SelfieVerificationPanel
-            selfieCapability={editor.selfieCapability}
-            verification={editor.verification}
-            busy={task.busy}
-            onCheck={editor.checkVerification}
-            onSendSelfie={editor.sendSelfie}
-          />
-
-          <ProfileMediaSection
-            api={api}
-            media={profile.media}
-            busy={task.busy}
-            onDelete={editor.deleteMedia}
-            onMoveFirst={editor.moveMediaFirst}
-            onUpload={editor.uploadMedia}
-          />
-
-          <ProfileFormSections
-            profile={profile}
-            busy={task.busy}
-            onEdit={editor.edit}
-          />
-
-          <View style={styles.saveWrap}>
-            <Button
-              pill
-              label="Lưu hồ sơ"
-              primary
-              disabled={task.busy || !dirty}
-              onPress={editor.saveProfile}
+          {(section === 'all' || section === 'verify') && (
+            <SelfieVerificationPanel
+              selfieCapability={editor.selfieCapability}
+              verification={editor.verification}
+              busy={task.busy}
+              onCheck={editor.checkVerification}
+              onSendSelfie={editor.sendSelfie}
             />
-          </View>
+          )}
 
-          <ProfileLocationSection
-            busy={task.busy}
-            onSaveGps={editor.saveGpsLocation}
-            onOpenSettings={() => task.run(openLocationSettings)}
-            onRevokeLocation={editor.revokeLocation}
-          />
+          {(section === 'all' || section === 'edit') && (
+            <>
+              <ProfileMediaSection
+                api={api}
+                media={profile.media}
+                busy={task.busy}
+                onDelete={editor.deleteMedia}
+                onMoveFirst={editor.moveMediaFirst}
+                onUpload={editor.uploadMedia}
+              />
+
+              <ProfileFormSections
+                profile={profile}
+                busy={task.busy}
+                onEdit={editor.edit}
+              />
+            </>
+          )}
+
+          {(section === 'all' || section === 'edit' || section === 'settings') && (
+            <View style={styles.saveWrap}>
+              <Button
+                pill
+                label="Lưu hồ sơ"
+                primary
+                disabled={task.busy || !dirty}
+                onPress={editor.saveProfile}
+              />
+            </View>
+          )}
+
+          {(section === 'all' || section === 'verify') && (
+            <ProfileLocationSection
+              busy={task.busy}
+              onSaveGps={editor.saveGpsLocation}
+              onOpenSettings={() => task.run(openLocationSettings)}
+              onRevokeLocation={editor.revokeLocation}
+            />
+          )}
         </>
       )}
 
-      {onOpenFeatures && (
+      {__DEV__ && onOpenFeatures && (
         <View style={styles.devFooter}>
           <Button
             compact
@@ -313,8 +451,8 @@ const styles = StyleSheet.create({
   },
   pctText: { fontFamily: fonts.strong, fontSize: 10, letterSpacing: 0.4 },
   hubName: { fontFamily: fonts.display, fontSize: 20, marginTop: 2 },
-  hubActionsRow: { flexDirection: 'row', gap: 8 },
-  hubActionCol: { flex: 1 },
+  hubActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  hubActionCol: { minWidth: '46%', flex: 1 },
   sectionCard: { padding: 16, gap: 12, borderRadius: 20 },
   settingRow: {
     flexDirection: 'row',
@@ -326,7 +464,6 @@ const styles = StyleSheet.create({
   },
   settingCopy: { flex: 1, gap: 2 },
   settingTitle: { fontFamily: fonts.strong, fontSize: 13.5 },
-  settingTag: { fontFamily: fonts.strong, fontSize: 11 },
   alertCard: {
     padding: 16,
     gap: 8,

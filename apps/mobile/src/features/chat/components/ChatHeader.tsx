@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import type { Match } from '../../../shared/api';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Api, Match } from '../../../shared/api';
 import { ChevronIcon, ShieldIcon, SparkleIcon } from '../../../shared/icons';
 import { fonts } from '../../../shared/theme/typography';
 import { Button, Palette, useSemanticColors } from '../../../shared/ui';
@@ -48,6 +48,7 @@ function ToolButton({
 }
 
 export function ChatHeader({
+  api,
   match,
   busy,
   menuOpen,
@@ -56,11 +57,13 @@ export function ChatHeader({
   gameOpen,
   onBack,
   onReload,
+  onOpenProfile,
   onToggleMenu,
   onToggleAi,
   onToggleDate,
   onToggleGame,
 }: {
+  api?: Api;
   match: Match;
   busy: boolean;
   menuOpen: boolean;
@@ -69,6 +72,7 @@ export function ChatHeader({
   gameOpen?: boolean;
   onBack: () => void;
   onReload: () => void;
+  onOpenProfile?: () => void;
   onToggleMenu: () => void;
   onToggleAi?: () => void;
   onToggleDate?: () => void;
@@ -77,6 +81,7 @@ export function ChatHeader({
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
   const name = match.otherUser.displayName;
+  const avatarUrl = match.otherUser.avatarUrl;
 
   return (
     <View style={[styles.header, { backgroundColor: p.bg, borderBottomColor: p.border }]}>
@@ -89,23 +94,39 @@ export function ChatHeader({
           onPress={onBack}
         />
 
-        <View style={styles.identity}>
-          <View
-            style={[
-              styles.avatar,
-              { backgroundColor: semantic.accentSoft, borderColor: p.accent },
-            ]}
-          >
-            <Text style={[styles.avatarInitial, { color: p.accent }]}>
-              {name.slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Xem hồ sơ ${name}`}
+          disabled={!onOpenProfile}
+          onPress={onOpenProfile}
+          style={({ pressed }) => [
+            styles.identity,
+            pressed && onOpenProfile && styles.identityPressed,
+          ]}
+        >
+          {api && avatarUrl ? (
+            <Image
+              source={api.mediaSource(avatarUrl)}
+              style={[styles.avatarImg, { borderColor: p.accent }]}
+            />
+          ) : (
+            <View
+              style={[
+                styles.avatar,
+                { backgroundColor: semantic.accentSoft, borderColor: p.accent },
+              ]}
+            >
+              <Text style={[styles.avatarInitial, { color: p.accent }]}>
+                {name.slice(0, 1).toUpperCase()}
+              </Text>
+            </View>
+          )}
           <View style={[styles.namePill, { backgroundColor: p.surface, borderColor: p.border }]}>
             <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>
               {name}
             </Text>
           </View>
-        </View>
+        </Pressable>
 
         <Button
           iconOnly
@@ -171,6 +192,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   identity: { flex: 1, alignItems: 'center', marginHorizontal: 8 },
+  identityPressed: { opacity: 0.72 },
   avatar: {
     width: 46,
     height: 46,
@@ -178,6 +200,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarImg: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1.5,
   },
   avatarInitial: { fontFamily: fonts.display, fontSize: 20 },
   namePill: {

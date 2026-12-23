@@ -82,7 +82,7 @@ function runRuleContentCheck(text: string) {
   };
 }
 
-function normalizePhoneForBlock(raw: string): string {
+export function normalizePhoneForBlock(raw: string): string {
   const cleaned = raw.replace(/[\s\-().]/g, "");
   const normalized = /^0\d{8,10}$/.test(cleaned)
     ? `+84${cleaned.slice(1)}`
@@ -91,6 +91,16 @@ function normalizePhoneForBlock(raw: string): string {
     fail(400, "VALIDATION_ERROR", "Số điện thoại phải theo định dạng E.164 hoặc nội địa hợp lệ");
   }
   return normalized;
+}
+
+export function tryContactBlockHash(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const cleaned = raw.replace(/[\s\-().]/g, "");
+  const normalized = /^0\d{8,10}$/.test(cleaned)
+    ? `+84${cleaned.slice(1)}`
+    : cleaned;
+  if (!/^\+[1-9][0-9]{7,14}$/.test(normalized)) return null;
+  return hash(`contact-block:${normalized}`);
 }
 
 export function registerFirestoreSafety(
@@ -607,7 +617,26 @@ export function registerFirestoreSafety(
         createdAt: ctx.date(),
       };
       await ctx.db.runTransaction(async (tx) => {
-        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const [sessionDoc, userDoc] = await tx.getAll(
+          ctx.ref("sessions", req.sessionId),
+          ctx.ref("users", req.actor)
+        );
+        const session = sessionDoc.data();
+        const user = userDoc.data();
+        const statusOk =
+          ctx.availableUser(user) ||
+          (user?.accountStatus === "restricted" &&
+            (ctx.config.demoMode || (!user.demoAccount && user.mode !== "demo")));
+        if (
+          !session ||
+          session.userId !== req.actor ||
+          session.revokedAt !== null ||
+          session.expiresAt <= ctx.config.now() ||
+          !statusOk ||
+          (!ctx.config.demoMode && session.mode === "demo")
+        ) {
+          fail(401, "SESSION_EXPIRED", "Phiên đăng nhập không còn hiệu lực");
+        }
         tx.create(ctx.ref("appeals", id), record);
       });
       return { data: record };

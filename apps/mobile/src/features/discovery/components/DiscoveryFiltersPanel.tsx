@@ -86,7 +86,7 @@ export function DiscoveryFiltersPanel({
 
       <View style={[styles.advancedBox, { borderColor: p.border }]}>
         <Text style={[styles.filterSubLabel, { color: p.ink }]}>
-          Bộ lọc nâng cao (S25 · Gặp Plus / Gold)
+          Bộ lọc nâng cao (Gặp Plus / Gold)
         </Text>
         {!canUseAdvanced ? (
           <View style={styles.lockedRow}>

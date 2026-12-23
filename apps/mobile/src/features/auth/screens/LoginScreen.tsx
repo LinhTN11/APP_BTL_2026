@@ -47,21 +47,28 @@ export default function Login({
         style={styles.scene}
       >
         <Feedback task={task} />
-        {!!rootError && (
-          <View
-            style={[
-              styles.rootAlert,
-              { backgroundColor: semantic.errorSoft, borderColor: p.error },
-            ]}
-          >
-            <Text
-              accessibilityRole="alert"
-              style={[styles.rootAlertText, { color: p.error }]}
+        {!!rootError &&
+          !(
+            task.error &&
+            rootError.includes('Network request failed') &&
+            task.error.includes('Network request failed')
+          ) && (
+            <View
+              style={[
+                styles.rootAlert,
+                { backgroundColor: semantic.errorSoft, borderColor: p.error },
+              ]}
             >
-              {rootError}
-            </Text>
-          </View>
-        )}
+              <Text
+                accessibilityRole="alert"
+                style={[styles.rootAlertText, { color: p.error }]}
+              >
+                {rootError.includes('Network request failed')
+                  ? 'Chưa kết nối được máy chủ. Vui lòng kiểm tra mạng hoặc bật backend rồi thử lại.'
+                  : rootError}
+              </Text>
+            </View>
+          )}
         {auth.pending ? (
           <FirstSetupForm
             name={auth.name}
@@ -123,35 +130,37 @@ export default function Login({
             </View>
             {auth.authOpen && (
               <>
-                <View
-                  style={[
-                    styles.modeTrack,
-                    { backgroundColor: p.soft, borderColor: p.border },
-                  ]}
-                >
-                  <View style={styles.modeSlot}>
-                    <Button
-                      compact
-                      pill
-                      secondary={auth.authMethod === 'email'}
-                      label="Email"
-                      disabled={task.busy}
-                      onPress={() => auth.setAuthMethod('email')}
-                    />
+                {auth.otpAvailable && (
+                  <View
+                    style={[
+                      styles.modeTrack,
+                      { backgroundColor: p.soft, borderColor: p.border },
+                    ]}
+                  >
+                    <View style={styles.modeSlot}>
+                      <Button
+                        compact
+                        pill
+                        secondary={auth.authMethod === 'email'}
+                        label="Email"
+                        disabled={task.busy}
+                        onPress={() => auth.setAuthMethod('email')}
+                      />
+                    </View>
+                    <View style={styles.modeSlot}>
+                      <Button
+                        compact
+                        pill
+                        secondary={auth.authMethod === 'phone'}
+                        label="Số điện thoại"
+                        disabled={task.busy}
+                        onPress={() => auth.setAuthMethod('phone')}
+                      />
+                    </View>
                   </View>
-                  <View style={styles.modeSlot}>
-                    <Button
-                      compact
-                      pill
-                      secondary={auth.authMethod === 'phone'}
-                      label="Số điện thoại (OTP)"
-                      disabled={task.busy}
-                      onPress={() => auth.setAuthMethod('phone')}
-                    />
-                  </View>
-                </View>
+                )}
 
-                {auth.authMethod === 'email' ? (
+                {auth.authMethod === 'email' || !auth.otpAvailable ? (
                   <EmailAuthForm
                     intent={auth.intent}
                     email={auth.email}
@@ -176,8 +185,8 @@ export default function Login({
                           placeholder="+84912345678"
                         />
                         <Label muted>
-                          Dùng /v1/auth/otp/request ở chế độ demo (cloud trả 503
-                          khi chưa cấu hình SMS gateway).
+                          Chế độ thử nghiệm chưa kết nối SMS thật. Mã xác minh
+                          sẽ hiển thị trên màn hình sau khi gửi yêu cầu.
                         </Label>
                       </>
                     ) : (
@@ -323,18 +332,20 @@ export default function Login({
                 }}
               />
             )}
-            <ServerSettingsPanel
-              open={settings}
-              url={auth.url}
-              provider={auth.provider}
-              busy={task.busy}
-              onToggle={() => setSettings(value => !value)}
-              onChangeUrl={value => {
-                auth.setUrl(value);
-                auth.setProvider(null);
-              }}
-              onConnect={() => auth.connect(auth.url)}
-            />
+            {__DEV__ && (
+              <ServerSettingsPanel
+                open={settings}
+                url={auth.url}
+                provider={auth.provider}
+                busy={task.busy}
+                onToggle={() => setSettings(value => !value)}
+                onChangeUrl={value => {
+                  auth.setUrl(value);
+                  auth.setProvider(null);
+                }}
+                onConnect={() => auth.connect(auth.url)}
+              />
+            )}
           </>
         )}
       </SceneTransition>

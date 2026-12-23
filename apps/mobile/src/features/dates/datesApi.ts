@@ -50,6 +50,34 @@ export async function fetchDatePlanIcs(api: Api, id: string): Promise<string> {
   return api.requestText(`/v1/date-plans/${id}/calendar.ics`);
 }
 
+function formatGCalUtc(iso: string): string {
+  const ms = Date.parse(iso);
+  const d = Number.isFinite(ms) ? new Date(ms) : new Date();
+  return d
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
+}
+
+export function buildGoogleCalendarUrl(plan: DatePlan): string {
+  const startMs = Date.parse(plan.scheduledAt);
+  const durationMs = Math.max(15, plan.durationMinutes || 90) * 60_000;
+  const endIso = new Date(
+    (Number.isFinite(startMs) ? startMs : Date.now()) + durationMs,
+  ).toISOString();
+  const params = [
+    'action=TEMPLATE',
+    `text=${encodeURIComponent(plan.title)}`,
+    `dates=${formatGCalUtc(plan.scheduledAt)}/${formatGCalUtc(endIso)}`,
+    ...(plan.locationName
+      ? [`location=${encodeURIComponent(plan.locationName)}`]
+      : []),
+    ...(plan.notes ? [`details=${encodeURIComponent(plan.notes)}`] : []),
+    ...(plan.timezone ? [`ctz=${encodeURIComponent(plan.timezone)}`] : []),
+  ];
+  return `https://calendar.google.com/calendar/render?${params.join('&')}`;
+}
+
 export async function getVenues(api: Api, q?: string): Promise<VenueItem[]> {
   const path = q ? `/v1/venues?q=${encodeURIComponent(q)}` : '/v1/venues';
   const res = await api.request<VenueItem[]>(path);

@@ -12,6 +12,7 @@ import {
   Button,
   Choice,
   Feedback,
+  Field,
   Label,
   Page,
   Palette,
@@ -20,6 +21,7 @@ import {
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
+import ProfileDetailScreen from '../../profile/screens/ProfileDetailScreen';
 import { DiscoveryFiltersPanel } from '../components/DiscoveryFiltersPanel';
 import { IncompleteProfileBanner } from '../components/IncompleteProfileBanner';
 import { LocationStrip } from '../components/LocationStrip';
@@ -34,11 +36,13 @@ export default function Discover({
   onMatch,
   onEditProfile,
   onOpenPremium,
+  onDetailVisibilityChange,
 }: {
   api: Api;
   onMatch: (match: Match) => void;
   onEditProfile?: () => void;
   onOpenPremium?: () => void;
+  onDetailVisibilityChange?: (open: boolean) => void;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
@@ -46,7 +50,43 @@ export default function Discover({
   const [filters, setFilters] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [taxonomy, setTaxonomy] = useState<ExploreTaxonomyResponse | null>(null);
+  const [musicDraft, setMusicDraft] = useState('');
+  const [detailOpen, setDetailOpen] = useState(false);
   const state = useDiscovery({ api, task, onMatch });
+
+  const setDetail = (open: boolean) => {
+    setDetailOpen(open);
+    onDetailVisibilityChange?.(open);
+  };
+
+  React.useEffect(
+    () => () => {
+      onDetailVisibilityChange?.(false);
+    },
+    [onDetailVisibilityChange],
+  );
+
+  if (detailOpen && state.profile) {
+    return (
+      <ProfileDetailScreen
+        api={api}
+        initialProfile={state.profile}
+        ownProfileComplete={state.ownProfileComplete}
+        entitlement={state.entitlement}
+        onBack={() => setDetail(false)}
+        onSwipe={state.swipe}
+        onSuperLike={state.superLike}
+        onOpenPremium={() => {
+          setDetail(false);
+          onOpenPremium?.();
+        }}
+        onEnded={() => {
+          state.removeProfile(state.profile.userId);
+          setDetail(false);
+        }}
+      />
+    );
+  }
 
   return (
     <Page>
@@ -81,8 +121,14 @@ export default function Discover({
           <Button
             compact
             pill
-            secondary={exploreOpen || !!state.topic || !!state.vibe}
-            label="Chủ đề & Vibe"
+            secondary={
+              exploreOpen ||
+              !!state.topic ||
+              !!state.vibe ||
+              !!state.mbti ||
+              !!state.music
+            }
+            label="Chủ đề, MBTI & Nhạc"
             disabled={task.busy}
             onPress={() => {
               const next = !exploreOpen;
@@ -174,7 +220,7 @@ export default function Discover({
       {exploreOpen && taxonomy && (
         <Panel style={styles.explorePanel}>
           <Choice
-            label="Khám phá theo chủ đề (S50)"
+            label="Khám phá theo chủ đề"
             value={state.topic}
             disabled={task.busy}
             options={[
@@ -182,11 +228,18 @@ export default function Discover({
               ...taxonomy.topics.map(t => [t.id, t.label] as [string, string]),
             ]}
             onChange={nextTopic => {
-              state.applyExploreFilter(nextTopic, state.vibe).catch(() => {});
+              state
+                .applyExploreFilter(
+                  nextTopic,
+                  state.vibe,
+                  state.mbti,
+                  state.music,
+                )
+                .catch(() => {});
             }}
           />
           <Choice
-            label="Tìm theo Vibe (S51)"
+            label="Tìm theo Vibe"
             value={state.vibe}
             disabled={task.busy}
             options={[
@@ -194,20 +247,79 @@ export default function Discover({
               ...taxonomy.vibes.map(v => [v.id, v.label] as [string, string]),
             ]}
             onChange={nextVibe => {
-              state.applyExploreFilter(state.topic, nextVibe).catch(() => {});
+              state
+                .applyExploreFilter(
+                  state.topic,
+                  nextVibe,
+                  state.mbti,
+                  state.music,
+                )
+                .catch(() => {});
             }}
           />
-          {(state.topic || state.vibe) && (
+          <Choice
+            label="Lọc theo MBTI"
+            value={state.mbti}
+            disabled={task.busy}
+            options={[
+              ['', 'Tất cả'],
+              ['INFP', 'INFP'],
+              ['ENFP', 'ENFP'],
+              ['INFJ', 'INFJ'],
+              ['ENFJ', 'ENFJ'],
+              ['INTJ', 'INTJ'],
+              ['ENTP', 'ENTP'],
+              ['ISFJ', 'ISFJ'],
+              ['ESFP', 'ESFP'],
+            ]}
+            onChange={nextMbti => {
+              state
+                .applyExploreFilter(
+                  state.topic,
+                  state.vibe,
+                  nextMbti,
+                  state.music,
+                )
+                .catch(() => {});
+            }}
+          />
+          <Field
+            label="Tìm theo gu âm nhạc (nghệ sĩ / thể loại)"
+            value={musicDraft}
+            editable={!task.busy}
+            onChangeText={setMusicDraft}
+          />
+          <View style={styles.exploreActionRow}>
             <Button
               compact
               pill
-              secondary
-              label="Xóa lọc chủ đề / Vibe"
+              primary
+              label="Áp dụng lọc nhạc"
+              disabled={task.busy}
               onPress={() => {
-                state.applyExploreFilter('', '').catch(() => {});
+                state
+                  .applyExploreFilter(
+                    state.topic,
+                    state.vibe,
+                    state.mbti,
+                    musicDraft.trim(),
+                  )
+                  .catch(() => {});
               }}
             />
-          )}
+            {(state.topic || state.vibe || state.mbti || state.music) && (
+              <Button
+                compact
+                pill
+                secondary
+                label="Xóa tất cả bộ lọc"
+                onPress={() => {
+                  setMusicDraft('');
+                  state.applyExploreFilter('', '', '', '').catch(() => {});
+                }}
+              />
+            )}
+          </View>
         </Panel>
       )}
 
@@ -235,6 +347,7 @@ export default function Discover({
               : undefined
           }
           onOpenPremium={onOpenPremium}
+          onOpenProfile={() => setDetail(true)}
           onEnded={() => state.removeProfile(state.profile.userId)}
         />
       ) : (
@@ -286,6 +399,7 @@ const styles = StyleSheet.create({
   headerActionRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   alertNotice: { padding: 12, borderRadius: 14, borderWidth: 1 },
   explorePanel: { padding: 16, borderRadius: 20, gap: 10 },
+  exploreActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   emptyWrap: { gap: 14, alignItems: 'center' },
   paginationWrap: { gap: 8 },
 });

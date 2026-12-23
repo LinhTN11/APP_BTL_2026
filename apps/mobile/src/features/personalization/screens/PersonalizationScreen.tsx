@@ -230,8 +230,8 @@ export default function PersonalizationScreen({
         {onBack && <Button compact label="Quay lại" onPress={onBack} />}
         <Title>Cá nhân hóa hồ sơ</Title>
         <Label muted>
-          Trắc nghiệm MBTI (S26–S27), gu âm nhạc (S28–S29), câu hỏi trước khi
-          thích (S30) và tâm trạng hôm nay (S33).
+          Trắc nghiệm MBTI, gu âm nhạc, câu hỏi trước khi thích và tâm trạng hôm
+          nay.
         </Label>
       </View>
 
@@ -241,7 +241,7 @@ export default function PersonalizationScreen({
           pill
           primary={tab === 'mbti'}
           secondary={tab !== 'mbti'}
-          label="MBTI (S26)"
+          label="MBTI"
           onPress={() => setTab('mbti')}
         />
         <Button
@@ -249,7 +249,7 @@ export default function PersonalizationScreen({
           pill
           primary={tab === 'music'}
           secondary={tab !== 'music'}
-          label="Âm nhạc (S28)"
+          label="Âm nhạc"
           onPress={() => setTab('music')}
         />
         <Button
@@ -257,7 +257,7 @@ export default function PersonalizationScreen({
           pill
           primary={tab === 'gate'}
           secondary={tab !== 'gate'}
-          label="Câu hỏi (S30)"
+          label="Câu hỏi"
           onPress={() => setTab('gate')}
         />
         <Button
@@ -265,7 +265,7 @@ export default function PersonalizationScreen({
           pill
           primary={tab === 'mood'}
           secondary={tab !== 'mood'}
-          label="Tâm trạng (S33)"
+          label="Tâm trạng"
           onPress={() => setTab('mood')}
         />
       </View>
@@ -338,7 +338,7 @@ export default function PersonalizationScreen({
             <View style={styles.block}>
               <Label muted>
                 {quiz?.disclaimer ??
-                  'Trả lời 20 câu hỏi ngắn để gắn mã tính cách lên hồ sơ.'}
+                  'Trả lời 28 câu hỏi ngắn để gắn mã tính cách lên hồ sơ.'}
               </Label>
               <Button
                 pill
@@ -412,7 +412,7 @@ export default function PersonalizationScreen({
       {tab === 'music' && (
         <Panel style={styles.card}>
           <SectionHeader
-            title="Gu âm nhạc của bạn (S28–S29)"
+            title="Gu âm nhạc của bạn"
             subtitle="Nhập nghệ sĩ và thể loại yêu thích"
           />
           {musicStatus && (
@@ -555,7 +555,7 @@ export default function PersonalizationScreen({
       {tab === 'gate' && (
         <Panel style={styles.card}>
           <SectionHeader
-            title="Câu hỏi trước khi thích (S30)"
+            title="Câu hỏi trước khi thích"
             subtitle="Người khác cần trả lời đúng câu hỏi này trước khi Thích bạn"
           />
           <Field
@@ -595,7 +595,7 @@ export default function PersonalizationScreen({
       {tab === 'mood' && (
         <Panel style={styles.card}>
           <SectionHeader
-            title="Tâm trạng hôm nay (S33)"
+            title="Tâm trạng hôm nay"
             subtitle="Tự động ẩn sau 24 giờ trên máy chủ"
           />
           {mood && (

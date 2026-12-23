@@ -60,11 +60,15 @@ export async function getCuratedPicks(
 export async function sendSuperLike(
   api: Api,
   targetUserId: string,
+  gateAnswer?: string,
 ): Promise<SuperLikeResult> {
   const response = await api.request<SuperLikeResult>(
     '/v1/super-likes',
     'POST',
-    { targetUserId },
+    {
+      targetUserId,
+      ...(gateAnswer ? { gateAnswer } : {}),
+    },
   );
   return response.data;
 }

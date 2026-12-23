@@ -14,6 +14,7 @@ import {
   Checkbox,
   Chip,
   Choice,
+  DateTimePickerField,
   Feedback,
   Field,
   Label,
@@ -28,6 +29,7 @@ import type { ScreenId } from '../../catalog/screenCatalog';
 import { getActiveMatches } from '../../matches/matchesApi';
 import { VenuesSection } from '../components/VenuesSection';
 import {
+  buildGoogleCalendarUrl,
   createDatePlan,
   fetchDatePlanIcs,
   getCalendarStatus,
@@ -64,6 +66,7 @@ export function DatesScreen({
   const [calendarStatus, setCalendarStatus] = useState<CalendarStatus | null>(
     null,
   );
+  const [section, setSection] = useState<'all' | 'plans' | 'venues' | 'sos'>('all');
   const [creating, setCreating] = useState(false);
   const [selectedMatchId, setSelectedMatchId] = useState('');
   const [title, setTitle] = useState('');
@@ -189,9 +192,30 @@ export function DatesScreen({
       <View style={styles.intro}>
         <Title>Hẹn hò</Title>
         <Label muted>
-          Tạo kế hoạch hẹn (S44), chia sẻ cho người thân (S45), xuất lịch .ics
-          (S57) và xem trước SOS an toàn (S46).
+          Lên lịch hẹn, khám phá địa điểm an toàn, chia sẻ kế hoạch và xem trước
+          SOS.
         </Label>
+      </View>
+
+      <View style={styles.topActions}>
+        {(
+          [
+            ['all', 'Tất cả'],
+            ['plans', 'Lịch hẹn'],
+            ['venues', 'Địa điểm'],
+            ['sos', 'Lịch & SOS'],
+          ] as const
+        ).map(([key, label]) => (
+          <Button
+            key={key}
+            compact
+            pill
+            primary={section === key}
+            secondary={section !== key}
+            label={label}
+            onPress={() => setSection(key)}
+          />
+        ))}
       </View>
 
       <Feedback task={task} />
@@ -203,7 +227,12 @@ export function DatesScreen({
           primary
           label={creating ? 'Đóng form tạo hẹn' : '+ Tạo kế hoạch hẹn'}
           disabled={task.busy}
-          onPress={() => setCreating(v => !v)}
+          onPress={() => {
+            setCreating(v => !v);
+            if (section !== 'all' && section !== 'plans') {
+              setSection('plans');
+            }
+          }}
         />
         <Button
           compact
@@ -218,7 +247,7 @@ export function DatesScreen({
       {creating && (
         <Panel style={styles.card}>
           <Text style={[styles.cardTitle, { color: p.ink }]}>
-            Kế hoạch hẹn mới (S44)
+            Kế hoạch hẹn mới
           </Text>
           {matches.length === 0 ? (
             <Label muted>
@@ -239,11 +268,11 @@ export function DatesScreen({
                 editable={!task.busy}
                 onChangeText={setTitle}
               />
-              <Field
-                label="Thời gian (ISO 8601)"
+              <DateTimePickerField
+                label="Thời gian buổi hẹn"
                 value={scheduledAt}
-                editable={!task.busy}
-                onChangeText={setScheduledAt}
+                disabled={task.busy}
+                onChange={setScheduledAt}
               />
               <Field
                 label="Thời lượng (phút, 15–480)"
@@ -276,167 +305,185 @@ export function DatesScreen({
         </Panel>
       )}
 
-      <SectionHeader
-        title="Kế hoạch hẹn của bạn"
-        subtitle="Đồng bộ trạng thái hai chiều trong chat"
-      />
-      {!plans.length && !task.busy ? (
-        <EmptyState
-          title="Chưa có kế hoạch hẹn nào"
-          detail="Tạo kế hoạch hẹn với người bạn đã kết nối hoặc đề xuất trực tiếp trong cuộc trò chuyện."
-        />
-      ) : (
-        plans.map(plan => {
-          const matchName =
-            matches.find(m => m.id === plan.matchId)?.otherUser.displayName ??
-            'Kết nối';
-          const canRespond =
-            plan.status === 'proposed' && plan.proposerId !== userId;
-          const canCancel =
-            plan.status === 'proposed' || plan.status === 'accepted';
-          const canExport =
-            plan.status === 'proposed' || plan.status === 'accepted';
-          return (
-            <Panel key={plan.id} style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.cardTitle, { color: p.ink }]}>
-                  {plan.title}
-                </Text>
-                <Chip
-                  label={statusLabels[plan.status] ?? plan.status}
-                  selected={plan.status === 'accepted'}
-                />
-              </View>
-              <Label muted>Cùng: {matchName}</Label>
-              <Label>
-                {new Date(plan.scheduledAt).toLocaleString('vi-VN')} ·{' '}
-                {plan.durationMinutes} phút ({plan.timezone})
-              </Label>
-              {!!plan.locationName && (
-                <Label>Địa điểm: {plan.locationName}</Label>
-              )}
-              {!!plan.notes && <Label muted>Ghi chú: {plan.notes}</Label>}
-
-              <View style={styles.actionRow}>
-                {canRespond && (
-                  <>
-                    <Button
-                      compact
-                      pill
-                      primary
-                      label="Chấp nhận"
-                      disabled={task.busy}
-                      onPress={() => handleAction(plan.id, 'accept')}
+      {(section === 'all' || section === 'plans') && (
+        <>
+          <SectionHeader
+            title="Kế hoạch hẹn của bạn"
+            subtitle="Đồng bộ trạng thái hai chiều trong chat"
+          />
+          {!plans.length && !task.busy ? (
+            <EmptyState
+              title="Chưa có kế hoạch hẹn nào"
+              detail="Tạo kế hoạch hẹn với người bạn đã kết nối hoặc đề xuất trực tiếp trong cuộc trò chuyện."
+            />
+          ) : (
+            plans.map(plan => {
+              const matchName =
+                matches.find(m => m.id === plan.matchId)?.otherUser.displayName ??
+                'Kết nối';
+              const canRespond =
+                plan.status === 'proposed' && plan.proposerId !== userId;
+              const canCancel =
+                plan.status === 'proposed' || plan.status === 'accepted';
+              const canExport =
+                plan.status === 'proposed' || plan.status === 'accepted';
+              return (
+                <Panel key={plan.id} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.cardTitle, { color: p.ink }]}>
+                      {plan.title}
+                    </Text>
+                    <Chip
+                      label={statusLabels[plan.status] ?? plan.status}
+                      selected={plan.status === 'accepted'}
                     />
+                  </View>
+                  <Label muted>Cùng: {matchName}</Label>
+                  <Label>
+                    {new Date(plan.scheduledAt).toLocaleString('vi-VN')} ·{' '}
+                    {plan.durationMinutes} phút ({plan.timezone})
+                  </Label>
+                  {!!plan.locationName && (
+                    <Label>Địa điểm: {plan.locationName}</Label>
+                  )}
+                  {!!plan.notes && <Label muted>Ghi chú: {plan.notes}</Label>}
+
+                  <View style={styles.actionRow}>
+                    {canRespond && (
+                      <>
+                        <Button
+                          compact
+                          pill
+                          primary
+                          label="Chấp nhận"
+                          disabled={task.busy}
+                          onPress={() => handleAction(plan.id, 'accept')}
+                        />
+                        <Button
+                          compact
+                          pill
+                          secondary
+                          label="Từ chối"
+                          disabled={task.busy}
+                          onPress={() => handleAction(plan.id, 'decline')}
+                        />
+                      </>
+                    )}
+                    {canCancel && (
+                      <Button
+                        compact
+                        pill
+                        secondary
+                        label="Hủy lịch"
+                        disabled={task.busy}
+                        onPress={() => handleAction(plan.id, 'cancel')}
+                      />
+                    )}
+                    {canExport && (
+                      <>
+                        <Button
+                          compact
+                          pill
+                          secondary
+                          label="Mở Google Calendar"
+                          disabled={task.busy}
+                          onPress={() => {
+                            Linking.openURL(buildGoogleCalendarUrl(plan)).catch(
+                              () => {},
+                            );
+                          }}
+                        />
+                        <Button
+                          compact
+                          pill
+                          secondary
+                          label="Xuất .ics"
+                          disabled={task.busy}
+                          onPress={() => handleExportIcs(plan)}
+                        />
+                      </>
+                    )}
                     <Button
                       compact
                       pill
                       secondary
-                      label="Từ chối"
-                      disabled={task.busy}
-                      onPress={() => handleAction(plan.id, 'decline')}
+                      label="Chia sẻ"
+                      onPress={() => buildSharePreview(plan)}
                     />
-                  </>
-                )}
-                {canCancel && (
-                  <Button
-                    compact
-                    pill
-                    secondary
-                    label="Hủy lịch"
-                    disabled={task.busy}
-                    onPress={() => handleAction(plan.id, 'cancel')}
-                  />
-                )}
-                {canExport && (
-                  <Button
-                    compact
-                    pill
-                    secondary
-                    label="Xuất .ics (S57)"
-                    disabled={task.busy}
-                    onPress={() => handleExportIcs(plan)}
-                  />
-                )}
-                <Button
-                  compact
-                  pill
-                  secondary
-                  label="Chia sẻ (S45)"
-                  onPress={() => buildSharePreview(plan)}
-                />
-                {plan.status === 'accepted' && (
-                  <Button
-                    compact
-                    pill
-                    secondary
-                    label="Đánh giá sau hẹn (S40)"
-                    onPress={() =>
-                      setReviewingPlanId(
-                        reviewingPlanId === plan.id ? null : plan.id,
-                      )
-                    }
-                  />
-                )}
-              </View>
-              {reviewingPlanId === plan.id && (
-                <View style={styles.sosBox}>
-                  <Label muted>
-                    Đánh giá riêng tư sau hẹn (chỉ dùng cho an toàn, không lộ
-                    danh tính):
-                  </Label>
-                  <Checkbox
-                    label="Đúng giờ"
-                    checked={revPunctual}
-                    onChange={() => setRevPunctual(v => !v)}
-                  />
-                  <Checkbox
-                    label="Giống ảnh hồ sơ"
-                    checked={revAccurate}
-                    onChange={() => setRevAccurate(v => !v)}
-                  />
-                  <Checkbox
-                    label="Lịch sự, tôn trọng"
-                    checked={revRespectful}
-                    onChange={() => setRevRespectful(v => !v)}
-                  />
-                  <Field
-                    label="Ghi chú riêng tư (tuỳ chọn)"
-                    value={revNote}
-                    onChangeText={setRevNote}
-                  />
-                  <Button
-                    compact
-                    pill
-                    primary
-                    label="Gửi đánh giá sau hẹn"
-                    disabled={task.busy}
-                    onPress={() =>
-                      task.run(async () => {
-                        await submitDatePlanReview(api, plan.id, {
-                          punctual: revPunctual,
-                          accuratePhotos: revAccurate,
-                          respectful: revRespectful,
-                          note: revNote.trim() || undefined,
-                        });
-                        setReviewingPlanId(null);
-                        setRevNote('');
-                        task.setNotice('Đã ghi nhận đánh giá sau hẹn riêng tư.');
-                      })
-                    }
-                  />
-                </View>
-              )}
-            </Panel>
-          );
-        })
+                    {plan.status === 'accepted' && (
+                      <Button
+                        compact
+                        pill
+                        secondary
+                        label="Đánh giá sau hẹn"
+                        onPress={() =>
+                          setReviewingPlanId(
+                            reviewingPlanId === plan.id ? null : plan.id,
+                          )
+                        }
+                      />
+                    )}
+                  </View>
+                  {reviewingPlanId === plan.id && (
+                    <View style={styles.sosBox}>
+                      <Label muted>
+                        Đánh giá riêng tư sau hẹn (chỉ dùng cho an toàn, không lộ
+                        danh tính):
+                      </Label>
+                      <Checkbox
+                        label="Đúng giờ"
+                        checked={revPunctual}
+                        onChange={() => setRevPunctual(v => !v)}
+                      />
+                      <Checkbox
+                        label="Giống ảnh hồ sơ"
+                        checked={revAccurate}
+                        onChange={() => setRevAccurate(v => !v)}
+                      />
+                      <Checkbox
+                        label="Lịch sự, tôn trọng"
+                        checked={revRespectful}
+                        onChange={() => setRevRespectful(v => !v)}
+                      />
+                      <Field
+                        label="Ghi chú riêng tư (tuỳ chọn)"
+                        value={revNote}
+                        onChangeText={setRevNote}
+                      />
+                      <Button
+                        compact
+                        pill
+                        primary
+                        label="Gửi đánh giá sau hẹn"
+                        disabled={task.busy}
+                        onPress={() =>
+                          task.run(async () => {
+                            await submitDatePlanReview(api, plan.id, {
+                              punctual: revPunctual,
+                              accuratePhotos: revAccurate,
+                              respectful: revRespectful,
+                              note: revNote.trim() || undefined,
+                            });
+                            setReviewingPlanId(null);
+                            setRevNote('');
+                            task.setNotice('Đã ghi nhận đánh giá sau hẹn riêng tư.');
+                          })
+                        }
+                      />
+                    </View>
+                  )}
+                </Panel>
+              );
+            })
+          )}
+        </>
       )}
 
       {sharePreview && (
         <Panel style={styles.card}>
           <View style={styles.rowBetween}>
             <Text style={[styles.cardTitle, { color: p.ink }]}>
-              Xem trước chia sẻ kế hoạch (S45)
+              Xem trước chia sẻ kế hoạch
             </Text>
             <Chip label="Chủ động" selected />
           </View>
@@ -462,10 +509,10 @@ export function DatesScreen({
         </Panel>
       )}
 
-      {calendarStatus && (
+      {(section === 'all' || section === 'sos') && calendarStatus && (
         <Panel style={styles.card}>
           <Text style={[styles.cardTitle, { color: p.ink }]}>
-            Trạng thái đồng bộ lịch (S57)
+            Trạng thái đồng bộ lịch
           </Text>
           <Label>• Xuất .ics: {calendarStatus.exportIcs.notice}</Label>
           <Label muted>
@@ -477,68 +524,73 @@ export function DatesScreen({
         </Panel>
       )}
 
-      <Panel style={styles.card}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.cardTitle, { color: p.ink }]}>
-            Bản xem trước SOS (S46)
-          </Text>
-          <Chip label="Không tự gửi" />
-        </View>
-        <Label muted>
-          Chỉ tạo bản xem trước để bạn tự kiểm tra và chia sẻ khi cần. Không tự
-          gửi tin nhắn hay tự gọi cứu hộ.
-        </Label>
-        <View style={styles.actionRow}>
-          <Button
-            compact
-            pill
-            secondary
-            label="Tạo bản xem trước SOS"
-            disabled={task.busy}
-            onPress={buildSosPreview}
-          />
-          <Button
-            compact
-            pill
-            secondary
-            label="Gọi 113"
-            onPress={() => {
-              Linking.openURL('tel:113').catch(() => {});
-            }}
-          />
-        </View>
-        {sosPreview && (
-          <View style={styles.sosBox}>
-            <Label>{sosPreview}</Label>
-            <View style={styles.actionRow}>
-              <Button
-                compact
-                pill
-                primary
-                label="Chia sẻ bản xem trước"
-                onPress={() => {
-                  Share.share({ message: sosPreview }).catch(() => {});
-                }}
-              />
-              <Button
-                compact
-                pill
-                secondary
-                label="Ẩn"
-                onPress={() => setSosPreview(null)}
-              />
-            </View>
+      {(section === 'all' || section === 'sos') && (
+        <Panel style={styles.card}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.cardTitle, { color: p.ink }]}>
+              Bản xem trước SOS
+            </Text>
+            <Chip label="Không tự gửi" />
           </View>
-        )}
-      </Panel>
+          <Label muted>
+            Chỉ tạo bản xem trước để bạn tự kiểm tra và chia sẻ khi cần. Không tự
+            gửi tin nhắn hay tự gọi cứu hộ.
+          </Label>
+          <View style={styles.actionRow}>
+            <Button
+              compact
+              pill
+              secondary
+              label="Tạo bản xem trước SOS"
+              disabled={task.busy}
+              onPress={buildSosPreview}
+            />
+            <Button
+              compact
+              pill
+              secondary
+              label="Gọi 113"
+              onPress={() => {
+                Linking.openURL('tel:113').catch(() => {});
+              }}
+            />
+          </View>
+          {sosPreview && (
+            <View style={styles.sosBox}>
+              <Label>{sosPreview}</Label>
+              <View style={styles.actionRow}>
+                <Button
+                  compact
+                  pill
+                  primary
+                  label="Chia sẻ bản xem trước"
+                  onPress={() => {
+                    Share.share({ message: sosPreview }).catch(() => {});
+                  }}
+                />
+                <Button
+                  compact
+                  pill
+                  secondary
+                  label="Ẩn"
+                  onPress={() => setSosPreview(null)}
+                />
+              </View>
+            </View>
+          )}
+        </Panel>
+      )}
 
-      <VenuesSection
-        api={api}
-        onSelectVenueName={name => {
-          setLocationName(name);
-          setCreating(true);
-        }}
-      />
+      {(section === 'all' || section === 'venues') && (
+        <VenuesSection
+          api={api}
+          onSelectVenueName={name => {
+            setLocationName(name);
+            setCreating(true);
+            setSection('plans');
+          }}
+        />
+      )}
     </Page>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import type { Api, VenueItem, VenueReview } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import {
@@ -73,7 +73,7 @@ export function VenuesSection({
   return (
     <View style={styles.section}>
       <SectionHeader
-        title="Gợi ý địa điểm & An toàn (S41–S43)"
+        title="Gợi ý địa điểm & An toàn"
         subtitle="Ưu tiên không gian công cộng, có nguồn dữ liệu rõ ràng"
       />
       <Feedback task={task} />
@@ -99,7 +99,7 @@ export function VenuesSection({
         <Panel style={styles.card}>
           <View style={styles.rowBetween}>
             <Text style={[styles.cardTitle, { color: p.ink }]}>
-              {selected.name} (S42)
+              {selected.name}
             </Text>
             <Button
               compact
@@ -120,22 +120,38 @@ export function VenuesSection({
               <Label muted>Mã: {selected.voucher.code} · {selected.voucher.notice}</Label>
             </View>
           )}
-          {onSelectVenueName && (
+          <View style={styles.rowBetween}>
             <Button
               compact
               pill
-              primary
-              label="Chọn địa điểm này cho lịch hẹn"
+              secondary
+              label="Mở bản đồ"
               onPress={() => {
-                onSelectVenueName(`${selected.name} (${selected.address})`);
-                setSelected(null);
+                const queryText = encodeURIComponent(
+                  `${selected.name}, ${selected.address}`,
+                );
+                void Linking.openURL(
+                  `https://maps.google.com/?q=${queryText}`,
+                ).catch(() => {});
               }}
             />
-          )}
+            {onSelectVenueName && (
+              <Button
+                compact
+                pill
+                primary
+                label="Chọn cho lịch hẹn"
+                onPress={() => {
+                  onSelectVenueName(`${selected.name} (${selected.address})`);
+                  setSelected(null);
+                }}
+              />
+            )}
+          </View>
 
           <View style={[styles.reviewBox, { borderColor: p.border }]}>
             <Text style={[styles.subTitle, { color: p.ink }]}>
-              Đánh giá an toàn địa điểm (S43 · {reviews.length})
+              Đánh giá an toàn địa điểm ({reviews.length})
             </Text>
             <Choice
               label="Mức độ hài lòng (1–5 sao)"
@@ -204,7 +220,13 @@ export function VenuesSection({
               }
             />
           </View>
-          <Label muted>{venue.district} · {venue.address}</Label>
+          <Label muted>
+            {venue.district}
+            {typeof venue.distanceKm === 'number'
+              ? ` · ~${venue.distanceKm} km`
+              : ''}{' '}
+            · {venue.address}
+          </Label>
           <Button
             compact
             pill

@@ -1,0 +1,194 @@
+export interface StickerCatalogItem {
+  id: string;
+  codepoint: string;
+  label: string;
+  category: string;
+  kind: "gif" | "sticker";
+  url: string;
+  previewUrl: string;
+  lottieUrl: string;
+  tags: string[];
+}
+
+export interface StickerCatalogResponse {
+  provider: string;
+  mode: "real" | "demo";
+  gifs: string[];
+  stickers: string[];
+  items: StickerCatalogItem[];
+}
+
+const NOTO_API_URL =
+  "https://googlefonts.github.io/noto-emoji-animation/data/api.json";
+
+function buildNotoUrls(codepoint: string) {
+  const clean = codepoint
+    .toLowerCase()
+    .replace(/_fe0f/g, "")
+    .replace(/[^0-9a-f_]/g, "");
+  return {
+    gifUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${clean}/512.gif`,
+    lottieUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${clean}/lottie.json`,
+    webpUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${clean}/512.webp`,
+  };
+}
+
+interface SeedEntry {
+  id: string;
+  codepoint: string;
+  label: string;
+  category: string;
+  kind: "gif" | "sticker";
+  tags: string[];
+}
+
+// Official Google Noto Animated Emoji codepoints (Apache 2.0) with Vietnamese tags.
+// Keeps legacy IDs (coffee, hello, celebrate, heart, wave, smile) mapped to real CDN assets.
+const CURATED_NOTO_ITEMS: readonly SeedEntry[] = [
+  { id: "hello", codepoint: "1f44b", label: "Chào bạn", category: "Chào hỏi", kind: "gif", tags: ["hello", "hi", "chao", "wave", "vay tay"] },
+  { id: "celebrate", codepoint: "1f389", label: "Chúc mừng", category: "Cảm xúc", kind: "gif", tags: ["celebrate", "party", "chuc mung", "phao giay"] },
+  { id: "coffee", codepoint: "2615", label: "Đi cà phê", category: "Hẹn hò", kind: "gif", tags: ["coffee", "ca phe", "hen ho", "drink"] },
+  { id: "love-eyes", codepoint: "1f60d", label: "Thả tim mắt", category: "Yêu thương", kind: "gif", tags: ["love", "tim", "yeu", "thich", "crush"] },
+  { id: "blush-heart", codepoint: "1f970", label: "Ấm áp", category: "Yêu thương", kind: "gif", tags: ["warm", "am ap", "de thuong", "tim", "cute"] },
+  { id: "kiss", codepoint: "1f618", label: "Gửi nụ hôn", category: "Yêu thương", kind: "gif", tags: ["kiss", "hon", "yeu", "tim"] },
+  { id: "laugh", codepoint: "1f602", label: "Cười vỡ bụng", category: "Vui vẻ", kind: "gif", tags: ["laugh", "haha", "cuoi", "vui"] },
+  { id: "rofl", codepoint: "1f923", label: "Cười lăn lộn", category: "Vui vẻ", kind: "gif", tags: ["rofl", "haha", "cuoi", "hai"] },
+  { id: "hug", codepoint: "1f917", label: "Ôm một cái", category: "Yêu thương", kind: "gif", tags: ["hug", "om", "an ui", "thuong"] },
+  { id: "fire", codepoint: "1f525", label: "Quá cháy", category: "Cảm xúc", kind: "gif", tags: ["fire", "chay", "hot", "dinh"] },
+  { id: "sparkles", codepoint: "2728", label: "Lấp lánh", category: "Cảm xúc", kind: "gif", tags: ["sparkle", "lap lanh", "xinh", "dep"] },
+  { id: "wink", codepoint: "1f609", label: "Nháy mắt", category: "Vui vẻ", kind: "gif", tags: ["wink", "nhay mat", "tha thinh"] },
+
+  { id: "heart", codepoint: "2764", label: "Trái tim đỏ", category: "Yêu thương", kind: "sticker", tags: ["heart", "tim", "yeu", "love"] },
+  { id: "wave", codepoint: "1f44b", label: "Vẫy tay", category: "Chào hỏi", kind: "sticker", tags: ["wave", "chao", "hi", "hello"] },
+  { id: "smile", codepoint: "1f60a", label: "Mỉm cười", category: "Vui vẻ", kind: "sticker", tags: ["smile", "cuoi", "vui", "hi"] },
+  { id: "pleading", codepoint: "1f97a", label: "Mắt long lanh", category: "Cảm xúc", kind: "sticker", tags: ["pleading", "cute", "de thuong", "nan ni"] },
+  { id: "shy", codepoint: "1fae3", label: "Ngại quá", category: "Cảm xúc", kind: "sticker", tags: ["shy", "ngai", "xau ho", "peek"] },
+  { id: "rose", codepoint: "1f339", label: "Hoa hồng", category: "Hẹn hò", kind: "sticker", tags: ["rose", "hoa", "tang hoa", "hen ho"] },
+  { id: "clink", codepoint: "1f942", label: "Cụng ly", category: "Hẹn hò", kind: "sticker", tags: ["cheers", "cung ly", "hen ho", "drink"] },
+  { id: "music", codepoint: "1f3b5", label: "Âm nhạc", category: "Sở thích", kind: "sticker", tags: ["music", "nhac", "chill"] },
+  { id: "star-struck", codepoint: "1f929", label: "Quá tuyệt", category: "Vui vẻ", kind: "sticker", tags: ["wow", "tuyet", "star", "an tuong"] },
+  { id: "thumbs-up", codepoint: "1f44d", label: "Đồng ý", category: "Chào hỏi", kind: "sticker", tags: ["ok", "like", "dong y", "tot"] },
+  { id: "mind-blown", codepoint: "1f92f", label: "Bất ngờ", category: "Cảm xúc", kind: "sticker", tags: ["wow", "bat ngo", "shock"] },
+  { id: "melting", codepoint: "1fae0", label: "Tan chảy", category: "Yêu thương", kind: "sticker", tags: ["melt", "tan chay", "ngot", "crush"] },
+];
+
+function toCatalogItem(entry: SeedEntry): StickerCatalogItem {
+  const { gifUrl, lottieUrl, webpUrl } = buildNotoUrls(entry.codepoint);
+  return {
+    id: entry.id,
+    codepoint: entry.codepoint,
+    label: entry.label,
+    category: entry.category,
+    kind: entry.kind,
+    url: entry.kind === "gif" ? gifUrl : webpUrl,
+    previewUrl: webpUrl,
+    lottieUrl,
+    tags: entry.tags,
+  };
+}
+
+const BUILTIN_ITEMS: StickerCatalogItem[] = CURATED_NOTO_ITEMS.map(toCatalogItem);
+
+let cachedRemoteItems: StickerCatalogItem[] | null = null;
+let cacheExpiresAt = 0;
+const CACHE_TTL_MS = 60 * 60 * 1000;
+
+async function fetchNotoCatalog(): Promise<StickerCatalogItem[]> {
+  const now = Date.now();
+  if (cachedRemoteItems && cacheExpiresAt > now) {
+    return cachedRemoteItems;
+  }
+  const merged = new Map<string, StickerCatalogItem>(
+    BUILTIN_ITEMS.map((item) => [`${item.kind}:${item.id}`, item])
+  );
+  const existingCodepoints = new Set(BUILTIN_ITEMS.map((i) => i.codepoint));
+  try {
+    const response = await fetch(NOTO_API_URL, {
+      signal: AbortSignal.timeout(4000),
+      headers: { Accept: "application/json" },
+    });
+    if (response.ok) {
+      const json = (await response.json()) as {
+        icons?: Array<{
+          codepoint?: string;
+          tags?: string[];
+          categories?: string[];
+        }>;
+      };
+      const icons = Array.isArray(json?.icons) ? json.icons : [];
+      let added = 0;
+      for (const icon of icons) {
+        if (added >= 60) break;
+        const cp = String(icon.codepoint ?? "")
+          .trim()
+          .toLowerCase();
+        if (!cp || !/^[0-9a-f_]+$/.test(cp) || existingCodepoints.has(cp)) {
+          continue;
+        }
+        const tags = Array.isArray(icon.tags)
+          ? icon.tags
+              .filter((t): t is string => typeof t === "string" && !!t.trim())
+              .map((t) => t.replace(/^:+|:+$/g, "").replace(/_/g, " "))
+          : [];
+        const label = tags[0] ?? cp;
+        const category =
+          Array.isArray(icon.categories) && typeof icon.categories[0] === "string"
+            ? icon.categories[0]
+            : "Biểu cảm";
+        const kind: "gif" | "sticker" = added % 2 === 0 ? "gif" : "sticker";
+        const id = `noto-${cp}`;
+        const item = toCatalogItem({
+          id,
+          codepoint: cp,
+          label,
+          category,
+          kind,
+          tags: [id, cp, label, ...tags.slice(0, 6)],
+        });
+        merged.set(`${kind}:${id}`, item);
+        existingCodepoints.add(cp);
+        added++;
+      }
+    }
+  } catch {
+    // Offline or sandboxed environment: keep official built-in Google Noto items.
+  }
+  cachedRemoteItems = [...merged.values()];
+  cacheExpiresAt = now + CACHE_TTL_MS;
+  return cachedRemoteItems;
+}
+
+export async function getStickerCatalog(
+  query?: string
+): Promise<StickerCatalogResponse> {
+  const all = await fetchNotoCatalog();
+  const q = (query ?? "").trim().toLowerCase();
+  const filtered = q
+    ? all.filter(
+        (item) =>
+          item.id.toLowerCase().includes(q) ||
+          item.label.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.tags.some((t) => t.toLowerCase().includes(q))
+      )
+    : all;
+  return {
+    provider: "google-noto-emoji",
+    mode: "real",
+    gifs: filtered.filter((i) => i.kind === "gif").map((i) => i.id),
+    stickers: filtered.filter((i) => i.kind === "sticker").map((i) => i.id),
+    items: filtered,
+  };
+}
+
+export async function findStickerItem(
+  kind: "gif" | "sticker",
+  catalogId: string
+): Promise<StickerCatalogItem | undefined> {
+  const builtin = BUILTIN_ITEMS.find(
+    (item) => item.kind === kind && item.id === catalogId
+  );
+  if (builtin) return builtin;
+  const all = await fetchNotoCatalog();
+  return all.find((item) => item.kind === kind && item.id === catalogId);
+}

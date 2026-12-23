@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fonts } from '../../../shared/theme/typography';
 import {
   Button,
@@ -11,7 +11,7 @@ import {
   useSemanticColors,
   type Task,
 } from '../../../shared/ui';
-import type { ChatCatalog } from '../chatApi';
+import type { CatalogItem, ChatCatalog } from '../chatApi';
 
 export function CatalogPicker({
   catalog,
@@ -31,22 +31,49 @@ export function CatalogPicker({
   const [tab, setTab] = useState<'gif' | 'sticker'>('gif');
   const [query, setQuery] = useState('');
 
-  const items = useMemo(() => {
+  const items = useMemo<CatalogItem[]>(() => {
     if (!catalog) return [];
-    const list = tab === 'gif' ? catalog.gifs : catalog.stickers;
+    const rich =
+      catalog.items && catalog.items.length > 0
+        ? catalog.items.filter(item => item.kind === tab)
+        : (tab === 'gif' ? catalog.gifs : catalog.stickers).map(id => ({
+            id,
+            codepoint: '',
+            label: id,
+            category: '',
+            kind: tab,
+            url: '',
+            previewUrl: '',
+            lottieUrl: '',
+            tags: [id],
+          }));
     const q = query.trim().toLowerCase();
-    return q ? list.filter(id => id.toLowerCase().includes(q)) : list;
+    if (!q) return rich.slice(0, 36);
+    return rich
+      .filter(
+        item =>
+          item.id.toLowerCase().includes(q) ||
+          item.label.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          (item.tags ?? []).some(tag => tag.toLowerCase().includes(q)),
+      )
+      .slice(0, 36);
   }, [catalog, tab, query]);
+
+  const gifCount = catalog?.gifs.length ?? 0;
+  const stickerCount = catalog?.stickers.length ?? 0;
 
   return (
     <Panel style={styles.catalogPanel}>
       <View style={styles.headerRow}>
         <Text style={[styles.catalogTitle, { color: p.ink }]}>
-          GIF và sticker
+          Sticker &amp; GIF động
         </Text>
         <View style={[styles.demoPill, { backgroundColor: semantic.accentSoft }]}>
           <Text style={[styles.demoText, { color: p.accent }]}>
-            Catalog mẫu
+            {catalog?.provider === 'google-noto-emoji'
+              ? 'Google Noto'
+              : 'Danh mục'}
           </Text>
         </View>
       </View>
@@ -74,7 +101,7 @@ export function CatalogPicker({
                 compact
                 pill
                 primary={tab === 'gif'}
-                label={`GIF (${catalog.gifs.length})`}
+                label={`GIF động (${gifCount})`}
                 onPress={() => setTab('gif')}
               />
             </View>
@@ -83,7 +110,7 @@ export function CatalogPicker({
                 compact
                 pill
                 primary={tab === 'sticker'}
-                label={`Sticker (${catalog.stickers.length})`}
+                label={`Sticker (${stickerCount})`}
                 onPress={() => setTab('sticker')}
               />
             </View>
@@ -93,20 +120,24 @@ export function CatalogPicker({
             label="Tìm nhanh"
             value={query}
             onChangeText={setQuery}
-            placeholder="Nhập tên GIF hoặc sticker…"
+            placeholder="Tìm tim, cười, cà phê, chào…"
           />
 
           {items.length === 0 ? (
             <Label muted>Không tìm thấy mục phù hợp.</Label>
           ) : (
-            <View style={styles.grid}>
-              {items.map(catalogId => (
+            <ScrollView
+              nestedScrollEnabled
+              style={styles.gridScroll}
+              contentContainerStyle={styles.grid}
+            >
+              {items.map(item => (
                 <Pressable
-                  key={`${tab}-${catalogId}`}
+                  key={`${tab}-${item.id}`}
                   accessibilityRole="button"
-                  accessibilityLabel={catalogId}
+                  accessibilityLabel={item.label || item.id}
                   disabled={disabled}
-                  onPress={() => onSelect(tab, catalogId)}
+                  onPress={() => onSelect(tab, item.id)}
                   style={({ pressed }) => [
                     styles.tile,
                     {
@@ -116,23 +147,26 @@ export function CatalogPicker({
                     },
                   ]}
                 >
+                  {item.previewUrl ? (
+                    <Image
+                      source={{ uri: item.previewUrl }}
+                      style={styles.tileImage}
+                      resizeMode="contain"
+                    />
+                  ) : (
+                    <Text style={[styles.tileKind, { color: p.accent }]}>
+                      {tab === 'gif' ? 'GIF' : 'STICKER'}
+                    </Text>
+                  )}
                   <Text
-                    style={[
-                      styles.tileKind,
-                      { color: p.accent },
-                    ]}
-                  >
-                    {tab === 'gif' ? 'GIF' : 'STICKER'}
-                  </Text>
-                  <Text
-                    numberOfLines={2}
+                    numberOfLines={1}
                     style={[styles.tileLabel, { color: p.ink }]}
                   >
-                    {catalogId}
+                    {item.label || item.id}
                   </Text>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
           )}
         </>
       )}
@@ -159,16 +193,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tabSlot: { flex: 1 },
+  gridScroll: { maxHeight: 240 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: {
-    width: '48%',
-    minHeight: 60,
+    width: '31%',
+    minHeight: 82,
     borderRadius: 14,
     borderWidth: 1,
-    padding: 10,
-    justifyContent: 'space-between',
+    padding: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
   },
+  tileImage: { width: 46, height: 46 },
   tileKind: { fontFamily: fonts.strong, fontSize: 10, letterSpacing: 0.6 },
-  tileLabel: { fontFamily: fonts.strong, fontSize: 12.5 },
+  tileLabel: { fontFamily: fonts.strong, fontSize: 11, textAlign: 'center' },
 });

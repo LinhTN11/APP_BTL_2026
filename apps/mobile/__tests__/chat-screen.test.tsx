@@ -3,10 +3,15 @@ import { Alert, Text } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { Api, ApiError, type Match, type Message } from '../src/shared/api';
 import Chat from '../src/features/chat/Chat';
+import { buildGoogleCalendarUrl } from '../src/features/dates/datesApi';
 import { Button } from '../src/shared/ui';
 import { currentLocation } from '../src/shared/services/location';
 import type { PendingMessage } from '../src/features/chat/state/chatReducer';
 
+jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(),
+  launchImageLibrary: jest.fn(),
+}));
 jest.mock('../src/shared/services/location', () => ({ currentLocation: jest.fn() }));
 const match: Match = { id: 'pair', otherUser: { id: 'B', displayName: 'B' }, status: 'active', createdAt: '2026-11-03T00:00:00Z' };
 const message = (id: string): Message => ({ id, matchId: match.id, senderId: 'A', clientMessageId: id, kind: 'text', text: id, createdAt: '2026-11-03T00:00:00Z' });
@@ -26,6 +31,9 @@ async function mount(request: jest.Mock, onMessages = jest.fn(), onEnded = jest.
 
 test('opening and refreshing chat follow history cursors and mark the latest message read', async () => {
   const request = jest.fn(async (path: string, method?: string) => {
+    if (path === '/v1/me/safety-keywords') {
+      return { data: [] };
+    }
     if (path.includes('/read') && method === 'POST') {
       return { data: { read: true } };
     }
@@ -39,7 +47,10 @@ test('opening and refreshing chat follow history cursors and mark the latest mes
   expect(request).toHaveBeenCalledWith('/v1/matches/pair/read', 'POST', { messageId: 'latest' });
   expect(onMessages).toHaveBeenLastCalledWith([message('oldest'), message('latest')]);
   await act(async () => { await button('Tải lại tin nhắn').props.onPress(); });
-  expect(request).toHaveBeenCalledTimes(6);
+  const threadCalls = request.mock.calls.filter(
+    ([path]) => path !== '/v1/me/safety-keywords',
+  );
+  expect(threadCalls).toHaveLength(6);
 });
 
 test('unavailable GIF provider is shown without sending a pretend message', async () => {
@@ -124,4 +135,54 @@ test('location confirmation cannot overwrite an unresolved text retry', async ()
   await act(async () => { await button('Gửi tin nhắn').props.onPress(); });
   await act(async () => { confirm(); });
   expect(request.mock.calls.filter(call => call[1] === 'POST')).toHaveLength(1);
+});
+
+test('long chat history paginates older messages on demand and builds Google Calendar links', async () => {
+  const many = Array.from({ length: 35 }, (_, idx) => message(`msg-${idx + 1}`));
+  const request = jest.fn().mockResolvedValue({ data: [], meta: { nextCursor: null } });
+  await act(async () => {
+    tree = renderer.create(
+      <Chat
+        api={{ request } as unknown as Api}
+        match={match}
+        userId="A"
+        messages={many}
+        draft=""
+        setDraft={jest.fn()}
+        onMessages={jest.fn()}
+        onEnded={jest.fn()}
+        onBack={jest.fn()}
+        failed={null}
+        setFailed={jest.fn()}
+      />,
+    );
+  });
+  const loadOlderBtn = button('Tải thêm 5 tin nhắn cũ (còn 5)');
+  expect(loadOlderBtn).toBeDefined();
+  act(() => {
+    loadOlderBtn.props.onPress();
+  });
+  expect(
+    tree.root
+      .findAllByType(Button)
+      .find(node => String(node.props.label).includes('tin nhắn cũ')),
+  ).toBeUndefined();
+
+  const url = buildGoogleCalendarUrl({
+    id: 'p1',
+    matchId: 'pair',
+    proposerId: 'A',
+    title: 'Cà phê tối',
+    scheduledAt: '2026-12-25T12:00:00.000Z',
+    durationMinutes: 90,
+    timezone: 'Asia/Ho_Chi_Minh',
+    locationName: 'Quận 1',
+    notes: 'Gặp lúc 7h tối',
+    status: 'accepted',
+    createdAt: '2026-12-23T00:00:00.000Z',
+    updatedAt: '2026-12-23T00:00:00.000Z',
+  });
+  expect(url).toContain('https://calendar.google.com/calendar/render?action=TEMPLATE');
+  expect(url).toContain('dates=20261225T120000Z/20261225T133000Z');
+  expect(url).toContain('location=Qu%E1%BA%ADn%201');
 });

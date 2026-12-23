@@ -47,7 +47,7 @@ export const screenCatalog = [
   { id: 'S23', title: 'Hồ sơ của tôi', group: 'Hồ sơ', summary: 'Xem và chỉnh sửa hồ sơ cá nhân.', features: 'F03–F05', status: 'active', destination: 'profile' },
   { id: 'S24', title: 'Sinh trắc học', group: 'Cá nhân hóa', summary: 'Cài đặt mở khóa cục bộ và phương án đăng nhập dự phòng.', features: 'F12', status: 'planned' },
   { id: 'S25', title: 'Bộ lọc nâng cao', group: 'Cá nhân hóa', summary: 'Lọc theo mục đích, chiều cao, con cái, học vấn, tôn giáo và quê quán (Plus/Gold).', features: 'F13', status: 'active', destination: 'discover' },
-  { id: 'S26', title: 'Trắc nghiệm tính cách', group: 'Cá nhân hóa', summary: 'Làm trắc nghiệm MBTI 20 câu và tính điểm trên máy chủ.', features: 'F14', status: 'active', destination: 'profile' },
+  { id: 'S26', title: 'Trắc nghiệm tính cách', group: 'Cá nhân hóa', summary: 'Làm trắc nghiệm MBTI 28 câu và tính điểm trên máy chủ.', features: 'F14', status: 'active', destination: 'profile' },
   { id: 'S27', title: 'Kết quả tính cách', group: 'Cá nhân hóa', summary: 'Xem, ẩn hoặc làm lại kết quả do máy chủ tính.', features: 'F14', status: 'active', destination: 'profile' },
   { id: 'S28', title: 'Kết nối âm nhạc', group: 'Cá nhân hóa', summary: 'Đồng ý, nhập gu nhạc thủ công hoặc xem trạng thái Spotify/Apple Music.', features: 'F15', status: 'active', destination: 'profile' },
   { id: 'S29', title: 'Gu âm nhạc', group: 'Cá nhân hóa', summary: 'Xem và quản lý nghệ sĩ hoặc thể loại đã chọn.', features: 'F15', status: 'active', destination: 'profile' },

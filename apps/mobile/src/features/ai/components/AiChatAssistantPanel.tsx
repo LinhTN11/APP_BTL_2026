@@ -44,12 +44,12 @@ export function AiChatAssistantPanel({
         const res = await generateOpeners(api, match.otherUser.id);
         setSharedPoints(res.sharedPoints);
         setSuggestions(res.suggestions);
-        setMetaLabel(`Gợi ý mở lời (S47) · ${res.mode} · Không tự gửi`);
+        setMetaLabel(`Gợi ý mở lời · ${res.mode} · Không tự gửi`);
       } else {
         const res = await generateReplySuggestions(api, match.id, tone);
         setSharedPoints([]);
         setSuggestions(res.suggestions);
-        setMetaLabel(`Trợ lý chat (S48) · ${res.mode} · Không tự gửi`);
+        setMetaLabel(`Trợ lý chat · ${res.mode} · Không tự gửi`);
       }
     });
 
@@ -57,7 +57,7 @@ export function AiChatAssistantPanel({
     <Panel style={styles.panel}>
       <View style={styles.headerRow}>
         <Text style={[styles.title, { color: p.ink }]}>
-          {hasMessages ? 'Trợ lý gợi ý trả lời (S48)' : 'Gợi ý câu mở lời (S47)'}
+          {hasMessages ? 'Trợ lý gợi ý trả lời' : 'Gợi ý câu mở lời'}
         </Text>
         <Chip label="AI nháp" selected />
       </View>

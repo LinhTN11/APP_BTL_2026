@@ -217,7 +217,7 @@ export default function AiPracticeScreen({
         {onBack && <Button compact label="Quay lại" onPress={onBack} />}
         <View style={styles.rowBetween}>
           <Title>Phòng luyện tập AI</Title>
-          <Chip label="S49 · AI giả lập" selected />
+          <Chip label="AI giả lập" selected />
         </View>
         <Label muted>{notice}</Label>
       </View>

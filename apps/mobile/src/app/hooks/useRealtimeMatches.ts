@@ -60,6 +60,33 @@ export function useRealtimeMatches({
     (matchId: string, messages: Message[]) => {
       if (alive.current) {
         dispatch({ type: 'messages', sessionKey: userId, matchId, messages });
+        const latest = messages.at(-1);
+        if (latest) {
+          setMatches(previous =>
+            previous.map(match =>
+              match.id === matchId
+                ? {
+                    ...match,
+                    lastMessage: {
+                      id: latest.id,
+                      kind: latest.kind,
+                      ...(typeof latest.text === 'string'
+                        ? { text: latest.text }
+                        : {}),
+                      senderId: latest.senderId,
+                      createdAt: latest.createdAt,
+                    },
+                    hasUnread:
+                      activeRef.current?.id === matchId
+                        ? false
+                        : latest.senderId !== userId
+                          ? true
+                          : match.hasUnread,
+                  }
+                : match,
+            ),
+          );
+        }
       }
     },
     [userId],
@@ -231,6 +258,34 @@ export function useRealtimeMatches({
         );
     }
   }, [matches]);
+
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (!active) {
+      return;
+    }
+    setMatches(previous =>
+      previous.map(match =>
+        match.id === active.id && match.hasUnread
+          ? { ...match, hasUnread: false }
+          : match,
+      ),
+    );
+    if (!socket?.connected) {
+      return;
+    }
+    socket
+      .timeout(8000)
+      .emit(
+        'match:subscribe',
+        { matchId: active.id },
+        (error: Error | null, ack: { ok?: boolean }) => {
+          if (alive.current && (error || !ack?.ok)) {
+            setSocketState('Chưa vào được room. Thử tải lại kết nối.');
+          }
+        },
+      );
+  }, [active]);
 
   const isEnded = (matchId: string) => endedMatchIds.current.has(matchId);
 

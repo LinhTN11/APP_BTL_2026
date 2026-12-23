@@ -33,6 +33,10 @@ export interface OpenRouterConfig {
 }
 
 const RETRYABLE_STATUSES = new Set([404, 429, 502, 503]);
+const EXTRA_FREE_FALLBACKS = [
+  "meta-llama/llama-3.2-3b-instruct:free",
+  "google/gemma-3-4b-it:free",
+];
 
 async function callOpenRouter(
   config: OpenRouterConfig,
@@ -59,7 +63,7 @@ async function callOpenRouter(
         max_tokens: Math.max(request.maxTokens ?? 700, 700),
         temperature: request.temperature ?? 0.6,
       }),
-      signal: AbortSignal.timeout(config.timeoutMs ?? 15_000),
+      signal: AbortSignal.timeout(config.timeoutMs ?? 22_000),
     });
   } catch (error: any) {
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {
@@ -96,8 +100,12 @@ async function callOpenRouter(
       "Phản hồi từ nhà cung cấp AI không hợp lệ"
     );
   }
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
+  const message = data?.choices?.[0]?.message;
+  const rawContent =
+    typeof message?.content === "string" && message.content.trim()
+      ? message.content.trim()
+      : "";
+  if (!rawContent) {
     const err: any = new ApiError(
       503,
       "AI_PROVIDER_UNAVAILABLE",
@@ -107,7 +115,7 @@ async function callOpenRouter(
     throw err;
   }
   return {
-    content: content.trim(),
+    content: rawContent,
     model: typeof data?.model === "string" ? data.model : model,
     mode: "real",
   };
@@ -115,27 +123,39 @@ async function callOpenRouter(
 
 /**
  * Creates an OpenRouter chat-completions provider configured with a free model
- * and an optional single fallback retry on transient provider unavailability.
+ * and fallback retries on transient provider unavailability.
  */
 export function createOpenRouterProvider(config: OpenRouterConfig): AiProvider {
+  const candidates = [
+    ...new Set(
+      [
+        config.model,
+        config.fallbackModel,
+        ...EXTRA_FREE_FALLBACKS,
+      ].filter((m): m is string => typeof m === "string" && !!m.trim())
+    ),
+  ];
   return {
     model: config.model,
     mode: "real",
     async complete(request) {
-      try {
-        return await callOpenRouter(config, config.model, request);
-      } catch (error: any) {
-        if (
-          config.fallbackModel &&
-          config.fallbackModel !== config.model &&
-          error instanceof ApiError &&
-          (RETRYABLE_STATUSES.has((error as any).upstreamStatus) ||
-            (error as any).emptyContent === true)
-        ) {
-          return callOpenRouter(config, config.fallbackModel, request);
+      let lastError: unknown;
+      for (const model of candidates) {
+        try {
+          return await callOpenRouter(config, model, request);
+        } catch (error: any) {
+          lastError = error;
+          const retryable =
+            error instanceof ApiError &&
+            (RETRYABLE_STATUSES.has((error as any).upstreamStatus) ||
+              (error as any).emptyContent === true ||
+              error.code === "AI_TIMEOUT");
+          if (!retryable) {
+            throw error;
+          }
         }
-        throw error;
       }
+      throw lastError;
     },
   };
 }

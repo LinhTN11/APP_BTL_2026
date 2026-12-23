@@ -8,6 +8,7 @@ import {
 } from '../../../shared/services/googleSignIn';
 import type { SavedSession } from '../../../shared/services/session';
 import type { Task } from '../../../shared/ui';
+import { getCapabilities } from '../../system/systemApi';
 import {
   completeSetupProfile,
   getGoogleSignInConfig,
@@ -39,6 +40,7 @@ export function useAuthFlow({
   const [url, setUrl] = useState(initialUrl);
   const [consent, setConsent] = useState(false);
   const [provider, setProvider] = useState<GoogleSignInConfig | null>(null);
+  const [otpAvailable, setOtpAvailable] = useState(false);
   const [pending, setPending] = useState<SavedSession | null>(null);
   const pendingRef = useRef<SavedSession | null>(null);
   const [name, setName] = useState('');
@@ -48,9 +50,20 @@ export function useAuthFlow({
   const connect = (value: string) =>
     task.run(async () => {
       setProvider(null);
-      setProvider(
-        (await getGoogleSignInConfig(new Api(normalizeBaseUrl(value)))).data,
-      );
+      const client = new Api(normalizeBaseUrl(value));
+      const [googleRes, capRes] = await Promise.all([
+        getGoogleSignInConfig(client),
+        getCapabilities(client).catch(() => null),
+      ]);
+      setProvider(googleRes.data);
+      const otpCap = Array.isArray(capRes?.data)
+        ? capRes.data.find(item => item.name === 'otp')
+        : undefined;
+      const canOtp = otpCap?.mode === 'demo' || otpCap?.mode === 'real';
+      setOtpAvailable(canOtp);
+      if (!canOtp) {
+        setAuthMethod('email');
+      }
     });
 
   useEffect(() => {
@@ -255,6 +268,7 @@ export function useAuthFlow({
     setConsent,
     provider,
     setProvider,
+    otpAvailable,
     pending,
     name,
     setName,

@@ -3,7 +3,10 @@ import { FirestoreContext, fail } from "./context.js";
 import { object, profilePatch, preferencesPatch, coords } from "../schemas.js";
 import { defaultPreferences } from "./auth.js";
 import { getEffectiveEntitlement } from "./entitlements.js";
-import { requireTransactionSession } from "./matching.js";
+import {
+  pairDocumentId,
+  requireTransactionSession,
+} from "./matching.js";
 
 export async function firestoreProfile(
   ctx: FirestoreContext,
@@ -27,10 +30,34 @@ export async function firestoreProfile(
         }))
         .sort((a, b) => a.position - b.position)
     : [];
+  const reviewSnap = await ctx
+    .collection("dateReviews")
+    .where("targetUserId", "==", id)
+    .get()
+    .catch(() => null);
+  const reviews = reviewSnap ? reviewSnap.docs.map((d) => d.data()) : [];
+  const reputationBadges: string[] = [];
+  if (reviews.length >= 3) {
+    const punctualRate =
+      reviews.filter((r) => r.punctual === true).length / reviews.length;
+    const accurateRate =
+      reviews.filter((r) => r.accuratePhotos === true).length / reviews.length;
+    const respectfulRate =
+      reviews.filter((r) => r.respectful === true).length / reviews.length;
+    if (punctualRate >= 0.7) reputationBadges.push("Đúng giờ");
+    if (accurateRate >= 0.7) reputationBadges.push("Giống ảnh");
+    if (respectfulRate >= 0.7) reputationBadges.push("Lịch sự");
+  }
   return {
     userId: id,
     displayName: p.displayName,
     ...(own && p.dateOfBirth ? { dateOfBirth: p.dateOfBirth } : {}),
+    ...(own
+      ? {
+          visibility: p.visibility === "hidden" ? "hidden" : "public",
+          incognito: p.incognito === true,
+        }
+      : {}),
     age: p.dateOfBirth ? ctx.age(p.dateOfBirth) : 0,
     gender: p.gender,
     bio: p.bio,
@@ -72,6 +99,7 @@ export async function firestoreProfile(
         }
       : null,
     media,
+    reputationBadges,
     verification: p.verification
       ? { status: p.verification.status, mode: p.verification.mode }
       : { status: "not_submitted", mode: "demo" },
@@ -119,6 +147,16 @@ export function registerFirestoreProfiles(
           p = (await tx.get(ref)).data();
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
         if (!p) return fail(404, "NOT_FOUND", "Không tìm thấy hồ sơ");
+        if (body.incognito === true) {
+          const entitlement = await getEffectiveEntitlement(ctx, req.actor, tx);
+          if (entitlement.plan === "free") {
+            fail(
+              403,
+              "ENTITLEMENT_REQUIRED",
+              "Chế độ ẩn danh yêu cầu gói Gặp Plus hoặc Gold"
+            );
+          }
+        }
         const changes = {
           ...body,
           ...(body.lifestyle
@@ -141,9 +179,14 @@ export function registerFirestoreProfiles(
   );
   app.get<{ Params: { id: string } }>("/v1/profiles/:id", async (req) => {
     await ctx.target(req.actor, req.params.id);
-    const raw = (await ctx.ref("profiles", req.params.id).get()).data();
+    const [rawDoc, matchDoc] = await ctx.db.getAll(
+      ctx.ref("profiles", req.params.id),
+      ctx.ref("matches", pairDocumentId(req.actor, req.params.id))
+    );
+    const raw = rawDoc.data();
+    const isActiveMatch = matchDoc.data()?.status === "active";
     if (
-      raw?.visibility !== "public" ||
+      (!isActiveMatch && raw?.visibility !== "public") ||
       (await ctx.blocked(req.actor, req.params.id)) ||
       !(await ctx.complete(req.params.id))
     )

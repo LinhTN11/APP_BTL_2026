@@ -10,6 +10,7 @@ export function ChatComposer({
   hasFailed,
   onChangeDraft,
   onToggleCatalog,
+  onPickImage,
   onSend,
 }: {
   draft: string;
@@ -19,6 +20,7 @@ export function ChatComposer({
   hasFailed: boolean;
   onChangeDraft: (value: string) => void;
   onToggleCatalog: () => void;
+  onPickImage?: () => void;
   onSend: () => void;
 }) {
   const p = React.useContext(Palette);
@@ -28,7 +30,7 @@ export function ChatComposer({
     <View style={[styles.wrap, { backgroundColor: p.bg, borderTopColor: p.border }]}>
       <Button
         iconOnly
-        circleSize={44}
+        circleSize={42}
         secondary={catalogOpen}
         label={catalogOpen ? 'Đóng GIF' : 'GIF / sticker'}
         disabled={taskBusy || catalogBusy || hasFailed}
@@ -39,6 +41,18 @@ export function ChatComposer({
         }
         onPress={onToggleCatalog}
       />
+      {onPickImage && (
+        <Button
+          iconOnly
+          circleSize={42}
+          label="Gửi ảnh"
+          disabled={taskBusy || hasFailed}
+          icon={
+            <Text style={[styles.photoGlyph, { color: p.ink }]}>▣</Text>
+          }
+          onPress={onPickImage}
+        />
+      )}
       <View style={styles.input}>
         <Field
           label="Tin nhắn (tối đa 2000 ký tự)"
@@ -78,13 +92,14 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingTop: 8,
     paddingBottom: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 10,
+    gap: 8,
   },
   input: { flex: 1 },
   glyph: { fontSize: 21, lineHeight: 24 },
+  photoGlyph: { fontSize: 18, lineHeight: 21 },
   arrow: { fontSize: 18, lineHeight: 21, fontWeight: '800' },
 });

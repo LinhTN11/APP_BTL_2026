@@ -136,14 +136,14 @@ export default function PremiumScreen({
     const priceLabel = priceVnd.toLocaleString('vi-VN');
     const balanceLabel = (entitlement?.walletBalanceVnd ?? 500_000).toLocaleString('vi-VN');
     confirmAction(
-      `Thanh toán ${plan === 'gold' ? 'Gặp Gold' : 'Gặp Plus'} (${priceLabel}đ)?`,
-      `Trừ ${priceLabel}đ từ ví trải nghiệm (${balanceLabel}đ). Chế độ mô phỏng, không thu tiền thật.`,
+      `Mua ${plan === 'gold' ? 'Gặp Gold' : 'Gặp Plus'} (${priceLabel}đ)?`,
+      `Trừ ${priceLabel}đ từ ví trên app (số dư hiện tại: ${balanceLabel}đ). Không thu tiền thật.`,
       () => {
         void task.run(async () => {
           const result = await purchaseDemoPlan(api, plan, newPurchaseId());
           await loadBase();
           task.setNotice(
-            `Đã kích hoạt ${plan === 'gold' ? 'Gặp Gold' : 'Gặp Plus'}. Số dư ví trải nghiệm còn ${(result.walletBalanceVnd ?? 0).toLocaleString('vi-VN')}đ.`,
+            `Đã kích hoạt ${plan === 'gold' ? 'Gặp Gold' : 'Gặp Plus'}. Số dư ví còn ${(result.walletBalanceVnd ?? 0).toLocaleString('vi-VN')}đ.`,
           );
         });
       },
@@ -245,36 +245,44 @@ export default function PremiumScreen({
           </Label>
           <View style={styles.boostRow}>
             <Label>
-              Ví trải nghiệm (Demo):{' '}
-              {(entitlement.walletBalanceVnd ?? 500_000).toLocaleString('vi-VN')}đ
-            </Label>
-            {catalog?.billingMode === 'demo' &&
-              (entitlement.walletBalanceVnd ?? 500_000) < 500_000 && (
-                <Button
-                  compact
-                  pill
-                  secondary
-                  disabled={task.busy}
-                  label="Nạp lại 500.000đ (Demo)"
-                  onPress={() =>
-                    task.run(async () => {
-                      await resetDemoWallet(api);
-                      await loadBase();
-                      task.setNotice('Đã đặt lại ví trải nghiệm về 500.000đ.');
-                    })
-                  }
-                />
+              Số dư ví trên app:{' '}
+              {(entitlement.walletBalanceVnd ?? 500_000).toLocaleString(
+                'vi-VN',
               )}
+              đ
+            </Label>
+            <Label muted>
+              Mỗi tài khoản mặc định có 500.000đ trên app để mua gói (mô phỏng,
+              không thu tiền thật).
+            </Label>
+            {(entitlement.walletBalanceVnd ?? 500_000) < 500_000 && (
+              <Button
+                compact
+                pill
+                secondary
+                disabled={task.busy}
+                label="Nạp lại 500.000đ"
+                onPress={() =>
+                  task.run(async () => {
+                    await resetDemoWallet(api);
+                    await loadBase();
+                    task.setNotice('Đã đặt lại số dư ví trên app về 500.000đ.');
+                  })
+                }
+              />
+            )}
           </View>
           {boost && (
             <View style={styles.boostRow}>
               <Label muted>
-                Boost (S52):{' '}
+                Boost:{' '}
                 {boost.active && boost.expiresAt
                   ? `Đang bật (${boost.tier}) đến ${new Date(boost.expiresAt).toLocaleTimeString('vi-VN')}`
-                  : 'Chưa kích hoạt'}
+                  : boost.mode === 'unavailable'
+                    ? 'Yêu cầu gói Plus / Gold'
+                    : 'Chưa kích hoạt'}
               </Label>
-              {!boost.active && (
+              {!boost.active && boost.mode !== 'unavailable' && (
                 <Button
                   compact
                   pill
@@ -343,12 +351,8 @@ export default function PremiumScreen({
                     pill
                     primary={plan.id === 'gold'}
                     secondary={plan.id === 'plus'}
-                    disabled={task.busy || catalog.billingMode !== 'demo'}
-                    label={
-                      catalog.billingMode === 'demo'
-                        ? `Thanh toán ${plan.name} (${(plan.priceVnd ?? 0).toLocaleString('vi-VN')}đ)`
-                        : 'Thanh toán chưa khả dụng'
-                    }
+                    disabled={task.busy}
+                    label={`Mua ${plan.name} (${(plan.priceVnd ?? 0).toLocaleString('vi-VN')}đ)`}
                     onPress={() =>
                       handleDemoPurchase(
                         plan.id as 'plus' | 'gold',

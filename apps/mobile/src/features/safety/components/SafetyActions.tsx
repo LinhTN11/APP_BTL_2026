@@ -22,6 +22,7 @@ export function SafetyActions({
   matchId,
   onEnded,
   task: sharedTask,
+  compact = false,
 }: {
   api: Api;
   targetId: string;
@@ -29,6 +30,7 @@ export function SafetyActions({
   matchId?: string;
   onEnded: () => void;
   task?: Task;
+  compact?: boolean;
 }) {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('other');
@@ -36,13 +38,15 @@ export function SafetyActions({
   const ownTask = useTask();
   const task = sharedTask ?? ownTask;
 
-  return (
-    <Panel style={styles.actionPanel}>
-      <Title>{`An toàn · ${targetName}`}</Title>
-      <Feedback task={task} />
-      <View style={styles.actionsList}>
+  const content = (
+    <>
+      {!compact && <Title>{`An toàn · ${targetName}`}</Title>}
+      {!compact && <Feedback task={task} />}
+      <View style={compact ? styles.compactRow : styles.actionsList}>
         {matchId && (
           <Button
+            compact={compact}
+            pill={compact}
             label="Hủy ghép đôi"
             disabled={task.busy}
             onPress={() =>
@@ -60,6 +64,9 @@ export function SafetyActions({
           />
         )}
         <Button
+          compact={compact}
+          pill={compact}
+          secondary={compact}
           label="Chặn người này"
           disabled={task.busy}
           onPress={() =>
@@ -77,6 +84,8 @@ export function SafetyActions({
         />
         <Button
           compact
+          pill={compact}
+          secondary={compact}
           label={reporting ? 'Đóng form báo cáo' : 'Báo cáo'}
           onPress={() => setReporting(value => !value)}
         />
@@ -121,12 +130,25 @@ export function SafetyActions({
           />
         </View>
       )}
-    </Panel>
+    </>
   );
+
+  if (compact && !reporting) {
+    return <View style={styles.compactWrap}>{content}</View>;
+  }
+
+  return <Panel style={styles.actionPanel}>{content}</Panel>;
 }
 
 const styles = StyleSheet.create({
   actionPanel: { padding: 18, gap: 14, borderRadius: 20 },
+  compactWrap: { paddingVertical: 2 },
+  compactRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   actionsList: { gap: 10 },
   reportForm: { gap: 12, marginTop: 6 },
 });

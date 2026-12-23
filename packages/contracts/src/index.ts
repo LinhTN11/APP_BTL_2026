@@ -44,6 +44,7 @@ export interface AdvancedFilters extends Omit<AdvancedProfile, "heightCm"> {
 export interface User {
   id: string;
   displayName: string;
+  avatarUrl?: string | null;
 }
 export interface Session {
   token: string;
@@ -67,6 +68,10 @@ export interface Profile {
   userId: string;
   displayName: string;
   dateOfBirth?: string;
+  visibility?: "public" | "hidden";
+  incognito?: boolean;
+  distanceKm?: number | null;
+  reputationBadges?: string[];
   age: number;
   gender: Gender;
   bio: string;
@@ -108,18 +113,27 @@ export interface Preferences {
   radiusKm: number;
   advancedFilters?: AdvancedFilters;
 }
+export interface MatchLastMessage {
+  id: string;
+  kind: "text" | "gif" | "sticker" | "location" | "image";
+  text?: string;
+  senderId: string;
+  createdAt: string;
+}
 export interface Match {
   id: string;
   otherUser: User;
   status: "active" | "ended";
   createdAt: string;
+  lastMessage?: MatchLastMessage | null;
+  hasUnread?: boolean;
 }
 export interface Message {
   id: string;
   matchId: string;
   senderId: string;
   clientMessageId: string;
-  kind: "text" | "gif" | "sticker" | "location";
+  kind: "text" | "gif" | "sticker" | "location" | "image";
   text?: string;
   payload?: Record<string, unknown>;
   createdAt: string;
@@ -169,6 +183,8 @@ export type ProfilePatch = Partial<
     | "gender"
     | "bio"
     | "datingGoal"
+    | "visibility"
+    | "incognito"
     | "interests"
     | "advanced"
   >

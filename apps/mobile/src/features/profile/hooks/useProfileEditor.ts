@@ -177,10 +177,15 @@ export function useProfileEditor({
         gender,
         bio,
         datingGoal,
+        visibility,
+        incognito,
         interests,
         lifestyle,
         advanced,
       } = profile;
+      const uniqueInterests = [
+        ...new Set(interests.map(item => item.trim()).filter(Boolean)),
+      ];
       const savedProfile = (
         await updateOwnProfile(api, {
           displayName,
@@ -188,7 +193,9 @@ export function useProfileEditor({
           gender,
           bio,
           datingGoal,
-          interests: interests.filter(Boolean),
+          ...(visibility ? { visibility } : {}),
+          ...(typeof incognito === 'boolean' ? { incognito } : {}),
+          interests: uniqueInterests,
           lifestyle: Object.fromEntries(
             Object.entries(lifestyle ?? {}).map(([key, value]) => [
               key,

@@ -4,9 +4,13 @@ import { writeFile, unlink, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { FirestoreContext, fail, uid } from "./context.js";
 import { object, uuid } from "../schemas.js";
-import { pairDocumentId, requireTransactionSession } from "./matching.js";
+import {
+  pairDocumentId,
+  requireActiveFirestoreMatch,
+  requireTransactionSession,
+} from "./matching.js";
 
-async function image(req: FastifyRequest) {
+export async function readValidatedImage(req: FastifyRequest) {
   let result: { bytes: Buffer; type: string } | undefined;
   for await (const part of req.parts()) {
     if (part.type !== "file" || part.fieldname !== "file" || result)
@@ -35,8 +39,8 @@ async function image(req: FastifyRequest) {
   if (!result) return fail(400, "FILE_REQUIRED", "Dùng multipart field file");
   return result;
 }
-function mediaPath(ctx: FirestoreContext, key: string) {
-  if (!/^(?:seed-[ABCD]\.png|(?:selfie-)?[a-f0-9-]{36}\.bin)$/.test(key))
+export function mediaPath(ctx: FirestoreContext, key: string) {
+  if (!/^(?:seed-[ABCD]\.png|(?:(?:selfie|chat)-)?[a-f0-9-]{36}\.bin)$/.test(key))
     return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
   return join(ctx.config.dataDir, "media", key);
 }
@@ -45,7 +49,7 @@ export function registerFirestoreMedia(
   ctx: FirestoreContext
 ) {
   app.post("/v1/me/media", async (req) => {
-    const { bytes, type } = await image(req),
+    const { bytes, type } = await readValidatedImage(req),
       id = uid(),
       storageKey = `${id}.bin`,
       path = mediaPath(ctx, storageKey);
@@ -59,7 +63,20 @@ export function registerFirestoreMedia(
         const ids: string[] = p.mediaIds ?? [];
         if (ids.length >= 9) fail(422, "MEDIA_LIMIT", "Tối đa 9 ảnh");
         // Profile document is the shared lock for quota, removal and ordering.
-        tx.update(ref, { mediaIds: [...ids, id] });
+        const verificationPatch =
+          p.verification &&
+          (p.verification.status === "verified" ||
+            p.verification.status === "pending")
+            ? {
+                verification: {
+                  status: "not_submitted",
+                  mode: p.verification.mode ?? "demo",
+                  invalidatedAt: ctx.date(),
+                  reason: "profile_media_changed",
+                },
+              }
+            : {};
+        tx.update(ref, { mediaIds: [...ids, id], ...verificationPatch });
         tx.create(ctx.ref("media", id), {
           userId: req.actor,
           storageKey,
@@ -118,7 +135,20 @@ export function registerFirestoreMedia(
           )
         )
           fail(422, "MEDIA_ORDER_INVALID", "Cần đủ đúng các ảnh của bạn");
-        tx.update(ref, { mediaIds: ids });
+        const verificationPatch =
+          p?.verification &&
+          (p.verification.status === "verified" ||
+            p.verification.status === "pending")
+            ? {
+                verification: {
+                  status: "not_submitted",
+                  mode: p.verification.mode ?? "demo",
+                  invalidatedAt: ctx.date(),
+                  reason: "profile_media_changed",
+                },
+              }
+            : {};
+        tx.update(ref, { mediaIds: ids, ...verificationPatch });
         ids.forEach((id, position) =>
           tx.update(ctx.ref("media", id), { position })
         );
@@ -141,7 +171,21 @@ export function registerFirestoreMedia(
         ? await tx.getAll(...ids.map((id) => ctx.ref("media", id)))
         : [];
       await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
-      tx.update(pRef, { mediaIds: ids });
+      const pData = p.data();
+      const verificationPatch =
+        pData?.verification &&
+        (pData.verification.status === "verified" ||
+          pData.verification.status === "pending")
+          ? {
+              verification: {
+                status: "not_submitted",
+                mode: pData.verification.mode ?? "demo",
+                invalidatedAt: ctx.date(),
+                reason: "profile_media_changed",
+              },
+            }
+          : {};
+      tx.update(pRef, { mediaIds: ids, ...verificationPatch });
       tx.delete(ref);
       rest.forEach((d, i) => {
         if (d.exists) tx.update(d.ref, { position: i });
@@ -156,8 +200,20 @@ export function registerFirestoreMedia(
     async (req, reply) => {
       const m = await ctx.db.runTransaction(async (tx) => {
         const media = (await tx.get(ctx.ref("media", req.params.id))).data();
-        if (!media || media.scope !== "profile" || (!ctx.config.demoMode && media.mode === "demo"))
+        if (
+          !media ||
+          (media.scope !== "profile" && media.scope !== "chat") ||
+          (!ctx.config.demoMode && media.mode === "demo")
+        )
           return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+        if (media.scope === "chat") {
+          await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+          if (typeof media.matchId !== "string") {
+            return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+          }
+          await requireActiveFirestoreMatch(ctx, req.actor, media.matchId, tx);
+          return media;
+        }
         if (media.userId !== req.actor) {
           const pair = pairDocumentId(req.actor, media.userId);
           const [user, p, b1, b2, match] = await tx.getAll(
@@ -198,7 +254,7 @@ export function registerFirestoreMedia(
   app.post("/v1/me/verification/selfie", async (req) => {
     if (!ctx.config.demoMode)
       fail(503, "PROVIDER_UNAVAILABLE", "Quy trình selfie demo đã tắt");
-    const { bytes } = await image(req),
+    const { bytes } = await readValidatedImage(req),
       id = uid(),
       storageKey = `selfie-${id}.bin`,
       path = mediaPath(ctx, storageKey),

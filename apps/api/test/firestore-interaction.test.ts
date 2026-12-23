@@ -290,7 +290,14 @@ test(
           { clientMessageId: randomUUID(), ...input }
         );
         assert.equal(response.statusCode, 200, response.body);
-        assert.deepEqual(response.json().data.payload, input.payload);
+        if (input.kind === "location") {
+          assert.deepEqual(response.json().data.payload, input.payload);
+        } else {
+          const payload = response.json().data.payload;
+          assert.equal(payload.catalogId, (input.payload as any).catalogId);
+          assert.ok(String(payload.previewUrl).startsWith("https://"));
+          assert.ok(String(payload.lottieUrl).startsWith("https://"));
+        }
       }
       assert.equal(
         (
@@ -707,8 +714,8 @@ test("real-data mode denies previously issued fixture sessions and unavailable c
       await live.firestore.ref("media", realMedia).set({id:realMedia,userId:realTarget,scope:"profile",kind:"image",position:0});
       assert.equal((await f.call("GET", `/v1/profiles/${realTarget}`, token, undefined, live)).statusCode, 200);
       assert.deepEqual((await f.call("GET", "/v1/discovery", token, undefined, live)).json().data.map((profile: any) => profile.userId), [realTarget]);
-      assert.equal((await f.call("GET", "/v1/chat/catalog", token, undefined, live)).statusCode, 503);
-      assert.equal((await f.call("POST", `/v1/matches/${randomUUID()}/messages`, token, {clientMessageId:randomUUID(),kind:"gif",payload:{catalogId:"coffee"}}, live)).statusCode, 503);
+      assert.equal((await f.call("GET", "/v1/chat/catalog", token, undefined, live)).statusCode, 200);
+      assert.equal((await f.call("POST", `/v1/matches/${randomUUID()}/messages`, token, {clientMessageId:randomUUID(),kind:"gif",payload:{catalogId:"coffee"}}, live)).statusCode, 404);
       assert.equal((await f.call("GET", "/v1/me/verification", token, undefined, live)).statusCode, 503);
     } finally { await live.close(); }
   } finally { await f.close(); }

@@ -152,7 +152,7 @@ test('Profile response updates header and changing session resets the authentica
   expect(text).not.toContain('Old name');
   expect(io).toHaveBeenCalledWith(saved.baseUrl, expect.objectContaining({ auth: { token: saved.session.token } }));
   const alert = jest.spyOn(Alert, 'alert');
-  act(() => tree.root.findAllByType(Button).find(node => node.props.label === 'Đăng xuất')!.props.onPress());
+  act(() => tree.root.findByType(MyProfile).props.onLogout());
   await act(async () => { alert.mock.calls[0][2]![1].onPress!(); });
   const next: SavedSession = { ...saved, session: { ...saved.session, token: 'second-session', user: { id: 'C', displayName: 'Other account' } } };
   await act(async () => { await tree.root.findByType(Login).props.onLogin(next); });

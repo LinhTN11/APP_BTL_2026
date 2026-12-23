@@ -20,6 +20,10 @@ export interface Profile {
   userId: string;
   displayName: string;
   dateOfBirth?: string;
+  visibility?: 'public' | 'hidden';
+  incognito?: boolean;
+  distanceKm?: number | null;
+  reputationBadges?: string[];
   age: number;
   gender: string;
   bio: string;
@@ -40,6 +44,8 @@ export interface ProfilePatch {
   gender?: string;
   bio?: string;
   datingGoal?: string;
+  visibility?: 'public' | 'hidden';
+  incognito?: boolean;
   interests?: string[];
   lifestyle?: {
     zodiac?: string | null;
@@ -48,18 +54,27 @@ export interface ProfilePatch {
   };
   advanced?: AdvancedProfile;
 }
+export interface MatchLastMessage {
+  id: string;
+  kind: 'text' | 'gif' | 'sticker' | 'location' | 'image';
+  text?: string;
+  senderId: string;
+  createdAt: string;
+}
 export interface Match {
   id: string;
-  otherUser: { id: string; displayName: string };
+  otherUser: { id: string; displayName: string; avatarUrl?: string | null };
   status: 'active' | 'ended';
   createdAt: string;
+  lastMessage?: MatchLastMessage | null;
+  hasUnread?: boolean;
 }
 export interface Message {
   id: string;
   matchId: string;
   senderId: string;
   clientMessageId: string;
-  kind: 'text' | 'gif' | 'sticker' | 'location';
+  kind: 'text' | 'gif' | 'sticker' | 'location' | 'image';
   text?: string;
   payload?: Record<string, unknown>;
   createdAt: string;
@@ -100,6 +115,7 @@ export interface Envelope<T> {
     emptyReason?: string;
     ownProfileComplete?: boolean;
     missingRequirements?: ProfileRequirement[];
+    otherReadAt?: string | null;
   };
 }
 
@@ -439,6 +455,9 @@ export interface VenueItem {
   category: string;
   district: string;
   address: string;
+  latitude?: number;
+  longitude?: number;
+  distanceKm?: number | null;
   source: string;
   safetyNotes: string[];
   voucher: VenueVoucher | null;

@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Share, StyleSheet, Text, View } from 'react-native';
 import type { Api, DatePlan, Match } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import {
   Button,
   Chip,
+  DateTimePickerField,
   Feedback,
   Field,
   Label,
@@ -13,6 +14,7 @@ import {
   useTask,
 } from '../../../shared/ui';
 import {
+  buildGoogleCalendarUrl,
   createDatePlan,
   fetchDatePlanIcs,
   getDatePlans,
@@ -106,7 +108,7 @@ export function ChatDatePlanPanel({
     <Panel style={styles.panel}>
       <View style={styles.rowBetween}>
         <Text style={[styles.heading, { color: p.ink }]}>
-          Lịch hẹn trong chat (S56)
+          Lịch hẹn trong chat
         </Text>
         <Button
           compact
@@ -128,11 +130,11 @@ export function ChatDatePlanPanel({
             editable={!task.busy}
             onChangeText={setTitle}
           />
-          <Field
-            label="Thời gian (ISO 8601)"
+          <DateTimePickerField
+            label="Thời gian hẹn"
             value={scheduledAt}
-            editable={!task.busy}
-            onChangeText={setScheduledAt}
+            disabled={task.busy}
+            onChange={setScheduledAt}
           />
           <Field
             label="Địa điểm (tuỳ chọn)"
@@ -222,14 +224,28 @@ export function ChatDatePlanPanel({
                 />
               )}
               {canExport && (
-                <Button
-                  compact
-                  pill
-                  secondary
-                  label="Xuất .ics"
-                  disabled={task.busy}
-                  onPress={() => handleExportIcs(plan)}
-                />
+                <>
+                  <Button
+                    compact
+                    pill
+                    secondary
+                    label="Google Calendar"
+                    disabled={task.busy}
+                    onPress={() => {
+                      Linking.openURL(buildGoogleCalendarUrl(plan)).catch(
+                        () => {},
+                      );
+                    }}
+                  />
+                  <Button
+                    compact
+                    pill
+                    secondary
+                    label="Xuất .ics"
+                    disabled={task.busy}
+                    onPress={() => handleExportIcs(plan)}
+                  />
+                </>
               )}
             </View>
           </View>

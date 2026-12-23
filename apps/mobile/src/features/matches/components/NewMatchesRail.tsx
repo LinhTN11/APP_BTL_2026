@@ -1,14 +1,16 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Match } from '../../../shared/api';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { Api, Match } from '../../../shared/api';
 import { SparkleIcon } from '../../../shared/icons';
 import { fonts } from '../../../shared/theme/typography';
 import { Palette, useSemanticColors } from '../../../shared/ui';
 
 export function NewMatchesRail({
+  api,
   matches,
   onOpen,
 }: {
+  api?: Api;
   matches: Match[];
   onOpen: (match: Match) => void;
 }) {
@@ -20,7 +22,7 @@ export function NewMatchesRail({
       <View style={styles.railTitleRow}>
         <SparkleIcon size={14} color={p.accent} />
         <Text style={[styles.eyebrow, { color: p.accent }]}>
-          TƯƠNG HỢP GẦN ĐÂY
+          TƯƠNG HỢP MỚI
         </Text>
       </View>
       <ScrollView
@@ -31,6 +33,7 @@ export function NewMatchesRail({
         {matches.map(match => {
           const initial =
             match.otherUser.displayName.trim().slice(0, 1).toUpperCase() || '?';
+          const avatarUrl = match.otherUser.avatarUrl;
           return (
             <Pressable
               key={`rail-${match.id}`}
@@ -48,25 +51,23 @@ export function NewMatchesRail({
                   { borderColor: p.accent, backgroundColor: p.surface },
                 ]}
               >
-                <View
-                  style={[
-                    styles.railAvatar,
-                    { backgroundColor: semantic.accentSoft },
-                  ]}
-                >
-                  <Text style={[styles.railInitial, { color: p.accent }]}>
-                    {initial}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.onlineDot,
-                    {
-                      backgroundColor: semantic.success,
-                      borderColor: p.surface,
-                    },
-                  ]}
-                />
+                {api && avatarUrl ? (
+                  <Image
+                    source={api.mediaSource(avatarUrl)}
+                    style={styles.railAvatarImg}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      styles.railAvatar,
+                      { backgroundColor: semantic.accentSoft },
+                    ]}
+                  >
+                    <Text style={[styles.railInitial, { color: p.accent }]}>
+                      {initial}
+                    </Text>
+                  </View>
+                )}
               </View>
               <Text
                 numberOfLines={1}
@@ -102,16 +103,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  railInitial: { fontFamily: fonts.display, fontSize: 22 },
-  onlineDot: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 13,
-    height: 13,
-    borderRadius: 7,
-    borderWidth: 2,
+  railAvatarImg: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 28,
   },
+  railInitial: { fontFamily: fonts.display, fontSize: 22 },
   railName: { fontFamily: fonts.strong, fontSize: 12.5, textAlign: 'center' },
   pressedItem: { opacity: 0.72 },
 });

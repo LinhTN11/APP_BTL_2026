@@ -60,17 +60,31 @@ export function useDiscovery({
   );
   const [topic, setTopic] = useState<string>('');
   const [vibe, setVibe] = useState<string>('');
+  const [mbti, setMbti] = useState<string>('');
+  const [music, setMusic] = useState<string>('');
   const epoch = useRef(0);
   const filtersDirty = useRef(false);
 
   const load = useCallback(
-    async (next?: string, override?: { topic?: string; vibe?: string }) => {
+    async (
+      next?: string,
+      override?: {
+        topic?: string;
+        vibe?: string;
+        mbti?: string;
+        music?: string;
+      },
+    ) => {
       const requestEpoch = epoch.current;
       const activeTopic = override?.topic !== undefined ? override.topic : topic;
       const activeVibe = override?.vibe !== undefined ? override.vibe : vibe;
+      const activeMbti = override?.mbti !== undefined ? override.mbti : mbti;
+      const activeMusic = override?.music !== undefined ? override.music : music;
       const result = await getDiscoveryPage(api, next, 10, {
         ...(activeTopic ? { topic: activeTopic } : {}),
         ...(activeVibe ? { vibe: activeVibe } : {}),
+        ...(activeMbti ? { mbti: activeMbti } : {}),
+        ...(activeMusic ? { music: activeMusic } : {}),
       });
       if (requestEpoch !== epoch.current) {
         return;
@@ -85,7 +99,7 @@ export function useDiscovery({
       );
       setCursor(result.meta?.nextCursor ?? null);
     },
-    [api, topic, vibe],
+    [api, mbti, music, topic, vibe],
   );
 
   const refresh = useCallback(async () => {
@@ -223,7 +237,7 @@ export function useDiscovery({
   );
 
   const superLike = useCallback(
-    () =>
+    (gateAnswer?: string) =>
       task.run(async () => {
         if (!profile) {
           return;
@@ -231,7 +245,7 @@ export function useDiscovery({
         const requestEpoch = epoch.current;
         const targetId = profile.userId;
         try {
-          const result = await sendSuperLike(api, targetId);
+          const result = await sendSuperLike(api, targetId, gateAnswer);
           if (requestEpoch !== epoch.current) {
             return;
           }
@@ -282,13 +296,25 @@ export function useDiscovery({
   );
 
   const applyExploreFilter = useCallback(
-    (nextTopic: string, nextVibe: string) =>
+    (
+      nextTopic: string,
+      nextVibe: string,
+      nextMbti: string = mbti,
+      nextMusic: string = music,
+    ) =>
       task.run(async () => {
         setTopic(nextTopic);
         setVibe(nextVibe);
-        await load(undefined, { topic: nextTopic, vibe: nextVibe });
+        setMbti(nextMbti);
+        setMusic(nextMusic);
+        await load(undefined, {
+          topic: nextTopic,
+          vibe: nextVibe,
+          mbti: nextMbti,
+          music: nextMusic,
+        });
       }),
-    [load, task],
+    [load, mbti, music, task],
   );
 
   const toggleGender = (value: string) => {
@@ -370,13 +396,26 @@ export function useDiscovery({
     setProfiles(value => value.filter(item => item.userId !== userId));
   };
 
+  const normalizeAdv = (adv?: Preferences['advancedFilters']) =>
+    JSON.stringify({
+      datingGoal: adv?.datingGoal || null,
+      children: adv?.children || null,
+      minHeightCm: adv?.minHeightCm ?? null,
+      maxHeightCm: adv?.maxHeightCm ?? null,
+      education: adv?.education?.trim() || null,
+      religion: adv?.religion?.trim() || null,
+      hometown: adv?.hometown?.trim() || null,
+    });
+
   const draftDiffers =
     !!appliedPreferences &&
     (preferences.minAge !== appliedPreferences.minAge ||
       preferences.maxAge !== appliedPreferences.maxAge ||
       preferences.radiusKm !== appliedPreferences.radiusKm ||
       [...preferences.genders].sort().join(',') !==
-        [...appliedPreferences.genders].sort().join(','));
+        [...appliedPreferences.genders].sort().join(',') ||
+      normalizeAdv(preferences.advancedFilters) !==
+        normalizeAdv(appliedPreferences.advancedFilters));
 
   return {
     profiles,
@@ -393,6 +432,8 @@ export function useDiscovery({
     entitlement,
     topic,
     vibe,
+    mbti,
+    music,
     draftDiffers,
     load,
     refresh,

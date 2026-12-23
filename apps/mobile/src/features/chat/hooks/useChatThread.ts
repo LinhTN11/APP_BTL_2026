@@ -3,11 +3,14 @@ import { Alert, AppState } from 'react-native';
 import { Api, ApiError, type Match, type Message } from '../../../shared/api';
 import { currentLocation } from '../../../shared/services/location';
 import type { Task } from '../../../shared/ui';
+import { pickImage } from '../../profile/services/imagePicker';
+import { getSafetyKeywords } from '../../safety/safetyApi';
 import {
   getChatCatalog,
-  getMatchMessages,
+  getMatchMessagesWithMeta,
   markMatchRead,
   sendMatchMessage,
+  uploadMatchImage,
   type ChatCatalog,
 } from '../chatApi';
 import { newClientMessageId, type PendingMessage } from '../state/chatReducer';
@@ -45,6 +48,8 @@ export function useChatThread({
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(false);
   const [catalog, setCatalog] = useState<ChatCatalog | null>(null);
+  const [otherReadAt, setOtherReadAt] = useState<string | null>(null);
+  const [blockedKeywords, setBlockedKeywords] = useState<string[]>([]);
 
   const closeRevoked = (error: unknown, requestEpoch: number) => {
     if (
@@ -67,9 +72,11 @@ export function useChatThread({
   const load = async () => {
     const requestEpoch = epoch.current;
     try {
-      const history = await getMatchMessages(api, match.id);
+      const { messages: history, otherReadAt: nextOtherReadAt } =
+        await getMatchMessagesWithMeta(api, match.id);
       if (alive.current && requestEpoch === epoch.current) {
         setLoaded(true);
+        setOtherReadAt(nextOtherReadAt);
         onMessages(history);
         const latest = history.at(-1);
         if (latest) {
@@ -83,9 +90,9 @@ export function useChatThread({
     }
   };
 
-  const loadCatalog = async () => {
+  const loadCatalog = async (query?: string) => {
     const requestEpoch = epoch.current;
-    const result = await getChatCatalog(api);
+    const result = await getChatCatalog(api, query);
     if (alive.current && requestEpoch === epoch.current) {
       setCatalog(result.data);
     }
@@ -95,6 +102,13 @@ export function useChatThread({
     alive.current = true;
     setLoaded(false);
     void task.run(() => load());
+    void getSafetyKeywords(api)
+      .then(items => {
+        if (alive.current && Array.isArray(items)) {
+          setBlockedKeywords(items.map(i => i.keyword).filter(Boolean));
+        }
+      })
+      .catch(() => {});
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
         void task.run(() => load());
@@ -200,6 +214,24 @@ export function useChatThread({
       });
     });
 
+  const sendImage = () =>
+    task.run(async () => {
+      const requestEpoch = epoch.current;
+      const form = await pickImage();
+      if (!form || !alive.current || requestEpoch !== epoch.current) {
+        return;
+      }
+      const uploaded = await uploadMatchImage(api, match.id, form);
+      if (!alive.current || requestEpoch !== epoch.current) {
+        return;
+      }
+      await send({
+        clientMessageId: newClientMessageId(),
+        kind: 'image',
+        payload: { mediaId: uploaded.data.id },
+      });
+    });
+
   const dismissFailed = () => {
     pendingRef.current = null;
     setFailed(null);
@@ -209,9 +241,12 @@ export function useChatThread({
     loaded,
     sending,
     catalog,
+    otherReadAt,
+    blockedKeywords,
     load,
     loadCatalog,
     send,
+    sendImage,
     shareLocation,
     updateDraft,
     sendTextDraft,

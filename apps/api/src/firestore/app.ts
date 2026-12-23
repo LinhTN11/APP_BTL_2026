@@ -125,14 +125,20 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
     if (rates.size > 10_000)
       for (const [key, value] of rates)
         if (value.expiresAt <= now) rates.delete(key);
+    const path = req.url.split("?")[0];
     if (
-      anonymous.has(req.url.split("?")[0]) ||
+      anonymous.has(path) ||
       ((req.method === "GET" || req.method === "HEAD") &&
         req.routeOptions.config.publicDocumentation === true)
     ) return;
+    const allowRestricted =
+      path === "/v1/me/account-status" ||
+      path === "/v1/me/appeals" ||
+      path === "/v1/auth/logout";
     const session = await authenticate(
       ctx,
-      req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
+      req.headers.authorization?.match(/^Bearer (.+)$/)?.[1],
+      { allowRestricted }
     );
     req.actor = session.userId;
     req.sessionId = session.sessionKey;
@@ -163,7 +169,17 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
         notice: "Metadata trong Firestore; ảnh chưa lưu cloud storage",
       },
       { name: "location", mode: "real" },
-      { name: "gif-sticker", mode: ctx.config.demoMode ? "demo" : "unavailable", reason: "No real GIF/sticker provider configured" },
+      {
+        name: "gif-sticker",
+        mode: "real",
+        provider: "google-noto-emoji",
+        reason: "Google Noto Animated Emoji public API (free)",
+      },
+      {
+        name: "chat-images",
+        mode: "real",
+        storage: "backend-filesystem",
+      },
       {
         name: "otp",
         mode: ctx.config.demoMode ? "demo" : "unavailable",
@@ -204,10 +220,9 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
       },
       {
         name: "entitlements",
-        mode: ctx.config.demoMode ? "demo" : "real",
-        reason: ctx.config.demoMode
-          ? "Mua gói demo bật trong emulator"
-          : "Thanh toán thật chưa tích hợp; kiểm tra quyền lợi hoạt động",
+        mode: "demo",
+        reason:
+          "Ví nội bộ mặc định 500.000đ/tài khoản để mua Plus/Gold trên app (mô phỏng, không thu tiền thật)",
       },
       {
         name: "date-plans",
