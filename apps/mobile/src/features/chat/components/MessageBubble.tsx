@@ -18,7 +18,7 @@ import { getMessengerImageSize, resolveMessageImageUrl } from '../utils/chatMedi
 import { EyeOffIcon, PhotoIcon } from './ChatIcons';
 import { LocationPreview } from './LocationMap';
 
-export const MessageBubble = React.memo(function MessageBubble({
+export const MessageBubble = React.memo(function MessageBubbleImpl({
   api,
   message,
   isMe,
@@ -62,7 +62,7 @@ export const MessageBubble = React.memo(function MessageBubble({
     longitude: number;
     createdAt: string;
   }) => void;
-  onToggleTime?: () => void;
+  onToggleTime?: (messageId: string) => void;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
@@ -160,7 +160,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                 createdAt: message.createdAt,
               })
             }
-            onToggleTime={onToggleTime}
+            onToggleTime={onToggleTime ? () => onToggleTime(message.id) : undefined}
           />
         );
       }
@@ -326,10 +326,10 @@ export const MessageBubble = React.memo(function MessageBubble({
           ? message.payload.lottieUrl
           : '';
       const imageUrl =
-        typeof message.payload?.previewUrl === 'string'
-          ? message.payload.previewUrl
-          : typeof message.payload?.url === 'string'
-            ? message.payload.url
+        typeof message.payload?.url === 'string' && message.payload.url
+          ? message.payload.url
+          : typeof message.payload?.previewUrl === 'string'
+            ? message.payload.previewUrl
             : '';
       const label =
         typeof message.payload?.label === 'string'
@@ -454,35 +454,43 @@ export const MessageBubble = React.memo(function MessageBubble({
           clusterRadiusStyle,
         ];
 
+  const flashBg = isMe ? '#FFFFFF' : p.accent;
+  const flashOverlay = (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.flashHighlight,
+        {
+          backgroundColor: flashBg,
+          opacity: flashAnim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, isMe ? 0.34 : 0.28],
+          }),
+        },
+      ]}
+    />
+  );
+
   const bubbleNode =
     message.kind === 'image' || message.kind === 'location' || !onToggleTime ? (
-      <View style={bubbleStyle}>{renderContent()}</View>
+      <View style={bubbleStyle}>
+        {renderContent()}
+        {flashOverlay}
+      </View>
     ) : (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Xem thời gian tin nhắn"
-        onPress={onToggleTime}
+        onPress={() => onToggleTime(message.id)}
         style={({ pressed }) => [bubbleStyle, pressed && styles.bubblePressed]}
       >
         {renderContent()}
+        {flashOverlay}
       </Pressable>
     );
 
   return (
     <View style={[styles.group, tightBottom && styles.groupTight]}>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.flashHighlight,
-          {
-            backgroundColor: p.accent,
-            opacity: flashAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, 0.22],
-            }),
-          },
-        ]}
-      />
       {showExactTime && (
         <Text style={[styles.exactTime, { color: p.muted }]}>
           {exactTimeText}
@@ -535,11 +543,10 @@ const styles = StyleSheet.create({
   groupTight: { marginBottom: 2 },
   flashHighlight: {
     position: 'absolute',
-    top: -4,
-    bottom: -4,
-    left: -8,
-    right: -8,
-    borderRadius: 16,
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
   },
   exactTime: {
     fontFamily: fonts.body,
@@ -580,15 +587,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 20,
+    overflow: 'hidden',
   },
   stickerBubble: {
     backgroundColor: 'transparent',
     padding: 2,
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   bubblePressed: { opacity: 0.8 },
   imageBubbleBare: {
     backgroundColor: 'transparent',
     padding: 0,
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   myFirst: {
     borderBottomRightRadius: 5,

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
   Easing,
+  FlatList,
   Image,
   Keyboard,
   PanResponder,
@@ -132,6 +133,272 @@ function normalizeItems(
     tags: [id],
   }));
 }
+
+const MediaTile = React.memo(function MediaTileImpl({
+  item,
+  disabled,
+  accentColor,
+  onPress,
+}: {
+  item: CatalogItem;
+  disabled: boolean;
+  accentColor: string;
+  onPress: (item: CatalogItem) => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={item.label || item.id}
+      disabled={disabled}
+      onPress={() => onPress(item)}
+      style={({ pressed }) => [
+        styles.mediaCell,
+        (pressed || disabled) && styles.pressed,
+      ]}
+    >
+      {item.previewUrl ? (
+        <Image
+          source={{ uri: item.previewUrl }}
+          fadeDuration={0}
+          style={item.kind === 'gif' ? styles.gifPreviewImg : styles.mediaImg}
+          resizeMode={item.kind === 'gif' ? 'cover' : 'contain'}
+        />
+      ) : (
+        <Text
+          numberOfLines={2}
+          style={[styles.mediaFallbackText, { color: accentColor }]}
+        >
+          {item.label || item.id}
+        </Text>
+      )}
+      {item.kind === 'gif' && (
+        <View style={styles.gifCornerTag}>
+          <Text style={styles.gifCornerTagText}>GIF</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+});
+
+type EmojiRowItem =
+  | { type: 'header'; id: string; title: string }
+  | { type: 'row'; id: string; emojis: string[] };
+
+const MediaGridPage = React.memo(function MediaGridPageImpl({
+  items,
+  isActive,
+  hasCatalog,
+  catalogTask,
+  disabled,
+  windowWidth,
+  scrollBottomPad,
+  inactiveIconColor,
+  accentColor,
+  onRetry,
+  onPick,
+}: {
+  items: CatalogItem[];
+  isActive: boolean;
+  hasCatalog: boolean;
+  catalogTask: Task;
+  disabled: boolean;
+  windowWidth: number;
+  scrollBottomPad: number;
+  inactiveIconColor: string;
+  accentColor: string;
+  onRetry: () => void;
+  onPick: (item: CatalogItem) => void;
+}) {
+  const [ready, setReady] = useState(isActive);
+
+  useEffect(() => {
+    if (!isActive) {
+      setReady(false);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      setReady(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isActive]);
+
+  const rowHeight = useMemo(
+    () => Math.max(72, Math.floor((windowWidth - 16) / 4)),
+    [windowWidth],
+  );
+
+  const keyExtractor = useCallback(
+    (item: CatalogItem) => `${item.kind}-${item.id}`,
+    [],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: CatalogItem }) => (
+      <MediaTile
+        item={item}
+        disabled={disabled}
+        accentColor={accentColor}
+        onPress={onPick}
+      />
+    ),
+    [accentColor, disabled, onPick],
+  );
+
+  const getItemLayout = useCallback(
+    (_: unknown, index: number) => ({
+      length: rowHeight,
+      offset: rowHeight * Math.floor(index / 4),
+      index,
+    }),
+    [rowHeight],
+  );
+
+  if (!isActive) {
+    return <View style={[styles.page, { width: windowWidth }]} />;
+  }
+
+  return (
+    <View style={[styles.page, { width: windowWidth }]}>
+      <Feedback task={catalogTask} />
+      {catalogTask.error && (
+        <View style={styles.retryWrap}>
+          <Button
+            compact
+            pill
+            label="Thử tải danh mục lại"
+            disabled={catalogTask.busy}
+            onPress={onRetry}
+          />
+        </View>
+      )}
+      {hasCatalog && items.length === 0 && (
+        <View style={styles.emptyWrap}>
+          <Text style={[styles.emptyText, { color: inactiveIconColor }]}>
+            Không tìm thấy mục phù hợp.
+          </Text>
+        </View>
+      )}
+      {hasCatalog && items.length > 0 && ready && (
+        <FlatList
+          data={items}
+          numColumns={4}
+          keyExtractor={keyExtractor}
+          getItemLayout={getItemLayout}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={4}
+          updateCellsBatchingPeriod={50}
+          windowSize={2}
+          removeClippedSubviews
+          contentContainerStyle={[
+            styles.mediaGridList,
+            { paddingBottom: scrollBottomPad },
+          ]}
+          renderItem={renderItem}
+        />
+      )}
+    </View>
+  );
+});
+
+const EmojiGridPage = React.memo(function EmojiGridPageImpl({
+  sections,
+  isActive,
+  windowWidth,
+  scrollBottomPad,
+  inactiveIconColor,
+  onInsertEmoji,
+}: {
+  sections: ReadonlyArray<{
+    id: EmojiCategoryId;
+    title: string;
+    emojis: readonly string[];
+  }>;
+  isActive: boolean;
+  windowWidth: number;
+  scrollBottomPad: number;
+  inactiveIconColor: string;
+  onInsertEmoji: (emoji: string) => void;
+}) {
+  const rows = useMemo<EmojiRowItem[]>(() => {
+    const out: EmojiRowItem[] = [];
+    for (const section of sections) {
+      out.push({ type: 'header', id: `h-${section.id}`, title: section.title });
+      for (let i = 0; i < section.emojis.length; i += 6) {
+        out.push({
+          type: 'row',
+          id: `r-${section.id}-${i}`,
+          emojis: section.emojis.slice(i, i + 6),
+        });
+      }
+    }
+    return out;
+  }, [sections]);
+
+  const keyExtractor = useCallback((item: EmojiRowItem) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: EmojiRowItem }) => {
+      if (item.type === 'header') {
+        return (
+          <Text
+            style={[
+              styles.emojiSectionTitle,
+              styles.emojiRowHeader,
+              { color: inactiveIconColor },
+            ]}
+          >
+            {item.title}
+          </Text>
+        );
+      }
+      return (
+        <View style={styles.emojiGrid}>
+          {item.emojis.map(emoji => (
+            <Pressable
+              key={`${item.id}-${emoji}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Chèn ${emoji}`}
+              onPress={() => onInsertEmoji(emoji)}
+              style={({ pressed }) => [
+                styles.emojiCell,
+                pressed && styles.emojiPressed,
+              ]}
+            >
+              <Text style={styles.emojiChar}>{emoji}</Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+    },
+    [inactiveIconColor, onInsertEmoji],
+  );
+
+  if (!isActive) {
+    return <View style={[styles.page, { width: windowWidth }]} />;
+  }
+
+  return (
+    <View style={[styles.page, { width: windowWidth }]}>
+      <FlatList
+        data={rows}
+        keyExtractor={keyExtractor}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={7}
+        maxToRenderPerBatch={6}
+        windowSize={3}
+        removeClippedSubviews
+        contentContainerStyle={[
+          styles.emojiScroll,
+          { paddingBottom: scrollBottomPad + 44 },
+        ]}
+        renderItem={renderItem}
+      />
+    </View>
+  );
+});
 
 export function CatalogPicker({
   catalog,
@@ -351,7 +618,7 @@ export function CatalogPicker({
   const filterList = useCallback(
     (source: CatalogItem[]) => {
       if (!trimmedQuery) {
-        return source.slice(0, 48);
+        return source.slice(0, 24);
       }
       return source
         .filter(
@@ -363,7 +630,7 @@ export function CatalogPicker({
               tag.toLowerCase().includes(trimmedQuery),
             ),
         )
-        .slice(0, 48);
+        .slice(0, 24);
     },
     [trimmedQuery],
   );
@@ -451,119 +718,59 @@ export function CatalogPicker({
   });
   const scrollBottomPad = (expanded ? 14 : dockedOffset + 14) + bottomInset;
 
-  const handlePickMedia = (item: CatalogItem) => {
-    const key = `${item.kind}:${item.id}`;
-    setRecentKeys(prev => [key, ...prev.filter(k => k !== key)].slice(0, 12));
-    onSelect(item.kind, item.id);
-  };
-
-  const renderMediaPage = (items: CatalogItem[]) => (
-    <View style={[styles.page, { width: windowWidth }]}>
-      <Feedback task={catalogTask} />
-      {catalogTask.error && (
-        <View style={styles.retryWrap}>
-          <Button
-            compact
-            pill
-            label="Thử tải danh mục lại"
-            disabled={catalogTask.busy}
-            onPress={onRetry}
+  const pillTabs = useMemo(
+    () => [
+      {
+        key: 'recent',
+        accessibilityLabel: 'Nổi bật và gần đây',
+        renderItem: ({ highlighted }: { highlighted: boolean }) => (
+          <StarIcon
+            size={20}
+            color={highlighted ? activeIconColor : inactiveIconColor}
           />
-        </View>
-      )}
-      {catalog && items.length === 0 && (
-        <View style={styles.emptyWrap}>
-          <Text style={[styles.emptyText, { color: inactiveIconColor }]}>
-            Không tìm thấy mục phù hợp.
-          </Text>
-        </View>
-      )}
-      {catalog && items.length > 0 && (
-        <ScrollView
-          nestedScrollEnabled
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.mediaGrid,
-            { paddingBottom: scrollBottomPad },
-          ]}
-        >
-          {items.map(item => (
-            <Pressable
-              key={`${item.kind}-${item.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={item.label || item.id}
-              disabled={disabled}
-              onPress={() => handlePickMedia(item)}
-              style={({ pressed }) => [
-                styles.mediaCell,
-                (pressed || disabled) && styles.pressed,
-              ]}
-            >
-              {item.previewUrl ? (
-                <Image
-                  source={{ uri: item.previewUrl }}
-                  style={
-                    item.kind === 'gif' ? styles.gifPreviewImg : styles.mediaImg
-                  }
-                  resizeMode={item.kind === 'gif' ? 'cover' : 'contain'}
-                />
-              ) : (
-                <Text
-                  numberOfLines={2}
-                  style={[styles.mediaFallbackText, { color: p.accent }]}
-                >
-                  {item.label || item.id}
-                </Text>
-              )}
-              {item.kind === 'gif' && (
-                <View style={styles.gifCornerTag}>
-                  <Text style={styles.gifCornerTagText}>GIF</Text>
-                </View>
-              )}
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-    </View>
+        ),
+      },
+      {
+        key: 'emoji',
+        accessibilityLabel: 'Biểu tượng cảm xúc',
+        renderItem: ({ highlighted }: { highlighted: boolean }) => (
+          <SmileIcon
+            size={20}
+            color={highlighted ? activeIconColor : inactiveIconColor}
+          />
+        ),
+      },
+      {
+        key: 'sticker',
+        accessibilityLabel: 'Sticker',
+        renderItem: ({ highlighted }: { highlighted: boolean }) => (
+          <StickerTabIcon
+            size={20}
+            color={highlighted ? activeIconColor : inactiveIconColor}
+          />
+        ),
+      },
+      {
+        key: 'gif',
+        accessibilityLabel: 'GIF động',
+        renderItem: ({ highlighted }: { highlighted: boolean }) => (
+          <GifBadgeIcon
+            color={highlighted ? activeIconColor : inactiveIconColor}
+            textColor={highlighted ? pillActiveBg : pillTrackBg}
+          />
+        ),
+      },
+    ],
+    [activeIconColor, inactiveIconColor, pillActiveBg, pillTrackBg],
   );
 
-  const renderEmojiPage = () => (
-    <View style={[styles.page, { width: windowWidth }]}>
-      <ScrollView
-        nestedScrollEnabled
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.emojiScroll,
-          { paddingBottom: scrollBottomPad + 44 },
-        ]}
-      >
-        {visibleEmojiSections.map(section => (
-          <View key={section.id} style={styles.emojiSection}>
-            <Text
-              style={[styles.emojiSectionTitle, { color: inactiveIconColor }]}
-            >
-              {section.title}
-            </Text>
-            <View style={styles.emojiGrid}>
-              {section.emojis.map(emoji => (
-                <Pressable
-                  key={`${section.id}-${emoji}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Chèn ${emoji}`}
-                  onPress={() => onInsertEmoji(emoji)}
-                  style={({ pressed }) => [
-                    styles.emojiCell,
-                    pressed && styles.emojiPressed,
-                  ]}
-                >
-                  <Text style={styles.emojiChar}>{emoji}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ))}
-      </ScrollView>
-    </View>
+  const handlePickMedia = useCallback(
+    (item: CatalogItem) => {
+      const key = `${item.kind}:${item.id}`;
+      setRecentKeys(prev => [key, ...prev.filter(k => k !== key)].slice(0, 12));
+      onSelect(item.kind, item.id);
+    },
+    [onSelect],
   );
 
   const initialTabIndex = TAB_ORDER.indexOf(tab);
@@ -635,48 +842,7 @@ export function CatalogPicker({
           pillHeight={32}
           activeKey={tab}
           onSelect={key => selectTab(key as TrayTab)}
-          tabs={[
-            {
-              key: 'recent',
-              accessibilityLabel: 'Nổi bật và gần đây',
-              renderItem: ({ highlighted }) => (
-                <StarIcon
-                  size={20}
-                  color={highlighted ? activeIconColor : inactiveIconColor}
-                />
-              ),
-            },
-            {
-              key: 'emoji',
-              accessibilityLabel: 'Biểu tượng cảm xúc',
-              renderItem: ({ highlighted }) => (
-                <SmileIcon
-                  size={20}
-                  color={highlighted ? activeIconColor : inactiveIconColor}
-                />
-              ),
-            },
-            {
-              key: 'sticker',
-              accessibilityLabel: 'Sticker',
-              renderItem: ({ highlighted }) => (
-                <StickerTabIcon
-                  size={20}
-                  color={highlighted ? activeIconColor : inactiveIconColor}
-                />
-              ),
-            },
-            {
-              key: 'gif',
-              accessibilityLabel: 'GIF động',
-              renderItem: ({ highlighted }) => (
-                <GifBadgeIcon
-                  color={highlighted ? activeIconColor : inactiveIconColor}
-                  textColor={highlighted ? pillActiveBg : pillTrackBg}
-                />
-              ),
-            },
-          ]}
+          tabs={pillTabs}
         />
 
         <Pressable
@@ -732,10 +898,53 @@ export function CatalogPicker({
         onMomentumScrollEnd={handlePagerMomentumEnd}
         style={styles.flex1}
       >
-        {renderMediaPage(recentItems)}
-        {renderEmojiPage()}
-        {renderMediaPage(stickerItems)}
-        {renderMediaPage(gifItems)}
+        <MediaGridPage
+          items={recentItems}
+          isActive={tab === 'recent'}
+          hasCatalog={!!catalog}
+          catalogTask={catalogTask}
+          disabled={disabled}
+          windowWidth={windowWidth}
+          scrollBottomPad={scrollBottomPad}
+          inactiveIconColor={inactiveIconColor}
+          accentColor={p.accent}
+          onRetry={onRetry}
+          onPick={handlePickMedia}
+        />
+        <EmojiGridPage
+          sections={visibleEmojiSections}
+          isActive={tab === 'emoji'}
+          windowWidth={windowWidth}
+          scrollBottomPad={scrollBottomPad}
+          inactiveIconColor={inactiveIconColor}
+          onInsertEmoji={onInsertEmoji}
+        />
+        <MediaGridPage
+          items={stickerItems}
+          isActive={tab === 'sticker'}
+          hasCatalog={!!catalog}
+          catalogTask={catalogTask}
+          disabled={disabled}
+          windowWidth={windowWidth}
+          scrollBottomPad={scrollBottomPad}
+          inactiveIconColor={inactiveIconColor}
+          accentColor={p.accent}
+          onRetry={onRetry}
+          onPick={handlePickMedia}
+        />
+        <MediaGridPage
+          items={gifItems}
+          isActive={tab === 'gif'}
+          hasCatalog={!!catalog}
+          catalogTask={catalogTask}
+          disabled={disabled}
+          windowWidth={windowWidth}
+          scrollBottomPad={scrollBottomPad}
+          inactiveIconColor={inactiveIconColor}
+          accentColor={p.accent}
+          onRetry={onRetry}
+          onPick={handlePickMedia}
+        />
       </ScrollView>
       </Animated.View>
 
@@ -896,6 +1105,10 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     paddingHorizontal: 8,
   },
+  emojiRowHeader: {
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
   emojiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -958,9 +1171,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
   },
-  mediaGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  mediaGridList: {
     paddingBottom: 14,
   },
   mediaCell: {

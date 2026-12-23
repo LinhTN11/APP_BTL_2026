@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Keyboard,
@@ -287,6 +287,17 @@ export default function Chat({
     task,
   });
 
+  const handlePressImage = useCallback(
+    (info: { messageId: string }) => setViewerImageId(info.messageId),
+    [],
+  );
+
+  const handleToggleTime = useCallback(
+    (messageId: string) =>
+      setActiveTimeId(current => (current === messageId ? null : messageId)),
+    [],
+  );
+
   const handleFlagSensitive = (messageId: string) => {
     setViewerImageId(null);
     void task.run(async () => {
@@ -522,13 +533,9 @@ export default function Chat({
                   flashTarget?.id === message.id ? flashTarget.nonce : undefined
                 }
                 blockedKeywords={thread.blockedKeywords}
-                onPressImage={info => setViewerImageId(info.messageId)}
+                onPressImage={handlePressImage}
                 onPressLocation={setLocationTarget}
-                onToggleTime={() =>
-                  setActiveTimeId(current =>
-                    current === message.id ? null : message.id,
-                  )
-                }
+                onToggleTime={handleToggleTime}
               />
             </View>
           );

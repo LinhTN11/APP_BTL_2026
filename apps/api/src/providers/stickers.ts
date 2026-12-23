@@ -172,6 +172,7 @@ interface KlipyEntry {
     hd?: Record<string, KlipyMediaFormat>;
     md?: Record<string, KlipyMediaFormat>;
     sm?: Record<string, KlipyMediaFormat>;
+    xs?: Record<string, KlipyMediaFormat>;
   };
   media_formats?: Record<string, KlipyMediaFormat>;
 }
@@ -189,6 +190,8 @@ function pickKlipyUrl(entry: KlipyEntry, kind: "gif" | "sticker") {
     entry.media_formats?.tinygif?.url ||
     entry.media_formats?.gif?.url;
   const preview =
+    entry.file?.xs?.webp?.url ||
+    entry.file?.xs?.gif?.url ||
     entry.file?.sm?.webp?.url ||
     entry.file?.sm?.gif?.url ||
     entry.media_formats?.tinygif?.url ||
