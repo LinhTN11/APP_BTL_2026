@@ -36,7 +36,7 @@ import {
 import type { Api, Profile } from '../../../shared/api';
 import { useReducedMotion } from '../../../shared/motion/motion';
 import { fonts } from '../../../shared/theme/typography';
-import { Chip, Palette, useSemanticColors } from '../../../shared/ui';
+import { Chip, Palette, SkeletonImage, useSemanticColors } from '../../../shared/ui';
 import {
   CHILDREN_LABELS,
   DATING_GOAL_LABELS,
@@ -231,6 +231,7 @@ export function ProfilePreviewModal({
   const photos = (profile.media ?? []).filter(item => item.kind === 'image');
   const safeIndex = photos.length ? Math.min(photoIndex, photos.length - 1) : 0;
   const activePhoto = photos[safeIndex];
+  const activeCaption = activePhoto?.caption?.trim() || '';
   const isVerified =
     profile.verification?.mode === 'real' &&
     profile.verification.status === 'verified';
@@ -321,9 +322,9 @@ export function ProfilePreviewModal({
   const renderPhotoStage = (heightStyle: object) => (
     <View style={[styles.photoStage, heightStyle]}>
       {activePhoto ? (
-        <Image
+        <SkeletonImage
           source={api.mediaSource(activePhoto.url)}
-          accessibilityLabel={`Ảnh xem trước ${safeIndex + 1}`}
+          accessibilityLabel={`Ảnh hồ sơ xem trước ${safeIndex + 1}`}
           style={styles.photoImg}
           resizeMode="cover"
         />
@@ -447,6 +448,16 @@ export function ProfilePreviewModal({
 
                 <View style={styles.cardFooter}>
                   <View style={styles.cardIdentity}>
+                    {!!activeCaption && (
+                      <View style={styles.captionOverlayPill}>
+                        <Text
+                          numberOfLines={2}
+                          style={styles.captionOverlayText}
+                        >
+                          {activeCaption}
+                        </Text>
+                      </View>
+                    )}
                     <View style={styles.cardNameRow}>
                       <Text style={styles.cardNameLine}>
                         <Text style={styles.cardNameBold}>
@@ -902,6 +913,21 @@ const styles = StyleSheet.create({
     zIndex: 6,
   },
   cardIdentity: { flex: 1, gap: 4 },
+  captionOverlayPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(20, 22, 28, 0.62)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginBottom: 4,
+    maxWidth: '100%',
+  },
+  captionOverlayText: {
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: '#FFFFFF',
+  },
   cardNameRow: {
     flexDirection: 'row',
     alignItems: 'center',

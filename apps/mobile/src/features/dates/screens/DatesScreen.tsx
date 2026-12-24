@@ -44,6 +44,7 @@ import {
   Field,
   JellyPillBar,
   Palette,
+  SkeletonBox,
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
@@ -52,12 +53,12 @@ import { getActiveMatches } from '../../matches/matchesApi';
 import { PlacePickerModal } from '../components/PlacePickerModal';
 import { VenuesSection } from '../components/VenuesSection';
 import {
-  PLACE_IMAGE_HEADERS,
   buildGoogleCalendarUrl,
   buildGoogleMapsDirectionsUrl,
   createDatePlan,
   getCalendarStatus,
   getDatePlans,
+  getPlaceImageSource,
   reversePlace,
   submitDatePlanReview,
   updateDatePlan,
@@ -464,7 +465,12 @@ export function DatesScreen({
               </Pressable>
             </View>
 
-            {!plans.length && !task.busy ? (
+            {!plans.length && task.busy ? (
+              <View style={{ gap: 12 }}>
+                <SkeletonBox width="100%" height={116} borderRadius={20} />
+                <SkeletonBox width="100%" height={116} borderRadius={20} />
+              </View>
+            ) : !plans.length && !task.busy ? (
               <EmptyState
                 title="Chưa có kế hoạch hẹn nào"
                 detail="Tạo kế hoạch hẹn với người bạn đã kết nối hoặc đề xuất trực tiếp trong cuộc trò chuyện."
@@ -488,16 +494,15 @@ export function DatesScreen({
                       key={plan.id}
                       style={[styles.card, { backgroundColor: cardBg }]}
                     >
-                      {plan.locationImageUrl ? (
-                        <Image
-                          source={{
-                            uri: plan.locationImageUrl,
-                            headers: PLACE_IMAGE_HEADERS,
-                          }}
-                          style={styles.planBannerImg}
-                          resizeMode="cover"
-                        />
-                      ) : null}
+                      <Image
+                        source={getPlaceImageSource({
+                          imageUrl: plan.locationImageUrl,
+                          name: plan.locationName,
+                          address: plan.title,
+                        })}
+                        style={styles.planBannerImg}
+                        resizeMode="cover"
+                      />
                       <View style={styles.rowBetween}>
                         <Text
                           numberOfLines={2}
@@ -975,26 +980,6 @@ export function DatesScreen({
                 </View>
               )}
             </View>
-
-            {calendarStatus && (
-              <View style={[styles.card, { backgroundColor: cardBg }]}>
-                <View style={styles.eyebrowRow}>
-                  <Calendar size={17} weight="fill" color={mutedFg} />
-                  <Text style={[styles.eyebrowTitle, { color: mutedFg }]}>
-                    Trạng thái đồng bộ lịch
-                  </Text>
-                </View>
-                <Text style={[styles.calText, { color: p.ink }]}>
-                  {`• Xuất .ics: ${calendarStatus.exportIcs.notice}`}
-                </Text>
-                <Text style={[styles.calText, { color: mutedFg }]}>
-                  {`• Google Calendar: ${calendarStatus.googleCalendarSync.reason}`}
-                </Text>
-                <Text style={[styles.calText, { color: mutedFg }]}>
-                  {`• Apple Calendar: ${calendarStatus.appleCalendarSync.reason}`}
-                </Text>
-              </View>
-            )}
           </View>
         )}
 
@@ -1145,12 +1130,13 @@ export function DatesScreen({
                   pressed && styles.pressed,
                 ]}
               >
-                {selectedPlace?.imageUrl ? (
+                {selectedPlace ? (
                   <Image
-                    source={{
-                      uri: selectedPlace.imageUrl,
-                      headers: PLACE_IMAGE_HEADERS,
-                    }}
+                    source={getPlaceImageSource({
+                      imageUrl: selectedPlace.imageUrl,
+                      name: selectedPlace.name,
+                      address: selectedPlace.address,
+                    })}
                     style={styles.placeThumb}
                     resizeMode="cover"
                   />

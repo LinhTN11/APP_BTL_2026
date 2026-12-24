@@ -26,6 +26,7 @@ import {
   Feedback,
   Label,
   Palette,
+  SkeletonBox,
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
@@ -386,7 +387,23 @@ export default function Discover({
       )}
 
       <View style={styles.stage}>
-        {state.profile ? (
+        {!state.profile && !state.cursor && !state.loaded && !task.error ? (
+          <View style={styles.skeletonStage}>
+            <SkeletonBox width="100%" height="100%" borderRadius={28} />
+            <View style={styles.skeletonOverlay}>
+              <View style={styles.skeletonMeta}>
+                <SkeletonBox width="38%" height={24} borderRadius={999} />
+                <SkeletonBox width="64%" height={34} borderRadius={12} />
+                <SkeletonBox width="48%" height={18} borderRadius={999} />
+              </View>
+              <View style={styles.skeletonActions}>
+                <SkeletonBox width={60} height={60} borderRadius={30} />
+                <SkeletonBox width={54} height={54} borderRadius={27} />
+                <SkeletonBox width={60} height={60} borderRadius={30} />
+              </View>
+            </View>
+          </View>
+        ) : state.profile ? (
           <SwipeDeck
             api={api}
             profile={state.profile}
@@ -714,5 +731,26 @@ const styles = StyleSheet.create({
   },
   previewFooterStack: {
     gap: 10,
+  },
+  skeletonStage: {
+    flex: 1,
+    position: 'relative',
+    marginBottom: 88,
+  },
+  skeletonOverlay: {
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    bottom: 20,
+    gap: 20,
+  },
+  skeletonMeta: {
+    gap: 10,
+  },
+  skeletonActions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 22,
   },
 });

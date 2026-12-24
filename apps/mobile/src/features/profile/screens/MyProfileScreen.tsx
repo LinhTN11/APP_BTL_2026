@@ -26,6 +26,7 @@ import {
   Feedback,
   Page,
   Palette,
+  SkeletonBox,
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
@@ -170,6 +171,7 @@ export default function MyProfile({
   onOpenPremium,
   onOpenAiPractice,
   onOpenPersonalization,
+  onUnblocked,
 }: {
   api: Api;
   onSaved: (profile?: Profile) => void;
@@ -180,6 +182,7 @@ export default function MyProfile({
   onOpenPremium?: () => void;
   onOpenAiPractice?: () => void;
   onOpenPersonalization?: (tab?: PersonalizationTab) => void;
+  onUnblocked?: () => void;
 }) {
   const p = React.useContext(Palette);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -262,11 +265,42 @@ export default function MyProfile({
           onOpenPreview={() => setPreviewOpen(true)}
           onOpenPhotos={() => setActiveSheet('photos')}
           onOpenVerification={() => setActiveSheet('verification')}
-          onOpenSafety={onOpenSafety}
           onOpenSettings={() => setActiveSheet('settings')}
         />
 
         <Feedback task={{ ...task, notice: '' }} />
+
+        {!profile && !task.error && (
+          <View style={styles.skeletonWrap}>
+            <View style={styles.skeletonRow}>
+              <SkeletonBox width={92} height={34} borderRadius={999} />
+              <SkeletonBox width={108} height={34} borderRadius={999} />
+              <SkeletonBox width={84} height={34} borderRadius={999} />
+            </View>
+            <View style={styles.skeletonRow}>
+              <SkeletonBox
+                width="31%"
+                height={138}
+                borderRadius={16}
+                style={styles.skeletonTileFlex}
+              />
+              <SkeletonBox
+                width="31%"
+                height={138}
+                borderRadius={16}
+                style={styles.skeletonTileFlex}
+              />
+              <SkeletonBox
+                width="31%"
+                height={138}
+                borderRadius={16}
+                style={styles.skeletonTileFlex}
+              />
+            </View>
+            <SkeletonBox width="100%" height={92} borderRadius={20} />
+            <SkeletonBox width="100%" height={92} borderRadius={20} />
+          </View>
+        )}
 
         {profile && (
           <>
@@ -336,6 +370,7 @@ export default function MyProfile({
         onLogout={onLogout}
         onOpenAiPractice={onOpenAiPractice}
         onOpenFeatures={onOpenFeatures}
+        onUnblocked={onUnblocked}
       />
 
       <ProfilePhotosModal
@@ -394,5 +429,15 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     includeFontPadding: false,
     textAlign: 'center',
+  },
+  skeletonWrap: {
+    gap: 14,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  skeletonTileFlex: {
+    flex: 1,
   },
 });

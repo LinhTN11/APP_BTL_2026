@@ -21,6 +21,7 @@ import { fonts } from '../../../shared/theme/typography';
 import {
   Button,
   Palette,
+  SkeletonBox,
   useSemanticColors,
 } from '../../../shared/ui';
 import {
@@ -457,6 +458,24 @@ export function PremiumPicksDeck({
             </Animated.View>
           </View>
         </View>
+      ) : busy ? (
+        <View style={styles.skeletonWrap}>
+          <View style={styles.skeletonChips}>
+            <SkeletonBox width={126} height={28} borderRadius={999} />
+            <SkeletonBox width={96} height={28} borderRadius={999} />
+          </View>
+          <SkeletonBox
+            width="100%"
+            height="100%"
+            borderRadius={26}
+            style={styles.skeletonCardFlex}
+          />
+          <View style={styles.skeletonActions}>
+            <SkeletonBox width={56} height={56} borderRadius={28} />
+            <SkeletonBox width={52} height={52} borderRadius={26} />
+            <SkeletonBox width={56} height={56} borderRadius={28} />
+          </View>
+        </View>
       ) : null}
     </View>
   );
@@ -604,6 +623,25 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.45,
+  },
+  skeletonWrap: {
+    flex: 1,
+    gap: 12,
+    paddingTop: 4,
+  },
+  skeletonChips: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  skeletonCardFlex: {
+    flex: 1,
+  },
+  skeletonActions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 20,
+    paddingTop: 4,
   },
   pressed: {
     opacity: 0.72,

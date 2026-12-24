@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Plus, WarningCircle } from 'phosphor-react-native';
 import type { Api, Media } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
-import { Palette, useSemanticColors } from '../../../shared/ui';
+import { Palette, SkeletonImage, useSemanticColors } from '../../../shared/ui';
 
 const SLOT_COUNT = 6;
 
@@ -89,7 +89,7 @@ export function ProfilePhotoStrip({
                 ]}
               >
                 {item ? (
-                  <Image
+                  <SkeletonImage
                     source={api.mediaSource(item.url)}
                     style={styles.slotImage}
                     resizeMode="cover"

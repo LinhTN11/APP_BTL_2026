@@ -14,6 +14,8 @@ import {
 export interface BlockedUser {
   targetUserId: string;
   createdAt: string;
+  displayName?: string;
+  avatarUrl?: string | null;
 }
 
 export interface ReportReceipt {

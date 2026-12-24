@@ -26,6 +26,7 @@ import { fonts } from '../../../shared/theme/typography';
 import {
   Chip,
   Feedback,
+  JellyPillBar,
   Palette,
   confirmAction,
   useSemanticColors,
@@ -121,6 +122,43 @@ function formatVnd(amount: number) {
   return `${Math.round(amount).toLocaleString('vi-VN')} đ`;
 }
 
+const PREMIUM_CACHE_TTL_MS = 120_000;
+
+type PremiumCacheEntry = {
+  catalog: PlansCatalogResponse | null;
+  entitlement: EntitlementSummary | null;
+  boost: BoostStatus | null;
+  picks: CuratedPick[];
+  picksLocked: string | null;
+  sentLikes: SentLikeItem[];
+  sentLocked: string | null;
+  baseAt: number;
+  picksAt: number;
+  sentAt: number;
+};
+
+const premiumCacheByApi = new WeakMap<Api, PremiumCacheEntry>();
+
+function getOrCreatePremiumCache(api: Api): PremiumCacheEntry {
+  let entry = premiumCacheByApi.get(api);
+  if (!entry) {
+    entry = {
+      catalog: null,
+      entitlement: null,
+      boost: null,
+      picks: [],
+      picksLocked: null,
+      sentLikes: [],
+      sentLocked: null,
+      baseAt: 0,
+      picksAt: 0,
+      sentAt: 0,
+    };
+    premiumCacheByApi.set(api, entry);
+  }
+  return entry;
+}
+
 export default function PremiumScreen({
   api,
   initialTab = 'plans',
@@ -138,71 +176,154 @@ export default function PremiumScreen({
   const { width: windowWidth } = useWindowDimensions();
   const task = useTask();
 
+  const cached = getOrCreatePremiumCache(api);
   const [tab, setTab] = useState<PremiumTab>(initialTab);
-  const [catalog, setCatalog] = useState<PlansCatalogResponse | null>(null);
+  const [catalog, setCatalog] = useState<PlansCatalogResponse | null>(
+    cached.catalog,
+  );
   const [entitlement, setEntitlement] = useState<EntitlementSummary | null>(
-    null,
+    cached.entitlement,
   );
   const [selectedPlanId, setSelectedPlanId] = useState<'gold' | 'plus'>('gold');
   const [isCompactBar, setIsCompactBar] = useState(false);
-  const [picks, setPicks] = useState<CuratedPick[]>([]);
-  const [picksLocked, setPicksLocked] = useState<string | null>(null);
-  const [sentLikes, setSentLikes] = useState<SentLikeItem[]>([]);
-  const [sentLocked, setSentLocked] = useState<string | null>(null);
-  const [boost, setBoost] = useState<BoostStatus | null>(null);
+  const [picks, setPicks] = useState<CuratedPick[]>(cached.picks);
+  const [picksLocked, setPicksLocked] = useState<string | null>(
+    cached.picksLocked,
+  );
+  const [sentLikes, setSentLikes] = useState<SentLikeItem[]>(cached.sentLikes);
+  const [sentLocked, setSentLocked] = useState<string | null>(
+    cached.sentLocked,
+  );
+  const [boost, setBoost] = useState<BoostStatus | null>(cached.boost);
   const [previewProfile, setPreviewProfile] = useState<Profile | null>(null);
 
   const scrollY = useRef(new Animated.Value(0)).current;
   const compactThresholdRef = useRef(false);
 
-  const loadBase = useCallback(async () => {
-    const [plansData, entData, boostData] = await Promise.all([
-      getPlans(api),
-      getMyEntitlements(api),
-      getBoostStatus(api).catch(() => null),
-    ]);
-    setCatalog(plansData);
-    setEntitlement(entData);
-    setBoost(boostData);
-  }, [api]);
-
-  const loadPicks = useCallback(async () => {
-    setPicksLocked(null);
-    try {
-      const items = await getCuratedPicks(api, 10);
-      setPicks(items);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'ENTITLEMENT_REQUIRED') {
-        setPicks([]);
-        setPicksLocked(error.message);
+  const loadBase = useCallback(
+    async (force = false) => {
+      const entry = getOrCreatePremiumCache(api);
+      if (
+        !force &&
+        entry.baseAt > 0 &&
+        Date.now() - entry.baseAt < PREMIUM_CACHE_TTL_MS
+      ) {
         return;
       }
-      throw error;
-    }
-  }, [api]);
+      const [plansData, entData, boostData] = await Promise.all([
+        getPlans(api),
+        getMyEntitlements(api),
+        getBoostStatus(api).catch(() => null),
+      ]);
+      entry.catalog = plansData;
+      entry.entitlement = entData;
+      entry.boost = boostData;
+      entry.baseAt = Date.now();
+      setCatalog(plansData);
+      setEntitlement(entData);
+      setBoost(boostData);
+    },
+    [api],
+  );
 
-  const loadSentLikes = useCallback(async () => {
-    setSentLocked(null);
-    try {
-      const items = await getSentLikes(api);
-      setSentLikes(items);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'ENTITLEMENT_REQUIRED') {
-        setSentLikes([]);
-        setSentLocked(error.message);
+  const loadPicks = useCallback(
+    async (force = false) => {
+      const entry = getOrCreatePremiumCache(api);
+      if (
+        !force &&
+        entry.picksAt > 0 &&
+        Date.now() - entry.picksAt < PREMIUM_CACHE_TTL_MS
+      ) {
         return;
       }
-      throw error;
-    }
-  }, [api]);
+      if (force && typeof api.invalidateCache === 'function') {
+        api.invalidateCache('/v1/curated-picks');
+      }
+      setPicksLocked(null);
+      try {
+        const items = await getCuratedPicks(api, 10);
+        entry.picks = items;
+        entry.picksLocked = null;
+        entry.picksAt = Date.now();
+        setPicks(items);
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.code === 'ENTITLEMENT_REQUIRED'
+        ) {
+          entry.picks = [];
+          entry.picksLocked = error.message;
+          entry.picksAt = Date.now();
+          setPicks([]);
+          setPicksLocked(error.message);
+          return;
+        }
+        throw error;
+      }
+    },
+    [api],
+  );
+
+  const loadSentLikes = useCallback(
+    async (force = false) => {
+      const entry = getOrCreatePremiumCache(api);
+      if (
+        !force &&
+        entry.sentAt > 0 &&
+        Date.now() - entry.sentAt < PREMIUM_CACHE_TTL_MS
+      ) {
+        return;
+      }
+      if (force && typeof api.invalidateCache === 'function') {
+        api.invalidateCache('/v1/swipes/sent');
+      }
+      setSentLocked(null);
+      try {
+        const items = await getSentLikes(api);
+        entry.sentLikes = items;
+        entry.sentLocked = null;
+        entry.sentAt = Date.now();
+        setSentLikes(items);
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.code === 'ENTITLEMENT_REQUIRED'
+        ) {
+          entry.sentLikes = [];
+          entry.sentLocked = error.message;
+          entry.sentAt = Date.now();
+          setSentLikes([]);
+          setSentLocked(error.message);
+          return;
+        }
+        throw error;
+      }
+    },
+    [api],
+  );
 
   useEffect(() => {
+    const entry = getOrCreatePremiumCache(api);
+    const needBase =
+      entry.baseAt === 0 || Date.now() - entry.baseAt >= PREMIUM_CACHE_TTL_MS;
+    const needPicks =
+      tab === 'picks' &&
+      (entry.picksAt === 0 ||
+        Date.now() - entry.picksAt >= PREMIUM_CACHE_TTL_MS);
+    const needSent =
+      tab === 'sent' &&
+      (entry.sentAt === 0 || Date.now() - entry.sentAt >= PREMIUM_CACHE_TTL_MS);
+    if (!needBase && !needPicks && !needSent) {
+      return;
+    }
     void task.run(async () => {
-      await loadBase();
-      if (tab === 'picks') {
-        await loadPicks();
-      } else if (tab === 'sent') {
-        await loadSentLikes();
+      if (needBase) {
+        await loadBase(true);
+      }
+      if (needPicks) {
+        await loadPicks(true);
+      } else if (needSent) {
+        await loadSentLikes(true);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -219,7 +340,10 @@ export default function PremiumScreen({
       () => {
         void task.run(async () => {
           const result = await purchaseDemoPlan(api, plan, newPurchaseId());
-          await loadBase();
+          const entry = getOrCreatePremiumCache(api);
+          entry.picksAt = 0;
+          entry.sentAt = 0;
+          await loadBase(true);
           task.setNotice(
             `Đã kích hoạt ${plan === 'gold' ? 'Gặp Gold' : 'Gặp Plus'}. Số dư ví còn ${(result.walletBalanceVnd ?? 0).toLocaleString('vi-VN')}đ.`,
           );
@@ -233,21 +357,27 @@ export default function PremiumScreen({
     action: 'like' | 'pass' | 'super_like',
   ) =>
     task.run(async () => {
+      const removeCachedPick = () => {
+        const entry = getOrCreatePremiumCache(api);
+        entry.picks = entry.picks.filter(
+          item => item.profile.userId !== targetUserId,
+        );
+        if (action !== 'pass') {
+          entry.sentAt = 0;
+        }
+        setPicks(entry.picks);
+      };
       if (action === 'super_like') {
         const res = await sendSuperLike(api, targetUserId);
-        setPicks(prev =>
-          prev.filter(item => item.profile.userId !== targetUserId),
-        );
-        await loadBase();
+        removeCachedPick();
+        await loadBase(true);
         if (res.match && onMatch) {
           onMatch(res.match);
         }
         return;
       }
       const res = await submitSwipe(api, { targetUserId, action });
-      setPicks(prev =>
-        prev.filter(item => item.profile.userId !== targetUserId),
-      );
+      removeCachedPick();
       if (res.data.match && onMatch) {
         onMatch(res.data.match);
       }
@@ -359,40 +489,21 @@ export default function PremiumScreen({
         <View style={styles.closeSpacer} />
       </View>
 
-      <View style={[styles.modeSwitchWrap, { backgroundColor: chipTrackBg }]}>
-        {(
-          [
-            ['plans', 'Gói & Quyền lợi'],
-            ['picks', 'Lựa chọn gợi ý'],
-            ['sent', 'Like đã gửi'],
-          ] as ReadonlyArray<[PremiumTab, string]>
-        ).map(([key, label]) => {
-          const active = tab === key;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: active }}
-              onPress={() => setTab(key)}
-              style={({ pressed }) => [
-                styles.modePill,
-                active && { backgroundColor: isDark ? '#2A2D38' : '#FFFFFF' },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.modePillText,
-                  { color: active ? p.ink : mutedFg },
-                ]}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View style={styles.modeSwitchWrap}>
+        <JellyPillBar
+          trackColor={chipTrackBg}
+          pillColor={isDark ? '#2A2D38' : '#FFFFFF'}
+          activeLabelColor={p.ink}
+          mutedLabelColor={mutedFg}
+          pillHeight={36}
+          activeKey={tab}
+          onSelect={key => setTab(key as PremiumTab)}
+          tabs={[
+            { key: 'plans', label: 'Gói & Quyền lợi' },
+            { key: 'picks', label: 'Lựa chọn gợi ý' },
+            { key: 'sent', label: 'Like đã gửi' },
+          ]}
+        />
       </View>
 
       {tab === 'plans' ? (
@@ -745,7 +856,7 @@ export default function PremiumScreen({
             busy={task.busy}
             entitlement={entitlement}
             onRefresh={() => {
-              void task.run(loadPicks);
+              void task.run(() => loadPicks(true));
             }}
             onAction={handlePickAction}
             onGoToPlans={() => {
@@ -766,7 +877,7 @@ export default function PremiumScreen({
             locked={sentLocked}
             busy={task.busy}
             onRefresh={() => {
-              void task.run(loadSentLikes);
+              void task.run(() => loadSentLikes(true));
             }}
             onGoToPlans={() => {
               setSelectedPlanId('gold');
@@ -837,25 +948,8 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   modeSwitchWrap: {
-    flexDirection: 'row',
     marginHorizontal: 16,
     marginBottom: 8,
-    padding: 4,
-    borderRadius: 999,
-    gap: 4,
-  },
-  modePill: {
-    flex: 1,
-    paddingVertical: 7,
-    paddingHorizontal: 6,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modePillText: {
-    fontFamily: fonts.strong,
-    fontSize: 12,
-    includeFontPadding: false,
   },
   plansScrollContent: {
     paddingHorizontal: 18,

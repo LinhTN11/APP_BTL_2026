@@ -19,6 +19,7 @@ import {
   Label,
   Palette,
   Panel,
+  SkeletonImage,
   s,
   useSemanticColors,
   useTask,
@@ -182,7 +183,7 @@ export default function ProfileDetailScreen({
       >
         <View style={styles.heroWrap}>
           {activePhoto ? (
-            <Image
+            <SkeletonImage
               source={api.mediaSource(activePhoto.url)}
               accessibilityLabel={`Ảnh hồ sơ ${profile?.displayName ?? ''}`}
               style={styles.heroPhoto}

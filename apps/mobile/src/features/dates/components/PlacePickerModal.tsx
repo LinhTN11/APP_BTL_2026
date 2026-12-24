@@ -33,7 +33,11 @@ import {
   STYLE_URL,
   getMapPalette,
 } from '../../chat/components/LocationMap';
-import { PLACE_IMAGE_HEADERS, reversePlace, searchPlaces } from '../datesApi';
+import {
+  currentLocation,
+  getCurrentLocationIfPermitted,
+} from '../../../shared/services/location';
+import { getPlaceImageSource, reversePlace, searchPlaces } from '../datesApi';
 
 const DEFAULT_LAT = 21.0285;
 const DEFAULT_LNG = 105.8542;
@@ -116,17 +120,42 @@ export function PlacePickerModal({
   const [reversing, setReversing] = useState(false);
   const [selected, setSelected] = useState<PlaceSuggestion | null>(null);
   const [showResults, setShowResults] = useState(false);
+  const [liveCoords, setLiveCoords] = useState<{
+    lat: number;
+    lon: number;
+  } | null>(userCoords ?? null);
 
   const webViewRef = useRef<WebView>(null);
   const anim = useRef(new Animated.Value(0)).current;
-  const fallbackLat = userCoords?.lat ?? DEFAULT_LAT;
-  const fallbackLng = userCoords?.lon ?? DEFAULT_LNG;
+  const fallbackLat = userCoords?.lat ?? liveCoords?.lat ?? DEFAULT_LAT;
+  const fallbackLng = userCoords?.lon ?? liveCoords?.lon ?? DEFAULT_LNG;
   const initialLat = initialPlace?.latitude ?? fallbackLat;
   const initialLng = initialPlace?.longitude ?? fallbackLng;
   const centerRef = useRef({ lat: initialLat, lng: initialLng });
+  const mapReadyRef = useRef(false);
+  const userMovedMapRef = useRef(false);
+  const pendingFlyToRef = useRef<{ lat: number; lng: number } | null>(null);
+  const openSeqRef = useRef(0);
   const searchSeqRef = useRef(0);
   const reverseSeqRef = useRef(0);
   const reverseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (userCoords) {
+      setLiveCoords(userCoords);
+    }
+  }, [userCoords]);
+
+  const flyMapTo = (lat: number, lng: number) => {
+    centerRef.current = { lat, lng };
+    if (mapReadyRef.current) {
+      webViewRef.current?.injectJavaScript(
+        `window.__flyTo && window.__flyTo(${lat}, ${lng}); true;`,
+      );
+    } else {
+      pendingFlyToRef.current = { lat, lng };
+    }
+  };
 
   const htmlSource = useMemo(
     () => ({ html: buildPickerHtml(initialLat, initialLng, isDark) }),
@@ -135,6 +164,10 @@ export function PlacePickerModal({
 
   useEffect(() => {
     if (visible) {
+      const seq = ++openSeqRef.current;
+      mapReadyRef.current = false;
+      userMovedMapRef.current = false;
+      pendingFlyToRef.current = null;
       setMounted(true);
       setQuery('');
       setResults([]);
@@ -153,6 +186,41 @@ export function PlacePickerModal({
         });
       } else {
         setSelected(null);
+      }
+
+      const missingCoords =
+        initialPlace?.latitude == null || initialPlace?.longitude == null;
+      if (missingCoords) {
+        const trimmedName = initialPlace?.name?.trim() ?? '';
+        if (trimmedName) {
+          void searchPlaces(api, trimmedName)
+            .then(list => {
+              const hit = list[0];
+              if (
+                !hit ||
+                seq !== openSeqRef.current ||
+                userMovedMapRef.current
+              ) {
+                return;
+              }
+              setSelected(hit);
+              flyMapTo(hit.latitude, hit.longitude);
+            })
+            .catch(() => {});
+        } else if (!userCoords) {
+          void getCurrentLocationIfPermitted().then(coords => {
+            if (
+              !coords ||
+              seq !== openSeqRef.current ||
+              userMovedMapRef.current
+            ) {
+              return;
+            }
+            setLiveCoords({ lat: coords.latitude, lon: coords.longitude });
+            flyMapTo(coords.latitude, coords.longitude);
+            triggerReverse(coords.latitude, coords.longitude);
+          });
+        }
       }
       if (reduceMotion) {
         anim.setValue(1);
@@ -270,11 +338,23 @@ export function PlacePickerModal({
         lat?: number;
         lng?: number;
       };
+      if (msg.type === 'ready') {
+        mapReadyRef.current = true;
+        if (pendingFlyToRef.current) {
+          const target = pendingFlyToRef.current;
+          pendingFlyToRef.current = null;
+          webViewRef.current?.injectJavaScript(
+            `window.__flyTo && window.__flyTo(${target.lat}, ${target.lng}); true;`,
+          );
+        }
+        return;
+      }
       if (
         msg.type === 'center' &&
         typeof msg.lat === 'number' &&
         typeof msg.lng === 'number'
       ) {
+        userMovedMapRef.current = true;
         centerRef.current = { lat: msg.lat, lng: msg.lng };
         triggerReverse(msg.lat, msg.lng);
       }
@@ -285,23 +365,27 @@ export function PlacePickerModal({
 
   const pickSuggestion = (item: PlaceSuggestion) => {
     Keyboard.dismiss();
+    userMovedMapRef.current = true;
     setSelected(item);
     setQuery(item.name);
     setShowResults(false);
-    centerRef.current = { lat: item.latitude, lng: item.longitude };
-    webViewRef.current?.injectJavaScript(
-      `window.__flyTo && window.__flyTo(${item.latitude}, ${item.longitude}); true;`,
-    );
+    flyMapTo(item.latitude, item.longitude);
   };
 
-  const recenterToUser = () => {
-    const targetLat = userCoords?.lat ?? DEFAULT_LAT;
-    const targetLng = userCoords?.lon ?? DEFAULT_LNG;
-    centerRef.current = { lat: targetLat, lng: targetLng };
-    webViewRef.current?.injectJavaScript(
-      `window.__flyTo && window.__flyTo(${targetLat}, ${targetLng}); true;`,
-    );
-    triggerReverse(targetLat, targetLng);
+  const recenterToUser = async () => {
+    userMovedMapRef.current = true;
+    let target = userCoords ?? liveCoords;
+    if (!target) {
+      try {
+        const coords = await currentLocation();
+        target = { lat: coords.latitude, lon: coords.longitude };
+        setLiveCoords(target);
+      } catch {
+        target = { lat: DEFAULT_LAT, lon: DEFAULT_LNG };
+      }
+    }
+    flyMapTo(target.lat, target.lon);
+    triggerReverse(target.lat, target.lon);
   };
 
   return (
@@ -413,14 +497,15 @@ export function PlacePickerModal({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <View
-                      style={[
-                        styles.resultThumbFallback,
-                        { backgroundColor: inputBg },
-                      ]}
-                    >
-                      <MapPin size={18} weight="fill" color={p.primary} />
-                    </View>
+                    <Image
+                      source={getPlaceImageSource({
+                        imageUrl: item.imageUrl,
+                        name: item.name,
+                        address: item.address,
+                      })}
+                      style={styles.selectedThumb}
+                      resizeMode="cover"
+                    />
                     <View style={styles.resultTextCol}>
                       <Text
                         numberOfLines={1}
@@ -468,9 +553,13 @@ export function PlacePickerModal({
           ]}
         >
           <View style={styles.selectedRow}>
-            {selected?.imageUrl ? (
+            {selected ? (
               <Image
-                source={{ uri: selected.imageUrl, headers: PLACE_IMAGE_HEADERS }}
+                source={getPlaceImageSource({
+                  imageUrl: selected.imageUrl,
+                  name: selected.name,
+                  address: selected.address,
+                })}
                 style={styles.selectedThumb}
                 resizeMode="cover"
               />

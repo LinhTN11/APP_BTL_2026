@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { ArrowUp, MapPin } from 'phosphor-react-native';
+import { ArrowUp, MapPin, MusicNotes } from 'phosphor-react-native';
 import { Api, type Profile } from '../../../shared/api';
 import { CheckIcon } from '../../../shared/icons';
 import { fonts } from '../../../shared/theme/typography';
@@ -10,10 +10,13 @@ import {
   Palette,
   Panel,
   PaperSurface,
+  SkeletonImage,
   Title,
   s,
   useSemanticColors,
 } from '../../../shared/ui';
+import { ItunesPreviewPlayer } from '../../profile/components/ItunesPreviewPlayer';
+import { CircularPlayButton } from '../../profile/components/MusicPickerSheetContent';
 
 const genderLabels: Record<string, string> = {
   male: 'Nam',
@@ -104,14 +107,21 @@ export function ProfileCard({
   const photos = profile.media.filter(item => item.kind === 'image');
   const [photoIndex, setPhotoIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
+  const [playingUrl, setPlayingUrl] = useState<string | null>(null);
+  const [trackProgress, setTrackProgress] = useState(0);
 
   useEffect(() => {
     setPhotoIndex(0);
     setExpanded(false);
+    setPlayingTrackId(null);
+    setPlayingUrl(null);
+    setTrackProgress(0);
   }, [profile.userId]);
 
   const safeIndex = photos.length ? Math.min(photoIndex, photos.length - 1) : 0;
   const activePhoto = photos[safeIndex];
+  const activeCaption = activePhoto?.caption?.trim() || '';
   const gender = genderLabels[profile.gender] ?? profile.gender;
   const goal = goalLabels[profile.datingGoal] ?? profile.datingGoal;
   const lifestyleItems = formatLifestyleItems(profile);
@@ -214,8 +224,9 @@ export function ProfileCard({
 
     return (
       <View style={[styles.immersiveCard, styles.immersivePhotoBg]}>
-        <Image
+        <SkeletonImage
           source={api.mediaSource(activePhoto.url)}
+          skeletonBorderRadius={28}
           accessibilityLabel={`Ảnh hồ sơ ${profile.displayName}`}
           style={styles.heroPhoto}
           resizeMode="cover"
@@ -300,6 +311,13 @@ export function ProfileCard({
           style={styles.immersiveBottomWrap}
         >
           <View style={styles.immersiveInfo}>
+            {!!activeCaption && (
+              <View style={styles.photoCaptionPill}>
+                <Text numberOfLines={2} style={styles.photoCaptionPillText}>
+                  {activeCaption}
+                </Text>
+              </View>
+            )}
             {!!statusBadgeText && (
               <View style={styles.statusWhitePill}>
                 <Text style={styles.statusWhitePillText}>
@@ -380,7 +398,7 @@ export function ProfileCard({
         </PaperSurface>
       ) : (
         <View style={styles.photoWrap}>
-          <Image
+          <SkeletonImage
             source={api.mediaSource(activePhoto.url)}
             accessibilityLabel={`Ảnh hồ sơ ${profile.displayName}`}
             style={styles.heroPhoto}
@@ -670,7 +688,8 @@ export function ProfileCard({
           )}
 
           {profile.music &&
-            (profile.music.artists.length > 0 ||
+            ((profile.music.tracks?.length ?? 0) > 0 ||
+              profile.music.artists.length > 0 ||
               profile.music.genres.length > 0) && (
               <View
                 style={[
@@ -681,14 +700,101 @@ export function ProfileCard({
                 <Text style={[styles.blockEyebrow, { color: p.muted }]}>
                   GU ÂM NHẠC
                 </Text>
-                <View style={styles.chipRow}>
-                  {profile.music.artists.map((artist, idx) => (
-                    <Chip key={`artist-${idx}`} label={artist} />
-                  ))}
-                  {profile.music.genres.map((genre, idx) => (
-                    <Chip key={`genre-${idx}`} label={genre} />
-                  ))}
-                </View>
+                {profile.music.tracks && profile.music.tracks.length > 0 && (
+                  <View style={styles.trackList}>
+                    <ItunesPreviewPlayer
+                      previewUrl={playingUrl}
+                      onProgress={state => setTrackProgress(state.progress)}
+                      onEnded={() => {
+                        setPlayingTrackId(null);
+                        setPlayingUrl(null);
+                        setTrackProgress(0);
+                      }}
+                      onError={() => {
+                        setPlayingTrackId(null);
+                        setPlayingUrl(null);
+                        setTrackProgress(0);
+                      }}
+                    />
+                    {profile.music.tracks.map(track => {
+                      const isPlaying = playingTrackId === track.id;
+                      return (
+                        <View key={track.id} style={styles.trackRow}>
+                          <View style={styles.trackArtBox}>
+                            {track.artworkUrl ? (
+                              <Image
+                                source={{ uri: track.artworkUrl }}
+                                style={styles.trackArt}
+                              />
+                            ) : (
+                              <View
+                                style={[
+                                  styles.trackArt,
+                                  styles.trackArtFallback,
+                                  { backgroundColor: semantic.accentSoft },
+                                ]}
+                              >
+                                <MusicNotes
+                                  size={18}
+                                  weight="fill"
+                                  color={p.accent}
+                                />
+                              </View>
+                            )}
+                            {track.previewUrl && (
+                              <CircularPlayButton
+                                playing={isPlaying}
+                                progress={isPlaying ? trackProgress : 0}
+                                accentColor={p.primary}
+                                label={
+                                  isPlaying
+                                    ? `Tạm dừng ${track.trackName}`
+                                    : `Phát ${track.trackName}`
+                                }
+                                onPress={() => {
+                                  if (isPlaying) {
+                                    setPlayingTrackId(null);
+                                    setPlayingUrl(null);
+                                    setTrackProgress(0);
+                                  } else {
+                                    setPlayingTrackId(track.id);
+                                    setPlayingUrl(track.previewUrl ?? null);
+                                    setTrackProgress(0);
+                                  }
+                                }}
+                              />
+                            )}
+                          </View>
+                          <View style={styles.trackMeta}>
+                            <Text
+                              numberOfLines={1}
+                              style={[styles.trackName, { color: p.ink }]}
+                            >
+                              {track.trackName}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              style={[styles.trackArtist, { color: p.muted }]}
+                            >
+                              {track.artistName}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+                {(profile.music.artists.length > 0 ||
+                  profile.music.genres.length > 0) && (
+                  <View style={styles.chipRow}>
+                    {profile.music.artists.map((artist, idx) => (
+                      <Chip key={`artist-${idx}`} label={artist} />
+                    ))}
+                    {profile.music.genres.map((genre, idx) => (
+                      <Chip key={`genre-${idx}`} label={genre} />
+                    ))}
+                  </View>
+                )}
               </View>
             )}
         </View>
@@ -699,6 +805,22 @@ export function ProfileCard({
 
 const styles = StyleSheet.create({
   cardContainer: { padding: 0, borderRadius: 28, overflow: 'hidden' },
+  trackList: { gap: 10 },
+  trackRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  trackArtBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trackArt: { width: 44, height: 44, borderRadius: 10 },
+  trackArtFallback: { alignItems: 'center', justifyContent: 'center' },
+  trackMeta: { flex: 1, minWidth: 0, gap: 2 },
+  trackName: { fontFamily: fonts.strong, fontSize: 13.5 },
+  trackArtist: { fontFamily: fonts.body, fontSize: 12 },
   avatarHero: { height: 260, borderRadius: 0, borderWidth: 0 },
   monogramCircle: {
     width: 96,
@@ -1073,5 +1195,19 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  photoCaptionPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(15, 17, 23, 0.66)',
+    borderRadius: 14,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    maxWidth: '100%',
+  },
+  photoCaptionPillText: {
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: '#FFFFFF',
   },
 });

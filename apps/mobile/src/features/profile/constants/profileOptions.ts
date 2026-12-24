@@ -18,6 +18,7 @@ export type ProfileSheetKey =
   | 'verification'
   | 'location'
   | 'settings'
+  | 'blocked'
   | 'completion';
 
 export const GENDER_OPTIONS: ReadonlyArray<[string, string]> = [

@@ -15,6 +15,43 @@ export const PLACE_IMAGE_HEADERS = {
   'User-Agent': 'GapDatingApp/1.0 (https://gap.local; contact@gap.local)',
 } as const;
 
+const PLACE_FALLBACK_IMAGES = {
+  cafe: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=720&q=80',
+  restaurant: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=720&q=80',
+  park: 'https://images.unsplash.com/photo-1519331379826-f10be5486c6f?w=720&q=80',
+  art: 'https://images.unsplash.com/photo-1518998053901-5348d3961a04?w=720&q=80',
+  lounge: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?w=720&q=80',
+  default: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=720&q=80',
+} as const;
+
+export function getPlaceImageSource(input: {
+  imageUrl?: string | null;
+  category?: string | null;
+  name?: string | null;
+  address?: string | null;
+}): { uri: string; headers?: Record<string, string> } {
+  if (input.imageUrl) {
+    return { uri: input.imageUrl, headers: PLACE_IMAGE_HEADERS };
+  }
+  const text = `${input.category ?? ''} ${input.name ?? ''} ${input.address ?? ''}`.toLowerCase();
+  if (/(cà phê|ca phe|cafe|coffee|trà|tea|bakery|bánh)/.test(text)) {
+    return { uri: PLACE_FALLBACK_IMAGES.cafe };
+  }
+  if (/(nhà hàng|ẩm thực|ăn|quán|bistro|food|restaurant|lẩu|nướng)/.test(text)) {
+    return { uri: PLACE_FALLBACK_IMAGES.restaurant };
+  }
+  if (/(công viên|dạo bộ|hồ|park|vườn|ngoài trời|quảng trường)/.test(text)) {
+    return { uri: PLACE_FALLBACK_IMAGES.park };
+  }
+  if (/(phim|rạp|triển lãm|bảo tàng|nghệ thuật|gallery|museum|cinema|sách|book)/.test(text)) {
+    return { uri: PLACE_FALLBACK_IMAGES.art };
+  }
+  if (/(bar|lounge|pub|rooftop|club|cocktail|nhạc)/.test(text)) {
+    return { uri: PLACE_FALLBACK_IMAGES.lounge };
+  }
+  return { uri: PLACE_FALLBACK_IMAGES.default };
+}
+
 export async function getCalendarStatus(api: Api): Promise<CalendarStatus> {
   const response = await api.request<CalendarStatus>('/v1/me/calendar/status');
   return response.data;

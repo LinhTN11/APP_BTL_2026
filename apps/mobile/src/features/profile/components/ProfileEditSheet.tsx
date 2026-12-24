@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -18,12 +19,12 @@ import {
   Heart,
   House,
   ImageSquare,
-  ListBullets,
   MapPin,
   Minus,
   MusicNotes,
   NavigationArrow,
   Plus,
+  Prohibit,
   Quotes,
   Ruler,
   SealCheck,
@@ -57,6 +58,7 @@ import {
 } from '../../../shared/ui';
 import type { BiometryLabel } from '../../../shared/services/biometrics';
 import { openLocationSettings } from '../../../shared/services/location';
+import { PlacePickerModal } from '../../dates/components/PlacePickerModal';
 import {
   deleteLikeGate,
   deleteMood,
@@ -65,6 +67,11 @@ import {
   saveMood,
   saveMusicTaste,
 } from '../../personalization/personalizationApi';
+import {
+  getBlockedUsers,
+  unblockUser,
+  type BlockedUser,
+} from '../../safety/safetyApi';
 import {
   BIRTH_YEAR_PRESETS,
   CHILDREN_OPTIONS,
@@ -107,6 +114,7 @@ const SHEET_TITLES: Record<Exclude<ProfileSheetKey, 'photos'>, string> = {
   verification: 'Xác minh selfie',
   location: 'Vị trí GPS',
   settings: 'Cài đặt',
+  blocked: 'Danh sách chặn',
   completion: 'Hoàn thiện hồ sơ',
 };
 
@@ -218,6 +226,8 @@ function SheetIcon({
       return <NavigationArrow size={18} weight="fill" color={color} />;
     case 'settings':
       return <GearSix size={18} weight="fill" color={color} />;
+    case 'blocked':
+      return <Prohibit size={18} weight="fill" color={color} />;
     case 'completion':
       return <WarningCircle size={18} weight="fill" color={color} />;
   }
@@ -266,6 +276,7 @@ export function ProfileEditSheet({
   onLogout,
   onOpenAiPractice,
   onOpenFeatures,
+  onUnblocked,
 }: {
   activeSheet: ProfileSheetKey | null;
   api: Api;
@@ -290,6 +301,7 @@ export function ProfileEditSheet({
   onLogout?: () => void;
   onOpenAiPractice?: () => void;
   onOpenFeatures?: () => void;
+  onUnblocked?: () => void;
 }) {
   const p = React.useContext(Palette);
   const { isDark } = useSemanticColors();
@@ -306,6 +318,50 @@ export function ProfileEditSheet({
   const [gateQuestion, setGateQuestion] = useState('');
   const [gateAnswer, setGateAnswer] = useState('');
   const [savingSheet, setSavingSheet] = useState(false);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
+  const [blockedLoading, setBlockedLoading] = useState(false);
+  const [blockedLoaded, setBlockedLoaded] = useState(false);
+  const [blockedError, setBlockedError] = useState('');
+  const [hometownMapOpen, setHometownMapOpen] = useState(false);
+  const [hometownCoords, setHometownCoords] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (activeSheet !== 'hometown') {
+      setHometownMapOpen(false);
+    }
+  }, [activeSheet]);
+
+  useEffect(() => {
+    if (activeSheet !== 'blocked') {
+      return;
+    }
+    let cancelled = false;
+    setBlockedLoading(true);
+    setBlockedError('');
+    void getBlockedUsers(api)
+      .then(list => {
+        if (!cancelled) {
+          setBlockedUsers(list);
+          setBlockedLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBlockedError('Không thể tải danh sách chặn.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setBlockedLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSheet, api]);
 
   useEffect(() => {
     if (activeSheet === 'music') {
@@ -612,25 +668,20 @@ export function ProfileEditSheet({
               </Pressable>
             )}
 
-            {__DEV__ && onOpenFeatures && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Danh mục màn hình S01–S60"
-                onPress={() => {
-                  onClose();
-                  onOpenFeatures();
-                }}
-                style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-              >
-                <View style={[styles.menuIconWrap, { backgroundColor: inputBg }]}>
-                  <ListBullets size={18} weight="bold" color={mutedFg} />
-                </View>
-                <Text style={[styles.menuText, { color: p.ink }]}>
-                  Danh mục màn hình S01–S60
-                </Text>
-                <CaretRight size={16} weight="bold" color={mutedFg} />
-              </Pressable>
-            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Danh sách chặn"
+              onPress={() => onSelectSheet('blocked')}
+              style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+            >
+              <View style={[styles.menuIconWrap, { backgroundColor: inputBg }]}>
+                <Prohibit size={18} weight="bold" color={mutedFg} />
+              </View>
+              <Text style={[styles.menuText, { color: p.ink }]}>
+                Danh sách chặn
+              </Text>
+              <CaretRight size={16} weight="bold" color={mutedFg} />
+            </Pressable>
 
             {onLogout && (
               <Pressable
@@ -649,6 +700,135 @@ export function ProfileEditSheet({
               </Pressable>
             )}
           </View>
+        </View>
+      );
+    }
+
+    if (activeSheet === 'blocked') {
+      return (
+        <View style={styles.sheetStack}>
+          <Feedback task={task} />
+          <Text style={[styles.hintText, { color: mutedFg }]}>
+            Người bị chặn không thể nhắn tin hoặc xuất hiện trong khám phá.
+          </Text>
+          {!!blockedError && (
+            <Text style={[styles.hintText, { color: p.error }]}>
+              {blockedError}
+            </Text>
+          )}
+          {blockedLoading && !blockedLoaded ? (
+            <ActivityIndicator color={p.accent} style={{ paddingVertical: 20 }} />
+          ) : !blockedError && blockedUsers.length === 0 ? (
+            <View style={[styles.card, { backgroundColor: cardBg }]}>
+              <Text style={[styles.hintText, { color: mutedFg }]}>
+                Bạn chưa chặn ai.
+              </Text>
+            </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              {blockedUsers.map(item => {
+                const displayName = item.displayName?.trim() || 'Người dùng';
+                const initial = displayName.slice(0, 1).toUpperCase() || '?';
+                return (
+                  <View
+                    key={item.targetUserId}
+                    style={[
+                      styles.card,
+                      {
+                        backgroundColor: cardBg,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 12,
+                        flex: 1,
+                        minWidth: 0,
+                      }}
+                    >
+                      {item.avatarUrl ? (
+                        <Image
+                          source={api.mediaSource(item.avatarUrl)}
+                          style={{
+                            width: 42,
+                            height: 42,
+                            borderRadius: 21,
+                            backgroundColor: inputBg,
+                          }}
+                        />
+                      ) : (
+                        <View
+                          style={{
+                            width: 42,
+                            height: 42,
+                            borderRadius: 21,
+                            backgroundColor: inputBg,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: fonts.strong,
+                              fontSize: 16,
+                              color: p.ink,
+                            }}
+                          >
+                            {initial}
+                          </Text>
+                        </View>
+                      )}
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.menuText, { color: p.ink, flex: 1 }]}
+                      >
+                        {displayName}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Bỏ chặn ${displayName}`}
+                      disabled={busy}
+                      onPress={() => {
+                        void task.run(async () => {
+                          await unblockUser(api, item.targetUserId);
+                          const next = await getBlockedUsers(api);
+                          setBlockedUsers(next);
+                          onUnblocked?.();
+                          task.setNotice('Đã bỏ chặn.');
+                        });
+                      }}
+                      style={({ pressed }) => [
+                        {
+                          backgroundColor: inputBg,
+                          paddingHorizontal: 14,
+                          paddingVertical: 8,
+                          borderRadius: 999,
+                        },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: fonts.strong,
+                          fontSize: 13,
+                          color: p.ink,
+                        }}
+                      >
+                        Bỏ chặn
+                      </Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
       );
     }
@@ -1031,18 +1211,36 @@ export function ProfileEditSheet({
           <Feedback task={task} />
           <View style={[styles.card, { backgroundColor: cardBg }]}>
             <Field
-              label="Quê quán (tuỳ chọn)"
+              label="Đang sống tại"
               value={profile.advanced?.hometown ?? ''}
               pill
               borderless
               backgroundColor={inputBg}
               editable={!busy}
-              onChangeText={value =>
+              onChangeText={value => {
+                setHometownCoords(null);
                 onEdit({
                   advanced: { ...profile.advanced, hometown: value },
-                })
-              }
+                });
+              }}
             />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chọn trên bản đồ"
+              disabled={busy}
+              onPress={() => setHometownMapOpen(true)}
+              style={({ pressed }) => [
+                styles.mapPickBtn,
+                { backgroundColor: p.primary },
+                pressed && styles.pressed,
+                busy && styles.disabled,
+              ]}
+            >
+              <MapPin size={17} weight="fill" color={p.onPrimary} />
+              <Text style={[styles.mapPickBtnText, { color: p.onPrimary }]}>
+                Chọn trên bản đồ
+              </Text>
+            </Pressable>
           </View>
 
           <View style={styles.grid2}>
@@ -1055,11 +1253,12 @@ export function ProfileEditSheet({
                   key={city}
                   accessibilityRole="button"
                   disabled={busy}
-                  onPress={() =>
+                  onPress={() => {
+                    setHometownCoords(null);
                     onEdit({
                       advanced: { ...profile.advanced, hometown: city },
-                    })
-                  }
+                    });
+                  }}
                   style={({ pressed }) => [
                     styles.cityTile,
                     { backgroundColor: active ? p.primary : cardBg },
@@ -1604,60 +1803,88 @@ export function ProfileEditSheet({
   };
 
   return (
-    <BottomSheet
-      visible={sheetKey !== null}
-      useModal
-      onClose={onClose}
-      title={sheetKey ? SHEET_TITLES[sheetKey] : undefined}
-      headerIcon={
-        sheetKey ? <SheetIcon sheet={sheetKey} color={p.accent} /> : undefined
-      }
-      headerRight={
-        showHeaderSave ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              sheetKey === 'music'
-                ? 'Lưu gu âm nhạc'
-                : sheetKey === 'mood'
-                  ? 'Lưu tâm trạng'
-                  : sheetKey === 'gate'
-                    ? 'Lưu câu hỏi'
-                    : 'Lưu hồ sơ'
-            }
-            accessibilityState={{ disabled: !canSave }}
-            disabled={!canSave}
-            onPress={handleSaveAndClose}
-            style={({ pressed }) => [
-              styles.headerSaveBtn,
-              {
-                backgroundColor: savingSheet || canSave ? p.primary : inputBg,
-              },
-              pressed && styles.pressed,
-            ]}
-          >
-            {savingSheet ? (
-              <ActivityIndicator size="small" color={p.onPrimary} />
-            ) : (
-              <Text
-                style={[
-                  styles.headerSaveText,
-                  { color: canSave ? p.onPrimary : mutedFg },
-                ]}
-              >
-                Lưu
-              </Text>
-            )}
-          </Pressable>
-        ) : undefined
-      }
-      initialHeightRatio={
-        sheetKey === 'settings' || sheetKey === 'music' ? 0.78 : 0.66
-      }
-      expandedHeightRatio={0.92}
-    >
-      {renderBody()}
-    </BottomSheet>
+    <>
+      <BottomSheet
+        visible={sheetKey !== null}
+        useModal
+        onClose={onClose}
+        title={sheetKey ? SHEET_TITLES[sheetKey] : undefined}
+        headerIcon={
+          sheetKey ? <SheetIcon sheet={sheetKey} color={p.accent} /> : undefined
+        }
+        headerRight={
+          showHeaderSave ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                sheetKey === 'music'
+                  ? 'Lưu gu âm nhạc'
+                  : sheetKey === 'mood'
+                    ? 'Lưu tâm trạng'
+                    : sheetKey === 'gate'
+                      ? 'Lưu câu hỏi'
+                      : 'Lưu hồ sơ'
+              }
+              accessibilityState={{ disabled: !canSave }}
+              disabled={!canSave}
+              onPress={handleSaveAndClose}
+              style={({ pressed }) => [
+                styles.headerSaveBtn,
+                {
+                  backgroundColor: savingSheet || canSave ? p.primary : inputBg,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              {savingSheet ? (
+                <ActivityIndicator size="small" color={p.onPrimary} />
+              ) : (
+                <Text
+                  style={[
+                    styles.headerSaveText,
+                    { color: canSave ? p.onPrimary : mutedFg },
+                  ]}
+                >
+                  Lưu
+                </Text>
+              )}
+            </Pressable>
+          ) : undefined
+        }
+        initialHeightRatio={
+          sheetKey === 'settings' || sheetKey === 'music' ? 0.78 : 0.66
+        }
+        expandedHeightRatio={0.92}
+      >
+        {renderBody()}
+      </BottomSheet>
+      <PlacePickerModal
+        visible={hometownMapOpen}
+        api={api}
+        initialPlace={
+          profile?.advanced?.hometown?.trim()
+            ? {
+                name: profile.advanced.hometown.trim(),
+                ...(hometownCoords ?? {}),
+              }
+            : null
+        }
+        onClose={() => setHometownMapOpen(false)}
+        onSelect={place => {
+          const label = (place.name || place.address || '').trim();
+          if (label && profile) {
+            setHometownCoords({
+              latitude: place.latitude,
+              longitude: place.longitude,
+            });
+            onEdit({
+              advanced: { ...profile.advanced, hometown: label },
+            });
+          }
+          setHometownMapOpen(false);
+        }}
+      />
+    </>
   );
 }
 
@@ -1670,6 +1897,21 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 16,
     gap: 12,
+  },
+  mapPickBtn: {
+    height: 46,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  mapPickBtnText: {
+    fontFamily: fonts.strong,
+    fontSize: 14.5,
+  },
+  disabled: {
+    opacity: 0.55,
   },
   cardLabel: {
     fontFamily: fonts.strong,

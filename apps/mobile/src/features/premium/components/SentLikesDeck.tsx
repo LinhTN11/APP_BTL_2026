@@ -22,7 +22,7 @@ import type { Api, Profile, SentLikeItem } from '../../../shared/api';
 import { EmptyState } from '../../../shared/brand';
 import { useReducedMotion } from '../../../shared/motion/motion';
 import { fonts } from '../../../shared/theme/typography';
-import { Button, Palette, useSemanticColors } from '../../../shared/ui';
+import { Button, Palette, SkeletonBox, SkeletonImage, useSemanticColors } from '../../../shared/ui';
 
 const HEART_PARTICLES = [
   { id: 0, leftOffset: -120, driftX: -18, size: 18, color: '#FF4B7F', delay: 0, rot: '-12deg', dur: 1450 },
@@ -422,8 +422,9 @@ export function SentLikesDeck({
                 ]}
               >
                 {peekRight.targetProfile.media[0] && (
-                  <Image
+                  <SkeletonImage
                     source={api.mediaSource(peekRight.targetProfile.media[0].url)}
+                    skeletonBorderRadius={24}
                     style={styles.fullImg}
                     resizeMode="cover"
                   />
@@ -444,8 +445,9 @@ export function SentLikesDeck({
                 ]}
               >
                 {peekLeft.targetProfile.media[0] && (
-                  <Image
+                  <SkeletonImage
                     source={api.mediaSource(peekLeft.targetProfile.media[0].url)}
+                    skeletonBorderRadius={24}
                     style={styles.fullImg}
                     resizeMode="cover"
                   />
@@ -481,8 +483,9 @@ export function SentLikesDeck({
                 ]}
               >
                 {current.targetProfile.media[0] ? (
-                  <Image
+                  <SkeletonImage
                     source={api.mediaSource(current.targetProfile.media[0].url)}
+                    skeletonBorderRadius={26}
                     accessibilityLabel={`Ảnh ${current.targetProfile.displayName}`}
                     style={styles.fullImg}
                     resizeMode="cover"
@@ -583,6 +586,15 @@ export function SentLikesDeck({
               );
             })}
           </View>
+        </View>
+      ) : busy ? (
+        <View style={styles.deckWrap}>
+          <SkeletonBox
+            width={cardSize}
+            height={cardSize}
+            borderRadius={26}
+          />
+          <SkeletonBox width={132} height={14} borderRadius={999} />
         </View>
       ) : null}
     </View>

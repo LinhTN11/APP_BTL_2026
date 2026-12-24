@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler } from 'react-native';
 import { Api, type Capability, type Profile } from '../../../shared/api';
-import { currentLocation } from '../../../shared/services/location';
-import { confirmAction, type Task } from '../../../shared/ui';
+import {
+  LocationAccessError,
+  currentLocation,
+  openAppSettings,
+  openLocationSettings,
+} from '../../../shared/services/location';
+import { confirmAction, showAppAlert, type Task } from '../../../shared/ui';
 import { deleteOwnLocation, saveOwnLocation } from '../../location/locationApi';
 import { getCapabilities } from '../../system/systemApi';
 import {
@@ -311,7 +316,49 @@ export function useProfileEditor({
   const saveGpsLocation = () =>
     task.run(async () => {
       const requestEpoch = epoch.current;
-      const location = await currentLocation();
+      let location: { latitude: number; longitude: number };
+      try {
+        location = await currentLocation();
+      } catch (error) {
+        if (error instanceof LocationAccessError) {
+          if (error.reason === 'permission_denied') {
+            return;
+          }
+          if (error.reason === 'permission_blocked') {
+            showAppAlert({
+              title: 'Cần quyền truy cập vị trí',
+              message:
+                'Hãy cấp quyền Vị trí trong Cài đặt ứng dụng để cập nhật vị trí lọc Khám phá.',
+              buttons: [
+                { text: 'Để sau', style: 'cancel' },
+                {
+                  text: 'Mở Cài đặt',
+                  style: 'default',
+                  onPress: () => void openAppSettings(),
+                },
+              ],
+              cancelable: true,
+            });
+            return;
+          }
+          showAppAlert({
+            title: 'Bật dịch vụ Vị trí',
+            message:
+              'Thiết bị chưa bật Vị trí (GPS). Hãy bật Vị trí trong Cài đặt rồi thử lại nhé.',
+            buttons: [
+              { text: 'Để sau', style: 'cancel' },
+              {
+                text: 'Bật Vị trí',
+                style: 'default',
+                onPress: () => void openLocationSettings(),
+              },
+            ],
+            cancelable: true,
+          });
+          return;
+        }
+        throw error;
+      }
       if (requestEpoch !== epoch.current) {
         return;
       }

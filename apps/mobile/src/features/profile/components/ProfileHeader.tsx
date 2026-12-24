@@ -4,11 +4,15 @@ import {
   CaretRight,
   GearSix,
   SealCheck,
-  ShieldCheck,
 } from 'phosphor-react-native';
 import type { Api, Profile } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
-import { Palette, useSemanticColors } from '../../../shared/ui';
+import {
+  Palette,
+  SkeletonBox,
+  SkeletonImage,
+  useSemanticColors,
+} from '../../../shared/ui';
 
 export function ProfileHeader({
   api,
@@ -16,7 +20,6 @@ export function ProfileHeader({
   onOpenPreview,
   onOpenPhotos,
   onOpenVerification,
-  onOpenSafety,
   onOpenSettings,
 }: {
   api: Api;
@@ -24,7 +27,6 @@ export function ProfileHeader({
   onOpenPreview: () => void;
   onOpenPhotos: () => void;
   onOpenVerification: () => void;
-  onOpenSafety?: () => void;
   onOpenSettings: () => void;
 }) {
   const p = React.useContext(Palette);
@@ -40,6 +42,34 @@ export function ProfileHeader({
 
   const circleBg = semantic.isDark ? '#1D2028' : '#FFFFFF';
 
+  if (!profile) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.leftGroup}>
+          <SkeletonBox width={76} height={76} borderRadius={22} />
+          <View style={styles.identityCol}>
+            <SkeletonBox width={132} height={24} borderRadius={10} />
+            <SkeletonBox width={108} height={28} borderRadius={999} />
+          </View>
+        </View>
+        <View style={styles.rightActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cài đặt"
+            onPress={onOpenSettings}
+            style={({ pressed }) => [
+              styles.circleBtn,
+              { backgroundColor: circleBg },
+              pressed && styles.pressed,
+            ]}
+          >
+            <GearSix size={21} weight="fill" color={p.ink} />
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.leftGroup}>
@@ -50,8 +80,9 @@ export function ProfileHeader({
           style={({ pressed }) => [styles.stackWrap, pressed && styles.pressed]}
         >
           {secondPhoto && (
-            <Image
+            <SkeletonImage
               source={api.mediaSource(secondPhoto.url)}
+              skeletonBorderRadius={16}
               style={[
                 styles.stackBack,
                 { borderColor: p.bg, backgroundColor: p.soft },
@@ -59,8 +90,9 @@ export function ProfileHeader({
             />
           )}
           {firstPhoto ? (
-            <Image
+            <SkeletonImage
               source={api.mediaSource(firstPhoto.url)}
+              skeletonBorderRadius={18}
               style={[
                 styles.stackFront,
                 secondPhoto && styles.stackFrontOffset,
@@ -130,20 +162,6 @@ export function ProfileHeader({
       </View>
 
       <View style={styles.rightActions}>
-        {onOpenSafety && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="An toàn"
-            onPress={onOpenSafety}
-            style={({ pressed }) => [
-              styles.circleBtn,
-              { backgroundColor: circleBg },
-              pressed && styles.pressed,
-            ]}
-          >
-            <ShieldCheck size={21} weight="fill" color={p.ink} />
-          </Pressable>
-        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Cài đặt"

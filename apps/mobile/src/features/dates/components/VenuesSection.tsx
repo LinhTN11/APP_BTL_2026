@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   CalendarPlus,
   CaretRight,
@@ -28,11 +29,13 @@ import {
   Feedback,
   Field,
   Palette,
+  SkeletonBox,
+  SkeletonImage,
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
 import {
-  PLACE_IMAGE_HEADERS,
+  getPlaceImageSource,
   getVenueReviews,
   getVenues,
   submitVenueReview,
@@ -210,7 +213,15 @@ export function VenuesSection({
         </Pressable>
       </View>
 
-      {venues.length === 0 && !task.busy ? (
+      {venues.length === 0 && task.busy ? (
+        <View style={styles.venueGrid}>
+          {[0, 1, 2, 3].map(idx => (
+            <View key={idx} style={styles.gridCard}>
+              <SkeletonBox width="100%" height="100%" borderRadius={20} />
+            </View>
+          ))}
+        </View>
+      ) : venues.length === 0 && !task.busy ? (
         <View style={[styles.emptyCard, { backgroundColor: cardBg }]}>
           <MapPin size={22} weight="fill" color={mutedFg} />
           <Text style={[styles.emptyText, { color: mutedFg }]}>
@@ -218,116 +229,74 @@ export function VenuesSection({
           </Text>
         </View>
       ) : (
-        <View style={styles.listStack}>
-          {venues.map(venue => (
-            <Pressable
-              key={venue.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Xem chi tiết ${venue.name}`}
-              onPress={() => openDetail(venue)}
-              style={({ pressed }) => [
-                styles.venueCard,
-                { backgroundColor: cardBg },
-                pressed && styles.pressed,
-              ]}
-            >
-              {venue.imageUrl ? (
-                <View style={styles.bannerWrap}>
-                  <Image
-                    source={{ uri: venue.imageUrl, headers: PLACE_IMAGE_HEADERS }}
-                    style={styles.bannerImg}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.bannerRatingPill}>
-                    {venue.avgRating != null ? (
-                      <>
-                        <Star size={12} weight="fill" color="#F59E0B" />
-                        <Text style={styles.bannerRatingText}>
-                          {`${venue.avgRating} (${venue.reviewCount})`}
-                        </Text>
-                      </>
-                    ) : (
-                      <Text style={styles.bannerRatingText}>
-                        {venue.category}
-                      </Text>
-                    )}
-                  </View>
+        <View style={styles.venueGrid}>
+          {venues.map(venue => {
+            const imgSource = getPlaceImageSource(venue);
+            const scrimId = `venueScrim-${venue.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+            const badgeText =
+              venue.avgRating != null
+                ? `★ ${venue.avgRating} · ${venue.category}`
+                : venue.category;
+            return (
+              <Pressable
+                key={venue.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Xem chi tiết ${venue.name}`}
+                onPress={() => openDetail(venue)}
+                style={({ pressed }) => [
+                  styles.gridCard,
+                  { backgroundColor: cardBg },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <SkeletonImage
+                  source={imgSource}
+                  skeletonBorderRadius={20}
+                  style={styles.gridImg}
+                  resizeMode="cover"
+                />
+                <View pointerEvents="none" style={styles.gridScrim}>
+                  <Svg width="100%" height="100%" preserveAspectRatio="none">
+                    <Defs>
+                      <LinearGradient id={scrimId} x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0%" stopColor="#000000" stopOpacity="0.06" />
+                        <Stop offset="48%" stopColor="#000000" stopOpacity="0.22" />
+                        <Stop offset="100%" stopColor="#000000" stopOpacity="0.92" />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect
+                      x="0"
+                      y="0"
+                      width="100%"
+                      height="100%"
+                      fill={`url(#${scrimId})`}
+                    />
+                  </Svg>
                 </View>
-              ) : null}
 
-              <View style={styles.venueBody}>
-                <View style={styles.venueTop}>
-                  {!venue.imageUrl && (
-                    <View
-                      style={[
-                        styles.venueIconCircle,
-                        { backgroundColor: inputBg },
-                      ]}
-                    >
-                      <MapPin size={18} weight="fill" color={p.primary} />
-                    </View>
-                  )}
-                  <View style={styles.venueTitleCol}>
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.venueName, { color: p.ink }]}
-                    >
-                      {venue.name}
+                <View style={styles.gridOverlay}>
+                  <View style={styles.gridPill}>
+                    <Text numberOfLines={1} style={styles.gridPillText}>
+                      {badgeText}
                     </Text>
-                    {!venue.imageUrl && (
-                      <View style={styles.inlineMetaRow}>
-                        {venue.avgRating != null ? (
-                          <>
-                            <Star size={12} weight="fill" color="#F59E0B" />
-                            <Text
-                              style={[styles.inlineMetaText, { color: mutedFg }]}
-                            >
-                              {`${venue.avgRating} (${venue.reviewCount}) · ${venue.category}`}
-                            </Text>
-                          </>
-                        ) : (
-                          <Text
-                            style={[styles.inlineMetaText, { color: mutedFg }]}
-                          >
-                            {venue.category}
-                          </Text>
-                        )}
-                      </View>
-                    )}
                   </View>
-                  <CaretRight size={16} weight="bold" color={mutedFg} />
-                </View>
-
-                <View style={styles.metaRow}>
-                  <MapPin size={14} weight="fill" color={mutedFg} />
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.metaText, { color: mutedFg }]}
-                  >
-                    {`${venue.district}${
-                      typeof venue.distanceKm === 'number'
-                        ? ` · ~${venue.distanceKm} km`
-                        : ''
-                    } · ${venue.address}`}
+                  <Text numberOfLines={2} style={styles.gridName}>
+                    {venue.name}
                   </Text>
-                </View>
-
-                {venue.voucher && (
-                  <View
-                    style={[styles.voucherBadge, { backgroundColor: inputBg }]}
-                  >
-                    <Ticket size={13} weight="fill" color={p.primary} />
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.voucherBadgeText, { color: p.ink }]}
-                    >
-                      {venue.voucher.title}
+                  <View style={styles.gridMetaRow}>
+                    <View style={styles.gridDot} />
+                    <Text numberOfLines={1} style={styles.gridMetaText}>
+                      {`${
+                        typeof venue.distanceKm === 'number'
+                          ? `~${venue.distanceKm} km · `
+                          : ''
+                      }${venue.district}`}
                     </Text>
                   </View>
-                )}
-              </View>
-            </Pressable>
-          ))}
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
       )}
 
@@ -345,13 +314,11 @@ export function VenuesSection({
             <Feedback task={task} />
 
             <View style={[styles.sheetCard, { backgroundColor: cardBg }]}>
-              {selected.imageUrl ? (
-                <Image
-                  source={{ uri: selected.imageUrl, headers: PLACE_IMAGE_HEADERS }}
-                  style={styles.sheetBannerImg}
-                  resizeMode="cover"
-                />
-              ) : null}
+              <Image
+                source={getPlaceImageSource(selected)}
+                style={styles.sheetBannerImg}
+                resizeMode="cover"
+              />
               <Text style={[styles.sheetMeta, { color: mutedFg }]}>
                 {`${selected.category} · ${selected.district}`}
               </Text>
@@ -654,6 +621,73 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   listStack: { gap: 10 },
+  venueGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
+  },
+  gridCard: {
+    width: '48.4%',
+    aspectRatio: 0.78,
+    borderRadius: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  gridImg: {
+    width: '100%',
+    height: '100%',
+  },
+  gridScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    top: '20%',
+  },
+  gridOverlay: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    bottom: 10,
+    gap: 5,
+  },
+  gridPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: '100%',
+  },
+  gridPillText: {
+    fontFamily: fonts.strong,
+    fontSize: 11,
+    color: '#111827',
+  },
+  gridName: {
+    fontFamily: fonts.strong,
+    fontSize: 15,
+    lineHeight: 19,
+    color: '#FFFFFF',
+  },
+  gridMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  gridDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#22C55E',
+  },
+  gridMetaText: {
+    fontFamily: fonts.body,
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.88)',
+    flex: 1,
+  },
   venueCard: {
     borderRadius: 18,
     overflow: 'hidden',

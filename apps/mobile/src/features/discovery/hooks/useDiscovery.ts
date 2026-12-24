@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
 import {
   Api,
   ApiError,
@@ -11,7 +11,7 @@ import {
   type ProfileRequirement,
 } from '../../../shared/api';
 import { currentLocation } from '../../../shared/services/location';
-import type { Task } from '../../../shared/ui';
+import { showAppAlert, type Task } from '../../../shared/ui';
 import { getOwnLocation, saveOwnLocation } from '../../location/locationApi';
 import {
   getMyEntitlements,
@@ -164,17 +164,22 @@ export function useDiscovery({
         return;
       }
       const consent = await new Promise<boolean>(resolve => {
-        Alert.alert(
-          'Đồng ý lưu vị trí riêng?',
-          `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(
+        showAppAlert({
+          title: 'Đồng ý lưu vị trí riêng?',
+          message: `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(
             5,
           )}. Chỉ dùng lọc khám phá.`,
-          [
+          buttons: [
             { text: 'Hủy', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Đồng ý lưu', onPress: () => resolve(true) },
+            {
+              text: 'Đồng ý lưu',
+              style: 'default',
+              onPress: () => resolve(true),
+            },
           ],
-          { cancelable: true, onDismiss: () => resolve(false) },
-        );
+          cancelable: true,
+          onDismiss: () => resolve(false),
+        });
       });
       if (!consent || requestEpoch !== epoch.current) {
         return;
