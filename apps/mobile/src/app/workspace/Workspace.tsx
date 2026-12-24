@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import {
   DatesScreen,
   FeatureDetail,
@@ -220,7 +220,8 @@ export function Workspace({
     };
   }, [api, viewingProfileId]);
 
-  const isFullscreenDetail = discoverDetailOpen;
+  const showDiscover = !active && screen === 'discover';
+  const isFullscreenDetail = showDiscover && discoverDetailOpen;
 
   return (
     <View style={s.root}>
@@ -232,137 +233,141 @@ export function Workspace({
           </Label>
         </View>
       )}
-      <SceneTransition
-        sceneKey={active ? `chat:${active.id}` : screen}
-        style={s.root}
-      >
-        {active ? (
-          <Chat
-            key={active.id}
-            api={api}
-            match={active}
-            userId={userId}
-            messages={realtime.chat.messages[active.id] ?? []}
-            draft={realtime.chat.drafts[active.id] ?? ''}
-            failed={realtime.chat.pending[active.id] ?? null}
-            setFailed={value =>
-              realtime.dispatch({
-                type: 'pending',
-                sessionKey: userId,
-                matchId: active.id,
-                value,
-              })
-            }
-            setDraft={text =>
-              realtime.dispatch({
-                type: 'draft',
-                sessionKey: userId,
-                matchId: active.id,
-                text,
-              })
-            }
-            onMessages={messages => realtime.onMessages(active.id, messages)}
-            onEnded={() => realtime.ended(active.id)}
-            onBack={() => setActive(null)}
-            onOpenProfile={targetUserId => setViewingProfileId(targetUserId)}
-          />
-        ) : screen === 'discover' ? (
-          <Discover
-            onEditProfile={() => changeScreen('profile')}
-            onOpenPremium={() => changeScreen('premium')}
-            onDetailVisibilityChange={setDiscoverDetailOpen}
-            key={version}
-            api={api}
-            onMatch={match => {
-              void realtime.loadMatches();
-              realtime.setCelebratedMatch(match);
-            }}
-          />
-        ) : screen === 'matches' ? (
-          <Matches
-            api={api}
-            userId={userId}
-            matches={realtime.matches}
-            messagesByMatch={realtime.chat.messages}
-            loaded={realtime.matchesLoaded}
-            error={realtime.matchesError}
-            busy={task.busy}
-            reload={() => {
-              void task.run(async () => {
-                await realtime.loadMatches();
-              });
-            }}
-            open={open}
-            onOpenAiPractice={() => changeScreen('ai-practice')}
-          />
-        ) : screen === 'dates' ? (
-          <DatesScreen
-            api={api}
-            userId={userId}
-            onOpenScreen={id => openFeature(id, 'dates')}
-          />
-        ) : screen === 'profile' ? (
-          <MyProfile
-            onDirty={value => {
-              profileDirty.current = value;
-            }}
-            api={api}
-            onSaved={profileSaved}
-            onLogout={() =>
-              confirmAction(
-                'Đăng xuất?',
-                'Bạn có thể đăng nhập lại bằng email hoặc Google.',
-                () => {
-                  void logout();
-                },
-              )
-            }
-            onOpenFeatures={__DEV__ ? () => changeScreen('features') : undefined}
-            onOpenSafety={() => changeScreen('safety')}
-            onOpenPremium={() => changeScreen('premium')}
-            onOpenAiPractice={() => changeScreen('ai-practice')}
-            onOpenPersonalization={tab => {
-              setPersonalizationTab(tab ?? 'mbti');
-              changeScreen('personalization');
-            }}
-          />
-        ) : screen === 'personalization' ? (
-          <PersonalizationScreen
-            api={api}
-            initialTab={personalizationTab}
-            onBack={() => changeScreen(returnTab)}
-            onSaved={() => profileSaved()}
-          />
-        ) : screen === 'premium' ? (
-          <PremiumScreen
-            api={api}
-            onBack={() => changeScreen(returnTab)}
-            onMatch={match => {
-              void realtime.loadMatches();
-              realtime.setCelebratedMatch(match);
-            }}
-          />
-        ) : screen === 'ai-practice' ? (
-          <AiPracticeScreen
-            api={api}
-            onBack={() => changeScreen(returnTab)}
-          />
-        ) : screen === 'features' ? (
-          <FeatureDirectory
-            onBack={() => changeScreen(returnTab)}
-            onOpen={id => openFeature(id, 'features')}
-          />
-        ) : screen === 'feature-detail' ? (
-          <FeatureDetail
-            screenId={featureId}
-            onBack={() => setScreen(featureOrigin)}
-            onNavigate={navigateFromFeature}
-            onOpenScreen={id => setFeatureId(id)}
-          />
-        ) : (
-          <Safety api={api} onBack={() => changeScreen(returnTab)} />
-        )}
-      </SceneTransition>
+      <View style={showDiscover ? s.root : styles.hiddenTab}>
+        <Discover
+          active={showDiscover}
+          onEditProfile={() => changeScreen('profile')}
+          onOpenPremium={() => changeScreen('premium')}
+          onDetailVisibilityChange={setDiscoverDetailOpen}
+          key={version}
+          api={api}
+          onMatch={match => {
+            void realtime.loadMatches();
+            realtime.setCelebratedMatch(match);
+          }}
+        />
+      </View>
+      {!showDiscover && (
+        <SceneTransition
+          sceneKey={active ? `chat:${active.id}` : screen}
+          style={s.root}
+        >
+          {active ? (
+            <Chat
+              key={active.id}
+              api={api}
+              match={active}
+              userId={userId}
+              messages={realtime.chat.messages[active.id] ?? []}
+              draft={realtime.chat.drafts[active.id] ?? ''}
+              failed={realtime.chat.pending[active.id] ?? null}
+              setFailed={value =>
+                realtime.dispatch({
+                  type: 'pending',
+                  sessionKey: userId,
+                  matchId: active.id,
+                  value,
+                })
+              }
+              setDraft={text =>
+                realtime.dispatch({
+                  type: 'draft',
+                  sessionKey: userId,
+                  matchId: active.id,
+                  text,
+                })
+              }
+              onMessages={messages => realtime.onMessages(active.id, messages)}
+              onEnded={() => realtime.ended(active.id)}
+              onBack={() => setActive(null)}
+              onOpenProfile={targetUserId => setViewingProfileId(targetUserId)}
+            />
+          ) : screen === 'matches' ? (
+            <Matches
+              api={api}
+              userId={userId}
+              matches={realtime.matches}
+              messagesByMatch={realtime.chat.messages}
+              loaded={realtime.matchesLoaded}
+              error={realtime.matchesError}
+              busy={task.busy}
+              reload={() => {
+                void task.run(async () => {
+                  await realtime.loadMatches();
+                });
+              }}
+              open={open}
+              onOpenAiPractice={() => changeScreen('ai-practice')}
+            />
+          ) : screen === 'dates' ? (
+            <DatesScreen
+              api={api}
+              userId={userId}
+              onOpenScreen={id => openFeature(id, 'dates')}
+            />
+          ) : screen === 'profile' ? (
+            <MyProfile
+              onDirty={value => {
+                profileDirty.current = value;
+              }}
+              api={api}
+              onSaved={profileSaved}
+              onLogout={() =>
+                confirmAction(
+                  'Đăng xuất?',
+                  'Bạn có thể đăng nhập lại bằng email hoặc Google.',
+                  () => {
+                    void logout();
+                  },
+                )
+              }
+              onOpenFeatures={__DEV__ ? () => changeScreen('features') : undefined}
+              onOpenSafety={() => changeScreen('safety')}
+              onOpenPremium={() => changeScreen('premium')}
+              onOpenAiPractice={() => changeScreen('ai-practice')}
+              onOpenPersonalization={tab => {
+                setPersonalizationTab(tab ?? 'mbti');
+                changeScreen('personalization');
+              }}
+            />
+          ) : screen === 'personalization' ? (
+            <PersonalizationScreen
+              api={api}
+              initialTab={personalizationTab}
+              onBack={() => changeScreen(returnTab)}
+              onSaved={() => profileSaved()}
+            />
+          ) : screen === 'premium' ? (
+            <PremiumScreen
+              api={api}
+              onBack={() => changeScreen(returnTab)}
+              onMatch={match => {
+                void realtime.loadMatches();
+                realtime.setCelebratedMatch(match);
+              }}
+            />
+          ) : screen === 'ai-practice' ? (
+            <AiPracticeScreen
+              api={api}
+              onBack={() => changeScreen(returnTab)}
+            />
+          ) : screen === 'features' ? (
+            <FeatureDirectory
+              onBack={() => changeScreen(returnTab)}
+              onOpen={id => openFeature(id, 'features')}
+            />
+          ) : screen === 'feature-detail' ? (
+            <FeatureDetail
+              screenId={featureId}
+              onBack={() => setScreen(featureOrigin)}
+              onNavigate={navigateFromFeature}
+              onOpenScreen={id => setFeatureId(id)}
+            />
+          ) : (
+            <Safety api={api} onBack={() => changeScreen(returnTab)} />
+          )}
+        </SceneTransition>
+      )}
       <ProfilePreviewModal
         visible={Boolean(viewingProfileId)}
         api={api}
@@ -410,3 +415,9 @@ export function Workspace({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  hiddenTab: {
+    display: 'none',
+  },
+});
