@@ -327,6 +327,258 @@ function photonFeatureToVenue(f: PhotonFeature): VenueRecord | null {
   return record;
 }
 
+const OSM_USER_AGENT =
+  "GapDatingApp/1.0 (https://app-btl-2026.onrender.com; contact@gap.local)";
+
+function cacheDynamicVenue(record: VenueRecord): VenueRecord {
+  dynamicVenuesCache.set(record.id, record);
+  while (dynamicVenuesCache.size > 300) {
+    const oldest = dynamicVenuesCache.keys().next().value;
+    if (oldest !== undefined) dynamicVenuesCache.delete(oldest);
+  }
+  return record;
+}
+
+interface NominatimItem {
+  osm_type?: string;
+  osm_id?: number | string;
+  place_id?: number | string;
+  lat?: string;
+  lon?: string;
+  name?: string;
+  display_name?: string;
+  category?: string;
+  type?: string;
+  address?: {
+    house_number?: string;
+    road?: string;
+    suburb?: string;
+    quarter?: string;
+    neighbourhood?: string;
+    city_district?: string;
+    county?: string;
+    town?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+  };
+}
+
+function nominatimItemToVenue(item: NominatimItem): VenueRecord | null {
+  const latitude = Number(item.lat);
+  const longitude = Number(item.lon);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return null;
+  }
+  const addr = item.address ?? {};
+  const streetPart = [addr.house_number, addr.road]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const cityPart = addr.city || addr.town || addr.state || "";
+  const districtPart = addr.city_district || addr.county || addr.suburb || "";
+  const district = [districtPart, cityPart].filter(Boolean).join(", ").trim();
+  const name =
+    item.name?.trim() ||
+    streetPart ||
+    addr.neighbourhood?.trim() ||
+    addr.quarter?.trim() ||
+    districtPart ||
+    cityPart ||
+    item.display_name?.split(",")[0]?.trim() ||
+    "Địa điểm công cộng";
+  const addressParts = [
+    streetPart,
+    addr.neighbourhood || addr.quarter,
+    districtPart,
+    cityPart,
+  ].filter((x): x is string => Boolean(x && x.trim()));
+  const address =
+    [...new Set(addressParts)].join(", ") ||
+    item.display_name?.trim() ||
+    district ||
+    name;
+  const rawId = `${item.osm_type ?? "N"}-${item.osm_id ?? item.place_id ?? `${latitude.toFixed(4)}_${longitude.toFixed(4)}`}`;
+  const id = `nom-${String(rawId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return cacheDynamicVenue({
+    id,
+    name,
+    category: mapOsmCategory(item.category, item.type),
+    district: district || addr.country || "Việt Nam",
+    address,
+    latitude,
+    longitude,
+    imageUrl: null,
+    source: "OpenStreetMap · Nominatim",
+    safetyNotes: [
+      "Không gian công cộng từ dữ liệu OpenStreetMap.",
+      "Ưu tiên đi cùng khung giờ đông người và chủ động di chuyển.",
+    ],
+    voucher: null,
+  });
+}
+
+async function fetchNominatimSearch(
+  q: string,
+  limit: number,
+  countryCode?: string,
+  lat?: number,
+  lon?: number
+): Promise<VenueRecord[]> {
+  const params = new URLSearchParams({
+    q,
+    format: "jsonv2",
+    addressdetails: "1",
+    "accept-language": "vi",
+    limit: String(limit),
+  });
+  if (countryCode) {
+    params.set("countrycodes", countryCode);
+  }
+  if (
+    typeof lat === "number" &&
+    Number.isFinite(lat) &&
+    typeof lon === "number" &&
+    Number.isFinite(lon)
+  ) {
+    const delta = 0.25;
+    params.set(
+      "viewbox",
+      `${(lon - delta).toFixed(4)},${(lat + delta).toFixed(4)},${(lon + delta).toFixed(4)},${(lat - delta).toFixed(4)}`
+    );
+  }
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+      {
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          Accept: "application/json",
+          "User-Agent": OSM_USER_AGENT,
+        },
+      }
+    );
+    if (!response.ok) return [];
+    const json = (await response.json()) as unknown;
+    if (!Array.isArray(json)) return [];
+    return (json as NominatimItem[])
+      .map(nominatimItemToVenue)
+      .filter((x): x is VenueRecord => x !== null);
+  } catch {
+    return [];
+  }
+}
+
+async function searchNominatimPlaces(
+  q: string,
+  lat?: number,
+  lon?: number,
+  limit = 10
+): Promise<VenueRecord[]> {
+  const vnResults = await fetchNominatimSearch(q, limit, "vn", lat, lon);
+  if (vnResults.length > 0) return vnResults;
+  return fetchNominatimSearch(q, limit, undefined, lat, lon);
+}
+
+async function reverseNominatimPlace(
+  lat: number,
+  lon: number
+): Promise<VenueRecord | null> {
+  try {
+    const params = new URLSearchParams({
+      lat: String(lat),
+      lon: String(lon),
+      format: "jsonv2",
+      addressdetails: "1",
+      "accept-language": "vi",
+    });
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?${params.toString()}`,
+      {
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          Accept: "application/json",
+          "User-Agent": OSM_USER_AGENT,
+        },
+      }
+    );
+    if (!response.ok) return null;
+    const item = (await response.json()) as NominatimItem;
+    return item ? nominatimItemToVenue(item) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function searchOpenMeteoPlaces(
+  q: string,
+  limit = 10
+): Promise<VenueRecord[]> {
+  try {
+    const params = new URLSearchParams({
+      name: q,
+      count: String(limit),
+      language: "vi",
+      format: "json",
+    });
+    const response = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`,
+      {
+        signal: AbortSignal.timeout(5000),
+        headers: { Accept: "application/json" },
+      }
+    );
+    if (!response.ok) return [];
+    const json = (await response.json()) as {
+      results?: Array<{
+        id?: number;
+        name?: string;
+        latitude?: number;
+        longitude?: number;
+        admin1?: string;
+        admin2?: string;
+        country?: string;
+      }>;
+    };
+    const items = Array.isArray(json?.results) ? json.results : [];
+    const mapped: VenueRecord[] = [];
+    for (const item of items) {
+      if (
+        !Number.isFinite(item.latitude) ||
+        !Number.isFinite(item.longitude) ||
+        !item.name
+      ) {
+        continue;
+      }
+      const district = [item.admin2, item.admin1, item.country]
+        .filter((x): x is string => Boolean(x && x.trim()))
+        .join(", ");
+      const id = `om-${item.id ?? `${item.latitude!.toFixed(4)}_${item.longitude!.toFixed(4)}`}`;
+      mapped.push(
+        cacheDynamicVenue({
+          id,
+          name: item.name,
+          category: "Địa điểm công cộng",
+          district: district || "Việt Nam",
+          address: district ? `${item.name}, ${district}` : item.name,
+          latitude: item.latitude!,
+          longitude: item.longitude!,
+          imageUrl: null,
+          source: "Open-Meteo Geocoding",
+          safetyNotes: [
+            "Tọa độ địa lý công cộng từ Open-Meteo.",
+            "Ưu tiên hẹn gặp ở nơi công cộng, đông người.",
+          ],
+          voucher: null,
+        })
+      );
+    }
+    return mapped;
+  } catch {
+    return [];
+  }
+}
+
 async function searchPhotonPlaces(
   q: string,
   lat?: number,
@@ -351,23 +603,35 @@ async function searchPhotonPlaces(
   if (typeof lon === "number" && Number.isFinite(lon)) {
     params.set("lon", String(lon));
   }
+  let list: VenueRecord[] = [];
   try {
     const response = await fetch(
       `https://photon.komoot.io/api/?${params.toString()}`,
       {
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(5000),
         headers: {
           Accept: "application/json",
-          "User-Agent": "GapDatingApp/1.0",
+          "User-Agent": OSM_USER_AGENT,
         },
       }
     );
-    if (!response.ok) return [];
-    const json = (await response.json()) as { features?: PhotonFeature[] };
-    const features = Array.isArray(json?.features) ? json.features : [];
-    const list = features
-      .map(photonFeatureToVenue)
-      .filter((x): x is VenueRecord => x !== null);
+    if (response.ok) {
+      const json = (await response.json()) as { features?: PhotonFeature[] };
+      const features = Array.isArray(json?.features) ? json.features : [];
+      list = features
+        .map(photonFeatureToVenue)
+        .filter((x): x is VenueRecord => x !== null);
+    }
+  } catch {
+    list = [];
+  }
+  if (list.length === 0) {
+    list = await searchNominatimPlaces(cleanQ, lat, lon, limit);
+  }
+  if (list.length === 0) {
+    list = await searchOpenMeteoPlaces(cleanQ, limit);
+  }
+  if (list.length > 0) {
     photonSearchCache.set(cacheKey, {
       expiresAt: now + PHOTON_CACHE_TTL_MS,
       data: list,
@@ -376,10 +640,8 @@ async function searchPhotonPlaces(
       const oldest = photonSearchCache.keys().next().value;
       if (oldest !== undefined) photonSearchCache.delete(oldest);
     }
-    return list;
-  } catch {
-    return [];
   }
+  return list;
 }
 
 async function reversePhotonPlace(
@@ -395,20 +657,25 @@ async function reversePhotonPlace(
     const response = await fetch(
       `https://photon.komoot.io/reverse?${params.toString()}`,
       {
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(5000),
         headers: {
           Accept: "application/json",
-          "User-Agent": "GapDatingApp/1.0",
+          "User-Agent": OSM_USER_AGENT,
         },
       }
     );
-    if (!response.ok) return null;
-    const json = (await response.json()) as { features?: PhotonFeature[] };
-    const first = Array.isArray(json?.features) ? json.features[0] : undefined;
-    return first ? photonFeatureToVenue(first) : null;
+    if (response.ok) {
+      const json = (await response.json()) as { features?: PhotonFeature[] };
+      const first = Array.isArray(json?.features) ? json.features[0] : undefined;
+      if (first) {
+        const mapped = photonFeatureToVenue(first);
+        if (mapped) return mapped;
+      }
+    }
   } catch {
-    return null;
+    // Fall through to Nominatim reverse
   }
+  return reverseNominatimPlace(lat, lon);
 }
 
 function getVenueById(id: string): VenueRecord | undefined {
@@ -598,8 +865,19 @@ export function registerFirestoreVenues(
       Number.isFinite(lon) ? lon : 105.8542,
       10
     );
+    const qLower = q.toLowerCase();
+    const curatedMatches =
+      list.length > 0
+        ? []
+        : CURATED_VENUES.filter(
+            (v) =>
+              v.name.toLowerCase().includes(qLower) ||
+              v.category.toLowerCase().includes(qLower) ||
+              v.district.toLowerCase().includes(qLower) ||
+              v.address.toLowerCase().includes(qLower)
+          );
     return {
-      data: list.map((v) => ({
+      data: [...list, ...curatedMatches].map((v) => ({
         id: v.id,
         name: v.name,
         category: v.category,
