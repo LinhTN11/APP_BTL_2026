@@ -32,6 +32,12 @@ const button = (label: string) =>
   tree.root
     .findAll(node => node.type === Button || node.type === GoogleSignInButton)
     .find(node => node.props.label === label)!;
+const tab = (label: string) =>
+  tree.root.find(
+    node =>
+      node.props.accessibilityRole === 'tab' &&
+      node.props.accessibilityLabel === label,
+  );
 const field = (label: string) =>
   tree.root.findAllByType(Field).find(node => node.props.label === label)!;
 afterEach(() => {
@@ -171,7 +177,7 @@ test('profile cancellation leaves setup even if logout cannot reach the server',
 
 test('email registration remains usable when Google has no config and creates a real API session', async () => {
   const { onLogin } = await mount({ unavailable: true });
-  act(() => button('Tạo tài khoản').props.onPress());
+  act(() => tab('Tạo tài khoản').props.onPress());
   expect(button('Tạo tài khoản bằng email').props.disabled).toBe(true);
   act(() => {
     field('Email').props.onChangeText(' linh@example.com ');
@@ -197,7 +203,7 @@ test('email registration remains usable when Google has no config and creates a 
 });
 test('email login transfers an existing account and clears credentials', async () => {
   const { onLogin } = await mount({ complete: true });
-  act(() => button('Đăng nhập').props.onPress());
+  act(() => tab('Đăng nhập').props.onPress());
   act(() => {
     field('Email').props.onChangeText('linh@example.com');
     field('Mật khẩu').props.onChangeText('correct horse1');
@@ -221,7 +227,7 @@ test('email login transfers an existing account and clears credentials', async (
 
 test('form focus changes the mascot gesture without losing email or password', async () => {
   await mount({ unavailable: true });
-  act(() => button('Tạo tài khoản').props.onPress());
+  act(() => tab('Tạo tài khoản').props.onPress());
   const input = field('Email');
   act(() => {
     input.props.onChangeText('draft@example.com');
@@ -237,7 +243,7 @@ test('form focus changes the mascot gesture without losing email or password', a
 
 test('failed email request keeps the entered credentials available for retry', async () => {
   const { onLogin } = await mount({ unavailable: true });
-  act(() => button('Đăng nhập').props.onPress());
+  act(() => tab('Đăng nhập').props.onPress());
   act(() => {
     field('Email').props.onChangeText('retry@example.com');
     field('Mật khẩu').props.onChangeText('private draft');
