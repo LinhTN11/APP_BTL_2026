@@ -1,6 +1,8 @@
 import type {
   Api,
   ChatGameState,
+  ItunesSearchResponse,
+  ItunesTrackItem,
   LikeGateOwn,
   MbtiQuizResponse,
   MoodStatus,
@@ -53,14 +55,37 @@ export async function saveMusicTaste(
   api: Api,
   artists: string[],
   genres: string[],
-  provider: 'manual' | 'demo_spotify' = 'manual',
+  provider: 'manual' | 'demo_spotify' | 'itunes' = 'manual',
+  tracks?: ItunesTrackItem[],
 ): Promise<MusicProfile> {
   const res = await api.request<MusicProfile>('/v1/me/music', 'PUT', {
     consent: true,
     artists,
     genres,
     provider,
+    ...(tracks && tracks.length
+      ? {
+          tracks: tracks.slice(0, 5).map(t => ({
+            id: t.id,
+            trackName: t.trackName,
+            artistName: t.artistName,
+            ...(t.genre ? { genre: t.genre } : {}),
+            ...(t.artworkUrl ? { artworkUrl: t.artworkUrl } : {}),
+            ...(t.previewUrl ? { previewUrl: t.previewUrl } : {}),
+          })),
+        }
+      : {}),
   });
+  return res.data;
+}
+
+export async function searchItunesTracks(
+  api: Api,
+  q: string,
+): Promise<ItunesSearchResponse> {
+  const res = await api.request<ItunesSearchResponse>(
+    `/v1/music/itunes/search?q=${encodeURIComponent(q)}`,
+  );
   return res.data;
 }
 

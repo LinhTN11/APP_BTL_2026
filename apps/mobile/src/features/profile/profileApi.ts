@@ -24,6 +24,14 @@ export function uploadProfileMedia(api: Api, file: FormData) {
   return api.request<Media>('/v1/me/media', 'POST', file);
 }
 
+export function replaceProfileMedia(api: Api, mediaId: string, file: FormData) {
+  return api.request<Media>(
+    `/v1/me/media/${encodeURIComponent(mediaId)}`,
+    'PUT',
+    file,
+  );
+}
+
 export function reorderProfileMedia(api: Api, mediaIds: string[]) {
   return api.request<Media[]>('/v1/me/media/order', 'PATCH', { mediaIds });
 }
@@ -32,6 +40,18 @@ export function deleteProfileMedia(api: Api, mediaId: string) {
   return api.request<{ deleted: boolean }>(
     `/v1/me/media/${encodeURIComponent(mediaId)}`,
     'DELETE',
+  );
+}
+
+export function updateProfileMediaCaption(
+  api: Api,
+  mediaId: string,
+  caption: string | null,
+) {
+  return api.request<Media>(
+    `/v1/me/media/${encodeURIComponent(mediaId)}`,
+    'PATCH',
+    { caption },
   );
 }
 

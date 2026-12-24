@@ -1,19 +1,38 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  Flag,
+  Prohibit,
+  ShieldWarning,
+  UserMinus,
+} from 'phosphor-react-native';
 import { Api } from '../../../shared/api';
+import { fonts } from '../../../shared/theme/typography';
 import {
   Button,
-  Choice,
   Feedback,
   Field,
-  Panel,
-  Title,
+  Palette,
   confirmAction,
+  useSemanticColors,
   useTask,
   type Task,
 } from '../../../shared/ui';
 import { endMatch } from '../../matches/matchesApi';
 import { blockUser, submitReport } from '../safetyApi';
+
+const REPORT_REASONS: ReadonlyArray<[string, string]> = [
+  ['spam', 'Tin rác'],
+  ['harassment', 'Quấy rối'],
+  ['unsafe', 'Không an toàn'],
+  ['other', 'Khác'],
+];
 
 export function SafetyActions({
   api,
@@ -32,116 +51,244 @@ export function SafetyActions({
   task?: Task;
   compact?: boolean;
 }) {
+  const p = React.useContext(Palette);
+  const { isDark } = useSemanticColors();
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('other');
   const [detail, setDetail] = useState('');
   const ownTask = useTask();
   const task = sharedTask ?? ownTask;
 
-  const content = (
-    <>
-      {!compact && <Title>{`An toàn · ${targetName}`}</Title>}
-      {!compact && <Feedback task={task} />}
-      <View style={compact ? styles.compactRow : styles.actionsList}>
-        {matchId && (
+  const cardBg = isDark ? '#1A1C24' : '#FFFFFF';
+  const rowBg = isDark ? '#242733' : '#F1F3F8';
+  const mutedFg = isDark ? '#A5AAB8' : p.muted;
+
+  const triggerUnmatch = () =>
+    confirmAction(
+      'Hủy ghép đôi?',
+      'Kết nối kết thúc, không tự khôi phục; không gửi/đọc tiếp chat.',
+      () => {
+        void task.run(async () => {
+          if (!matchId) return;
+          await endMatch(api, matchId);
+          onEnded();
+        });
+      },
+    );
+
+  const triggerBlock = () =>
+    confirmAction(
+      'Chặn người này?',
+      'Kết nối kết thúc. Bỏ chặn không khôi phục kết nối cũ.',
+      () => {
+        void task.run(async () => {
+          await blockUser(api, targetId);
+          onEnded();
+        });
+      },
+    );
+
+  const submit = () => {
+    void task.run(async () => {
+      const result = await submitReport(api, {
+        targetUserId: targetId,
+        reasonCode: reason,
+        detail,
+        ...(matchId ? { matchId } : {}),
+      });
+      task.setNotice(
+        `Đã gửi. Mã tiếp nhận: ${result.data.id}. Báo cáo của bạn sẽ được xem xét.`,
+      );
+      setReporting(false);
+      setDetail('');
+    });
+  };
+
+  if (compact && !reporting) {
+    return (
+      <View style={styles.compactWrap}>
+        <View style={styles.compactRow}>
+          {matchId && (
+            <Button
+              compact
+              pill
+              label="Hủy ghép đôi"
+              disabled={task.busy}
+              onPress={triggerUnmatch}
+            />
+          )}
           <Button
-            compact={compact}
-            pill={compact}
-            label="Hủy ghép đôi"
+            compact
+            pill
+            secondary
+            label="Chặn người này"
             disabled={task.busy}
-            onPress={() =>
-              confirmAction(
-                'Hủy ghép đôi?',
-                'Kết nối kết thúc, không tự khôi phục; không gửi/đọc tiếp chat.',
-                () => {
-                  void task.run(async () => {
-                    await endMatch(api, matchId);
-                    onEnded();
-                  });
-                },
-              )
-            }
+            onPress={triggerBlock}
           />
-        )}
-        <Button
-          compact={compact}
-          pill={compact}
-          secondary={compact}
-          label="Chặn người này"
-          disabled={task.busy}
-          onPress={() =>
-            confirmAction(
-              'Chặn người này?',
-              'Kết nối kết thúc. Bỏ chặn không khôi phục kết nối cũ.',
-              () => {
-                void task.run(async () => {
-                  await blockUser(api, targetId);
-                  onEnded();
-                });
-              },
-            )
-          }
-        />
-        <Button
-          compact
-          pill={compact}
-          secondary={compact}
-          label={reporting ? 'Đóng form báo cáo' : 'Báo cáo'}
-          onPress={() => setReporting(value => !value)}
-        />
+          <Button
+            compact
+            pill
+            secondary
+            label="Báo cáo"
+            onPress={() => setReporting(true)}
+          />
+        </View>
       </View>
+    );
+  }
+
+  return (
+    <View style={[styles.card, { backgroundColor: cardBg }]}>
+      <View style={styles.eyebrowRow}>
+        <ShieldWarning size={16} weight="fill" color={mutedFg} />
+        <Text style={[styles.eyebrowText, { color: mutedFg }]}>
+          {`An toàn · ${targetName}`}
+        </Text>
+      </View>
+
+      <Feedback task={task} />
+
+      <View style={styles.actionsList}>
+        {matchId && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hủy ghép đôi"
+            disabled={task.busy}
+            onPress={triggerUnmatch}
+            style={({ pressed }) => [
+              styles.actionRow,
+              { backgroundColor: rowBg },
+              pressed && styles.pressed,
+            ]}
+          >
+            <UserMinus size={18} weight="fill" color={p.ink} />
+            <Text style={[styles.actionText, { color: p.ink }]}>
+              Hủy ghép đôi
+            </Text>
+          </Pressable>
+        )}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Chặn người này"
+          disabled={task.busy}
+          onPress={triggerBlock}
+          style={({ pressed }) => [
+            styles.actionRow,
+            { backgroundColor: rowBg },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Prohibit size={18} weight="fill" color={p.error} />
+          <Text style={[styles.actionText, { color: p.error }]}>
+            Chặn người này
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={reporting ? 'Đóng form báo cáo' : 'Báo cáo'}
+          onPress={() => setReporting(value => !value)}
+          style={({ pressed }) => [
+            styles.actionRow,
+            { backgroundColor: rowBg },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Flag size={18} weight="fill" color={p.accent} />
+          <Text style={[styles.actionText, { color: p.ink }]}>
+            {reporting ? 'Đóng form báo cáo' : 'Báo cáo'}
+          </Text>
+        </Pressable>
+      </View>
+
       {reporting && (
         <View style={styles.reportForm}>
-          <Choice
-            label="Lý do báo cáo"
-            value={reason}
-            onChange={setReason}
-            disabled={task.busy}
-            options={[
-              ['spam', 'Tin rác'],
-              ['harassment', 'Quấy rối'],
-              ['unsafe', 'Không an toàn'],
-              ['other', 'Khác'],
-            ]}
-          />
+          <Text style={[styles.formLabel, { color: mutedFg }]}>
+            Lý do báo cáo
+          </Text>
+          <View style={styles.reasonWrap}>
+            {REPORT_REASONS.map(([code, label]) => {
+              const active = reason === code;
+              return (
+                <Pressable
+                  key={code}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected: active, disabled: task.busy }}
+                  disabled={task.busy}
+                  onPress={() => setReason(code)}
+                  style={({ pressed }) => [
+                    styles.reasonPill,
+                    { backgroundColor: active ? p.primary : rowBg },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.reasonText,
+                      { color: active ? p.onPrimary : p.ink },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <Field
             label="Chi tiết báo cáo"
             multiline
+            pill
+            borderless
+            backgroundColor={rowBg}
             value={detail}
             onChangeText={setDetail}
           />
-          <Button
-            label="Gửi báo cáo"
-            primary
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Gửi báo cáo"
             disabled={task.busy || !reason.trim()}
-            onPress={() =>
-              task.run(async () => {
-                const result = await submitReport(api, {
-                  targetUserId: targetId,
-                  reasonCode: reason,
-                  detail,
-                  ...(matchId ? { matchId } : {}),
-                });
-                task.setNotice(
-                  `Đã gửi. Mã tiếp nhận: ${result.data.id}. Báo cáo của bạn sẽ được xem xét.`,
-                );
-              })
-            }
-          />
+            onPress={submit}
+            style={({ pressed }) => [
+              styles.submitBtn,
+              {
+                backgroundColor:
+                  task.busy || !reason.trim() ? rowBg : p.primary,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            {task.busy ? (
+              <ActivityIndicator size="small" color={p.onPrimary} />
+            ) : (
+              <Text style={[styles.submitText, { color: p.onPrimary }]}>
+                Gửi báo cáo
+              </Text>
+            )}
+          </Pressable>
         </View>
       )}
-    </>
+    </View>
   );
-
-  if (compact && !reporting) {
-    return <View style={styles.compactWrap}>{content}</View>;
-  }
-
-  return <Panel style={styles.actionPanel}>{content}</Panel>;
 }
 
 const styles = StyleSheet.create({
-  actionPanel: { padding: 18, gap: 14, borderRadius: 20 },
+  card: {
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  eyebrowText: {
+    fontFamily: fonts.strong,
+    fontSize: 13,
+    includeFontPadding: false,
+  },
   compactWrap: { paddingVertical: 2 },
   compactRow: {
     flexDirection: 'row',
@@ -150,5 +297,53 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   actionsList: { gap: 10 },
-  reportForm: { gap: 12, marginTop: 6 },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+  },
+  actionText: {
+    fontFamily: fonts.strong,
+    fontSize: 14.5,
+    includeFontPadding: false,
+  },
+  reportForm: {
+    gap: 10,
+    marginTop: 4,
+  },
+  formLabel: {
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+    includeFontPadding: false,
+  },
+  reasonWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  reasonPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  reasonText: {
+    fontFamily: fonts.strong,
+    fontSize: 13,
+    includeFontPadding: false,
+  },
+  submitBtn: {
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitText: {
+    fontFamily: fonts.strong,
+    fontSize: 14.5,
+    includeFontPadding: false,
+  },
+  pressed: { opacity: 0.72 },
 });

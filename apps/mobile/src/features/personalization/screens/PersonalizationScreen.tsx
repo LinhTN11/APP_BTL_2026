@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   Api,
+  type ItunesTrackItem,
   type LikeGateOwn,
   type MbtiQuizResponse,
   type MoodStatus,
@@ -38,6 +39,7 @@ import {
   saveLikeGate,
   saveMood,
   saveMusicTaste,
+  searchItunesTracks,
   searchSpotifyArtists,
   setMbtiVisibility,
   submitMbtiQuiz,
@@ -54,16 +56,22 @@ const MOOD_PRESETS = [
 
 export default function PersonalizationScreen({
   api,
+  initialTab = 'mbti',
   onBack,
   onSaved,
 }: {
   api: Api;
+  initialTab?: Tab;
   onBack?: () => void;
   onSaved?: () => void;
 }) {
   const p = React.useContext(Palette);
   const task = useTask();
-  const [tab, setTab] = useState<Tab>('mbti');
+  const [tab, setTab] = useState<Tab>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   const [quiz, setQuiz] = useState<MbtiQuizResponse | null>(null);
   const [answers, setAnswers] = useState<Record<string, 'A' | 'B'>>({});
@@ -81,6 +89,11 @@ export default function PersonalizationScreen({
   const [genresText, setGenresText] = useState('');
   const [spotifyQuery, setSpotifyQuery] = useState('');
   const [spotifyResults, setSpotifyResults] = useState<SpotifyArtistItem[]>([]);
+  const [itunesQuery, setItunesQuery] = useState('');
+  const [itunesResults, setItunesResults] = useState<ItunesTrackItem[]>([]);
+  const [selectedItunesTracks, setSelectedItunesTracks] = useState<
+    ItunesTrackItem[]
+  >([]);
 
   const [likeGate, setLikeGate] = useState<LikeGateOwn | null>(null);
   const [gateQuestion, setGateQuestion] = useState('');
@@ -104,6 +117,7 @@ export default function PersonalizationScreen({
     if (musicData?.music) {
       setArtistsText(musicData.music.artists.join(', '));
       setGenresText(musicData.music.genres.join(', '));
+      setSelectedItunesTracks(musicData.music.tracks ?? []);
     }
     setLikeGate(gateData);
     if (gateData) {
@@ -174,7 +188,13 @@ export default function PersonalizationScreen({
         .split(',')
         .map(s => s.trim())
         .filter(Boolean);
-      const saved = await saveMusicTaste(api, artists, genres, 'manual');
+      const saved = await saveMusicTaste(
+        api,
+        artists,
+        genres,
+        selectedItunesTracks.length ? 'itunes' : 'manual',
+        selectedItunesTracks.length ? selectedItunesTracks : undefined,
+      );
       setMusicStatus(prev => (prev ? { ...prev, music: saved } : prev));
       onSaved?.();
       task.setNotice('Đã lưu gu âm nhạc vào hồ sơ.');
@@ -417,6 +437,11 @@ export default function PersonalizationScreen({
           />
           {musicStatus && (
             <View style={styles.block}>
+              {musicStatus.oauthProviders.itunes && (
+                <Label muted>
+                  • iTunes: {musicStatus.oauthProviders.itunes.reason}
+                </Label>
+              )}
               <Label muted>
                 • Spotify: {musicStatus.oauthProviders.spotify.reason}
               </Label>
@@ -425,6 +450,78 @@ export default function PersonalizationScreen({
               </Label>
             </View>
           )}
+          <View style={styles.block}>
+            <Field
+              label="Tìm bài hát / nghệ sĩ trên iTunes (miễn phí)"
+              value={itunesQuery}
+              editable={!task.busy}
+              onChangeText={setItunesQuery}
+            />
+            <View style={styles.rowActions}>
+              <Button
+                compact
+                pill
+                primary
+                label="Tìm trên iTunes"
+                disabled={task.busy || !itunesQuery.trim()}
+                onPress={() =>
+                  task.run(async () => {
+                    const res = await searchItunesTracks(
+                      api,
+                      itunesQuery.trim(),
+                    );
+                    setItunesResults(res.items);
+                  })
+                }
+              />
+            </View>
+            {itunesResults.length > 0 && (
+              <View style={styles.rowActions}>
+                {itunesResults.slice(0, 6).map(track => {
+                  const picked = selectedItunesTracks.some(
+                    t => t.id === track.id,
+                  );
+                  return (
+                    <Button
+                      key={track.id}
+                      compact
+                      pill
+                      primary={picked}
+                      secondary={!picked}
+                      label={`${picked ? '✓ ' : '+ '}${track.trackName} — ${track.artistName}`}
+                      onPress={() => {
+                        setSelectedItunesTracks(prev =>
+                          prev.some(t => t.id === track.id)
+                            ? prev.filter(t => t.id !== track.id)
+                            : [...prev.slice(0, 4), track],
+                        );
+                        const curArtists = artistsText
+                          .split(',')
+                          .map(s => s.trim())
+                          .filter(Boolean);
+                        if (!curArtists.includes(track.artistName)) {
+                          setArtistsText(
+                            [...curArtists, track.artistName].join(', '),
+                          );
+                        }
+                        if (track.genre) {
+                          const curGenres = genresText
+                            .split(',')
+                            .map(s => s.trim())
+                            .filter(Boolean);
+                          if (!curGenres.includes(track.genre)) {
+                            setGenresText(
+                              [...curGenres, track.genre].join(', '),
+                            );
+                          }
+                        }
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            )}
+          </View>
           {musicStatus?.oauthProviders.spotify.mode !== 'unavailable' && (
             <View style={styles.block}>
               <Field

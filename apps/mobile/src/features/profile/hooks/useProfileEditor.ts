@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler } from 'react-native';
+import { AppState, BackHandler } from 'react-native';
 import { Api, type Capability, type Profile } from '../../../shared/api';
 import { currentLocation } from '../../../shared/services/location';
 import { confirmAction, type Task } from '../../../shared/ui';
@@ -10,8 +10,10 @@ import {
   getOwnProfile,
   getVerificationStatus,
   reorderProfileMedia,
+  replaceProfileMedia,
   submitVerificationSelfie,
   updateOwnProfile,
+  updateProfileMediaCaption,
   uploadProfileMedia,
   type VerificationStatus,
 } from '../profileApi';
@@ -143,20 +145,6 @@ export function useProfileEditor({
       if (!file) {
         return;
       }
-      const approved = await new Promise<boolean>(resolve => {
-        Alert.alert(
-          'Gửi ảnh selfie demo?',
-          'Ảnh sẽ được gửi để kiểm tra luồng demo. Hệ thống không xác minh khuôn mặt thật.',
-          [
-            { text: 'Hủy', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Gửi ảnh', onPress: () => resolve(true) },
-          ],
-          { cancelable: true, onDismiss: () => resolve(false) },
-        );
-      });
-      if (!approved) {
-        return;
-      }
       const result = (await submitVerificationSelfie(api, file)).data;
       setVerification(result);
       await syncMediaOnly();
@@ -165,8 +153,9 @@ export function useProfileEditor({
       );
     });
 
-  const saveProfile = () =>
-    task.run(async () => {
+  const saveProfile = async (): Promise<boolean> => {
+    let ok = false;
+    await task.run(async () => {
       if (!profile) {
         return;
       }
@@ -227,8 +216,69 @@ export function useProfileEditor({
       dirtyRef.current = false;
       setDirty(false);
       onSaved(savedProfile);
-      task.setNotice('Đã lưu hồ sơ trên máy chủ.');
+      task.setNotice('Đã cập nhật hồ sơ');
+      ok = true;
     });
+    return ok;
+  };
+
+  const updateMediaCaption = async (
+    id: string,
+    caption: string | null,
+  ): Promise<boolean> => {
+    let ok = false;
+    await task.run(async () => {
+      await updateProfileMediaCaption(api, id, caption);
+      await syncMediaOnly();
+      task.setNotice('Đã cập nhật tên ảnh.');
+      ok = true;
+    });
+    return ok;
+  };
+
+  const replaceMedia = async (id: string): Promise<boolean> => {
+    const form = await pickImage();
+    if (!form) {
+      return false;
+    }
+    let ok = false;
+    await task.run(async () => {
+      await replaceProfileMedia(api, id, form);
+      await syncMediaOnly();
+      task.setNotice('Đã thay ảnh mới.');
+      ok = true;
+    });
+    return ok;
+  };
+
+  const reorderMedia = async (mediaIds: string[]): Promise<boolean> => {
+    setProfile(previous => {
+      if (!previous) {
+        return previous;
+      }
+      const byId = new Map(previous.media.map(item => [item.id, item]));
+      const nextMedia = mediaIds
+        .map((id, position) => {
+          const found = byId.get(id);
+          return found ? { ...found, position } : null;
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+      if (nextMedia.length !== previous.media.length) {
+        return previous;
+      }
+      return { ...previous, media: nextMedia };
+    });
+    let ok = false;
+    await task.run(async () => {
+      await reorderProfileMedia(api, mediaIds);
+      await syncMediaOnly();
+      ok = true;
+    });
+    if (!ok) {
+      void syncMediaOnly();
+    }
+    return ok;
+  };
 
   const deleteMedia = (id: string) => {
     void task.run(async () => {
@@ -265,28 +315,14 @@ export function useProfileEditor({
       if (requestEpoch !== epoch.current) {
         return;
       }
-      const consent = await new Promise<boolean>(resolve => {
-        Alert.alert(
-          'Đồng ý lưu vị trí riêng?',
-          `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(
-            5,
-          )}. Chỉ dùng lọc khám phá.`,
-          [
-            { text: 'Hủy', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Đồng ý lưu', onPress: () => resolve(true) },
-          ],
-          { cancelable: true, onDismiss: () => resolve(false) },
-        );
-      });
-      if (!consent || requestEpoch !== epoch.current) {
-        return;
-      }
       await saveOwnLocation(api, { ...location, consent: true });
       if (requestEpoch !== epoch.current) {
         return;
       }
       onSavedRef.current();
-      task.setNotice('Đã lưu vị trí riêng.');
+      task.setNotice(
+        `Đã lưu vị trí riêng (${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}).`,
+      );
     });
 
   const revokeLocation = () =>
@@ -310,6 +346,9 @@ export function useProfileEditor({
     checkVerification,
     sendSelfie,
     saveProfile,
+    updateMediaCaption,
+    replaceMedia,
+    reorderMedia,
     deleteMedia,
     moveMediaFirst,
     uploadMedia,
