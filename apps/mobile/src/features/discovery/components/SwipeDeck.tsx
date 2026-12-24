@@ -1,19 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { DotsThreeVertical, Heart, X } from 'phosphor-react-native';
 import type { Api, EntitlementSummary, Profile } from '../../../shared/api';
-import { CloseIcon, HeartIcon } from '../../../shared/icons';
 import { useReducedMotion } from '../../../shared/motion/motion';
 import { fonts } from '../../../shared/theme/typography';
 import {
-  Button,
+  BottomSheet,
   Field,
   Label,
   Palette,
-  Panel,
   useSemanticColors,
   type Task,
 } from '../../../shared/ui';
 import { SafetyActions } from '../../safety/Safety';
+import { DiscoveryActionDock } from './DiscoveryActionDock';
 import { ProfileCard } from './ProfileCard';
 
 export function SwipeDeck({
@@ -41,17 +48,21 @@ export function SwipeDeck({
   onRewind?: () => Promise<void>;
   onOpenPremium?: () => void;
   onOpenProfile?: (profile: Profile) => void;
-  onEnded: () => void;
+  onEnded: (targetId?: string) => void;
 }) {
   const p = React.useContext(Palette);
-  const semantic = useSemanticColors();
+  const { isDark } = useSemanticColors();
   const reducedMotion = useReducedMotion();
   const dragX = useRef(new Animated.Value(0)).current;
   const [gateAnswer, setGateAnswer] = useState('');
+  const [safetyOpen, setSafetyOpen] = useState(false);
+
+  const cardTargetId = profile.userId;
 
   useEffect(() => {
     dragX.setValue(0);
     setGateAnswer('');
+    setSafetyOpen(false);
   }, [profile.userId, dragX]);
 
   const swipeRef = useRef({
@@ -100,7 +111,7 @@ export function SwipeDeck({
               ? swipeRef.current.gateAnswer
               : undefined;
           Animated.timing(dragX, {
-            toValue: gesture.dx > 0 ? 420 : -420,
+            toValue: gesture.dx > 0 ? 440 : -440,
             duration: 180,
             useNativeDriver: true,
           }).start(() => {
@@ -127,7 +138,7 @@ export function SwipeDeck({
 
   const cardRotate = dragX.interpolate({
     inputRange: [-220, 0, 220],
-    outputRange: ['-7deg', '0deg', '7deg'],
+    outputRange: ['-10deg', '0deg', '10deg'],
     extrapolate: 'clamp',
   });
   const likeOpacity = dragX.interpolate({
@@ -140,225 +151,297 @@ export function SwipeDeck({
     outputRange: [1, 0],
     extrapolate: 'clamp',
   });
+  const passVignetteOpacity = dragX.interpolate({
+    inputRange: [-140, -24],
+    outputRange: [0.35, 0],
+    extrapolate: 'clamp',
+  });
+  const nextCardScale = dragX.interpolate({
+    inputRange: [-140, 0, 140],
+    outputRange: [1, 0.95, 1],
+    extrapolate: 'clamp',
+  });
+  const nextCardOpacity = dragX.interpolate({
+    inputRange: [-140, 0, 140],
+    outputRange: [1, 0.65, 1],
+    extrapolate: 'clamp',
+  });
+
+  const hasPhoto = profile.media.some(item => item.kind === 'image');
+  const dockSurface = hasPhoto ? 'photo' : isDark ? 'dark' : 'light';
+
+  const footerOverlay = (
+    <View style={styles.footerWrap}>
+      {profile.likeGate && (
+        <View style={styles.gateBox}>
+          <Text style={styles.gateQuestion}>
+            Câu hỏi trước khi thích: {profile.likeGate.question}
+          </Text>
+          <Field
+            label="Nhập câu trả lời của bạn"
+            value={gateAnswer}
+            editable={!task.busy}
+            compact
+            pill
+            borderless
+            backgroundColor="rgba(255,255,255,0.12)"
+            onChangeText={setGateAnswer}
+          />
+        </View>
+      )}
+      {!ownProfileComplete && (
+        <View style={styles.incompleteNoteWrap}>
+          <Label muted>
+            Nút Bỏ qua và Thích đang khóa vì hồ sơ của bạn chưa đủ giới thiệu
+            hoặc ảnh.
+          </Label>
+        </View>
+      )}
+      <DiscoveryActionDock
+        dragX={reducedMotion ? undefined : dragX}
+        disabled={task.busy}
+        swipeDisabled={task.busy || !ownProfileComplete}
+        likeDisabled={
+          task.busy ||
+          !ownProfileComplete ||
+          (!!profile.likeGate && !gateAnswer.trim())
+        }
+        canRewind={!!onRewind}
+        superLikesRemaining={entitlement?.superLikesRemaining}
+        superLikeQuota={entitlement?.features?.superLikeDailyQuota}
+        surfaceMode={dockSurface}
+        onRewind={() => {
+          if (onRewind) {
+            void onRewind();
+          } else if (onOpenPremium) {
+            onOpenPremium();
+          }
+        }}
+        onPass={() => onSwipe('pass')}
+        onSuperLike={() => {
+          if (
+            (entitlement?.features?.superLikeDailyQuota ?? 0) <= 0 &&
+            onOpenPremium
+          ) {
+            onOpenPremium();
+            return;
+          }
+          if (onSuperLike) {
+            void onSuperLike(profile.likeGate ? gateAnswer.trim() : undefined);
+          }
+        }}
+        onLike={() =>
+          onSwipe('like', profile.likeGate ? gateAnswer.trim() : undefined)
+        }
+        onBoost={() => {
+          if (onOpenPremium) {
+            onOpenPremium();
+          }
+        }}
+      />
+    </View>
+  );
+
+  const safetyTrigger = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Tùy chọn an toàn"
+      hitSlop={6}
+      onPress={() => setSafetyOpen(true)}
+      style={({ pressed }) => [
+        styles.safetyBtn,
+        pressed && styles.safetyBtnPressed,
+      ]}
+    >
+      <DotsThreeVertical size={20} weight="bold" color="#FFFFFF" />
+    </Pressable>
+  );
 
   return (
-    <View style={styles.profileSection}>
+    <View style={styles.deckRoot}>
       <View style={styles.stackStage}>
         {nextProfile && (
-          <View
+          <Animated.View
             pointerEvents="none"
             style={[
-              styles.nextCardBackdrop,
-              {
-                backgroundColor: p.surface,
-                borderColor: p.border,
-              },
+              styles.nextCardLayer,
+              reducedMotion
+                ? styles.nextCardStatic
+                : {
+                    opacity: nextCardOpacity,
+                    transform: [{ scale: nextCardScale }],
+                  },
             ]}
-          />
+          >
+            <ProfileCard
+              profile={nextProfile}
+              api={api}
+              immersive
+              interactive={false}
+            />
+          </Animated.View>
         )}
+
         <Animated.View
           {...panResponder.panHandlers}
-          style={{
-            transform: [
-              { translateX: dragX },
-              { rotate: reducedMotion ? '0deg' : cardRotate },
-            ],
-          }}
+          style={[
+            styles.activeCardLayer,
+            {
+              transform: [
+                { translateX: dragX },
+                { rotate: reducedMotion ? '0deg' : cardRotate },
+              ],
+            },
+          ]}
         >
           <View style={styles.deckCardFrame}>
             <ProfileCard
               profile={profile}
               api={api}
+              immersive
+              topRightAction={safetyTrigger}
+              footerOverlay={footerOverlay}
               onOpenDetail={
                 onOpenProfile ? () => onOpenProfile(profile) : undefined
               }
             />
-          {!reducedMotion && (
-            <>
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.stampBadge,
-                  styles.stampLike,
-                  { opacity: likeOpacity, borderColor: semantic.success },
-                ]}
-              >
-                <Text style={[styles.stampText, { color: semantic.success }]}>
-                  THÍCH
-                </Text>
-              </Animated.View>
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.stampBadge,
-                  styles.stampPass,
-                  { opacity: passOpacity, borderColor: p.error },
-                ]}
-              >
-                <Text style={[styles.stampText, { color: p.error }]}>
-                  BỎ QUA
-                </Text>
-              </Animated.View>
-            </>
-          )}
-        </View>
-      </Animated.View>
+
+            {!reducedMotion && (
+              <>
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.passVignette,
+                    { opacity: passVignetteOpacity },
+                  ]}
+                />
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.overlayIcon,
+                    styles.overlayLike,
+                    { opacity: likeOpacity },
+                  ]}
+                >
+                  <Heart size={84} weight="fill" color="#EF3340" />
+                </Animated.View>
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.overlayIcon,
+                    styles.overlayPass,
+                    { opacity: passOpacity },
+                  ]}
+                >
+                  <X size={88} weight="bold" color="#FFFFFF" />
+                </Animated.View>
+              </>
+            )}
+          </View>
+        </Animated.View>
       </View>
 
-      {!ownProfileComplete && (
-        <Label muted>
-          Nút Bỏ qua và Thích đang khóa vì hồ sơ của bạn chưa đủ giới thiệu
-          hoặc ảnh.
-        </Label>
-      )}
-
-      {profile.likeGate && (
-        <Panel style={styles.gateBox}>
-          <Label>Câu hỏi trước khi thích: {profile.likeGate.question}</Label>
-          <Field
-            label="Nhập câu trả lời của bạn"
-            value={gateAnswer}
-            editable={!task.busy}
-            onChangeText={setGateAnswer}
+      <BottomSheet
+        visible={safetyOpen}
+        useModal
+        expandable={false}
+        initialHeightRatio={0.48}
+        title="An toàn & báo cáo"
+        onClose={() => setSafetyOpen(false)}
+      >
+        <View style={[styles.safetySheetBody, { backgroundColor: p.bg }]}>
+          <SafetyActions
+            key={cardTargetId}
+            api={api}
+            task={task}
+            targetId={cardTargetId}
+            targetName={profile.displayName}
+            onEnded={() => {
+              setSafetyOpen(false);
+              onEnded(cardTargetId);
+            }}
           />
-        </Panel>
-      )}
-
-      <View style={styles.tinderCircleDock}>
-        <Button
-          iconOnly
-          circleSize={44}
-          label="Hoàn tác"
-          icon={<Text style={[styles.dockGlyph, { color: '#F59E0B' }]}>↺</Text>}
-          disabled={task.busy}
-          onPress={() => {
-            if (onRewind) {
-              void onRewind();
-            } else if (onOpenPremium) {
-              onOpenPremium();
-            }
-          }}
-        />
-        <Button
-          iconOnly
-          circleSize={58}
-          label="Bỏ qua"
-          icon={<CloseIcon size={24} color={p.error} />}
-          disabled={task.busy || !ownProfileComplete}
-          onPress={() => onSwipe('pass')}
-        />
-        <Button
-          iconOnly
-          circleSize={46}
-          label={
-            (entitlement?.features?.superLikeDailyQuota ?? 0) > 0
-              ? `Super Like (${entitlement?.superLikesRemaining ?? 0}/${entitlement?.features?.superLikeDailyQuota})`
-              : 'Super Like'
-          }
-          icon={<Text style={[styles.dockGlyph, { color: '#3B82F6' }]}>★</Text>}
-          disabled={
-            task.busy ||
-            !ownProfileComplete ||
-            (!!profile.likeGate && !gateAnswer.trim())
-          }
-          onPress={() => {
-            if (
-              (entitlement?.features?.superLikeDailyQuota ?? 0) <= 0 &&
-              onOpenPremium
-            ) {
-              onOpenPremium();
-              return;
-            }
-            if (onSuperLike) {
-              void onSuperLike(
-                profile.likeGate ? gateAnswer.trim() : undefined,
-              );
-            }
-          }}
-        />
-        <Button
-          iconOnly
-          circleSize={58}
-          primary
-          label="Thích"
-          icon={<HeartIcon size={24} color={p.onPrimary} filled />}
-          disabled={
-            task.busy ||
-            !ownProfileComplete ||
-            (!!profile.likeGate && !gateAnswer.trim())
-          }
-          onPress={() =>
-            onSwipe('like', profile.likeGate ? gateAnswer.trim() : undefined)
-          }
-        />
-        <Button
-          iconOnly
-          circleSize={44}
-          label="Boost"
-          icon={<Text style={[styles.dockGlyph, { color: '#A855F7' }]}>✦</Text>}
-          disabled={task.busy}
-          onPress={() => {
-            if (onOpenPremium) {
-              onOpenPremium();
-            }
-          }}
-        />
-      </View>
-
-      <SafetyActions
-        key={profile.userId}
-        api={api}
-        task={task}
-        targetId={profile.userId}
-        targetName={profile.displayName}
-        compact
-        onEnded={onEnded}
-      />
+        </View>
+      </BottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  profileSection: { gap: 12 },
-  stackStage: { position: 'relative', paddingBottom: 10 },
-  nextCardBackdrop: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    top: 14,
-    bottom: 0,
-    borderRadius: 28,
-    borderWidth: 1,
+  deckRoot: {
+    flex: 1,
+    marginHorizontal: 6,
+    marginBottom: 86,
+  },
+  stackStage: {
+    flex: 1,
+    position: 'relative',
+  },
+  nextCardLayer: {
+    ...StyleSheet.absoluteFill,
+  },
+  nextCardStatic: {
+    opacity: 0.72,
+    transform: [{ scale: 0.96 }],
+  },
+  activeCardLayer: {
+    flex: 1,
+  },
+  deckCardFrame: {
+    flex: 1,
+    position: 'relative',
+    borderRadius: 24,
+    overflow: 'hidden',
+  },
+  footerWrap: {
+    gap: 6,
+  },
+  gateBox: {
+    marginHorizontal: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: 'rgba(18, 20, 26, 0.88)',
+    gap: 6,
+  },
+  gateQuestion: {
+    color: '#FFFFFF',
+    fontFamily: fonts.strong,
+    fontSize: 13,
+  },
+  incompleteNoteWrap: {
+    paddingHorizontal: 18,
+  },
+  safetyBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(18, 20, 26, 0.52)',
+    borderWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  safetyBtnPressed: {
     opacity: 0.72,
   },
-  deckCardFrame: { position: 'relative' },
-  tinderCircleDock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-evenly',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+  passVignette: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: '#000000',
+    borderRadius: 24,
+    zIndex: 8,
   },
-  dockGlyph: {
-    fontFamily: fonts.strong,
-    fontSize: 19,
-    lineHeight: 21,
-    textAlign: 'center',
-    includeFontPadding: false,
-  },
-  stampBadge: {
+  overlayIcon: {
     position: 'absolute',
     top: 28,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderWidth: 3,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    zIndex: 9,
   },
-  stampLike: { left: 20, transform: [{ rotate: '-14deg' }] },
-  stampPass: { right: 20, transform: [{ rotate: '14deg' }] },
-  stampText: { fontFamily: fonts.display, fontSize: 20, letterSpacing: 1.5 },
-  actionRow: { flexDirection: 'row', gap: 12 },
-  actionCol: { flex: 1 },
-  gateBox: { padding: 14, borderRadius: 18, gap: 8 },
+  overlayLike: {
+    left: 24,
+  },
+  overlayPass: {
+    right: 24,
+  },
+  safetySheetBody: {
+    paddingBottom: 16,
+  },
 });

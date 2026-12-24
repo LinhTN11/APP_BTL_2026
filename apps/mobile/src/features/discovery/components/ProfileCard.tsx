@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { ArrowUp, MapPin } from 'phosphor-react-native';
 import { Api, type Profile } from '../../../shared/api';
 import { CheckIcon } from '../../../shared/icons';
 import { fonts } from '../../../shared/theme/typography';
@@ -83,11 +85,19 @@ export function ProfileCard({
   api,
   previewBadge,
   onOpenDetail,
+  immersive = false,
+  footerOverlay,
+  topRightAction,
+  interactive = true,
 }: {
   profile: Profile;
   api: Api;
   previewBadge?: string;
   onOpenDetail?: () => void;
+  immersive?: boolean;
+  footerOverlay?: React.ReactNode;
+  topRightAction?: React.ReactNode;
+  interactive?: boolean;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
@@ -109,6 +119,241 @@ export function ProfileCard({
   const isVerified =
     profile.verification?.mode === 'real' &&
     profile.verification.status === 'verified';
+
+  if (immersive) {
+    const statusBadgeText =
+      typeof profile.distanceKm === 'number' && profile.distanceKm <= 5
+        ? 'Gần xung quanh'
+        : profile.mood?.label || profile.reputationBadges?.[0] || null;
+    const distanceLabel =
+      typeof profile.distanceKm === 'number'
+        ? `Cách xa ${Math.max(1, Math.round(profile.distanceKm))} km`
+        : profile.advanced?.hometown || goal;
+    const gradientId = `cardScrim-${profile.userId}`;
+
+    if (!activePhoto) {
+      return (
+        <View
+          style={[
+            styles.immersiveCard,
+            { backgroundColor: p.surface },
+          ]}
+        >
+          {!!topRightAction && interactive && (
+            <View style={styles.immersiveTopRight}>{topRightAction}</View>
+          )}
+          <View style={styles.immersiveNoPhotoBody}>
+            <View
+              style={[
+                styles.monogramCircle,
+                { backgroundColor: semantic.accentSoft, borderColor: p.accent },
+              ]}
+            >
+              <Text
+                accessibilityLabel={`${profile.displayName} chưa thêm ảnh`}
+                style={[s.avatarText, { color: p.accent }]}
+              >
+                {profile.displayName.trim().slice(0, 1).toUpperCase() || '?'}
+              </Text>
+            </View>
+            <Text style={[styles.noPhotoText, { color: p.muted }]}>
+              Chưa thêm ảnh hồ sơ
+            </Text>
+            <View style={styles.immersiveNoPhotoInfo}>
+              <View style={styles.immersiveNoPhotoIdentityRow}>
+                <View style={styles.nameAgeRow}>
+                  <Title>{`${profile.displayName}, ${profile.age}`}</Title>
+                  {isVerified && (
+                    <View style={styles.heroVerifiedBadge}>
+                      <CheckIcon size={12} color="#FFFFFF" />
+                    </View>
+                  )}
+                </View>
+                {onOpenDetail && interactive && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Xem chi tiết hồ sơ ${profile.displayName}`}
+                    onPress={onOpenDetail}
+                    style={({ pressed }) => [
+                      styles.immersiveArrowBtn,
+                      {
+                        backgroundColor: semantic.isDark
+                          ? 'rgba(255,255,255,0.14)'
+                          : p.soft,
+                      },
+                      pressed && styles.arrowPressed,
+                    ]}
+                  >
+                    <ArrowUp size={17} weight="bold" color={p.ink} />
+                  </Pressable>
+                )}
+              </View>
+              <View style={[styles.subheadRow, styles.centerRow]}>
+                <Chip label={gender} />
+                <Chip label={goal} />
+                {typeof profile.distanceKm === 'number' && (
+                  <Chip label={`Cách xa ${Math.max(1, Math.round(profile.distanceKm))} km`} />
+                )}
+              </View>
+              {!!profile.bio && (
+                <Text
+                  numberOfLines={2}
+                  style={[styles.noPhotoBio, { color: p.muted }]}
+                >
+                  {profile.bio}
+                </Text>
+              )}
+            </View>
+          </View>
+          {footerOverlay && (
+            <View style={styles.immersiveNoPhotoFooter}>{footerOverlay}</View>
+          )}
+        </View>
+      );
+    }
+
+    return (
+      <View style={[styles.immersiveCard, styles.immersivePhotoBg]}>
+        <Image
+          source={api.mediaSource(activePhoto.url)}
+          accessibilityLabel={`Ảnh hồ sơ ${profile.displayName}`}
+          style={styles.heroPhoto}
+          resizeMode="cover"
+        />
+
+        {photos.length > 1 && (
+          <View style={styles.dotIndicatorRow} pointerEvents="none">
+            {photos.map((item, idx) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.dotPill,
+                  idx === safeIndex
+                    ? styles.dotPillActive
+                    : styles.dotPillInactive,
+                ]}
+              />
+            ))}
+          </View>
+        )}
+
+        {!!topRightAction && interactive && (
+          <View style={styles.immersiveTopRight}>{topRightAction}</View>
+        )}
+
+        {interactive && photos.length > 1 ? (
+          <View style={styles.photoTapLayer}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ảnh trước"
+              style={styles.photoTapSide}
+              onPress={() =>
+                setPhotoIndex(idx => (idx > 0 ? idx - 1 : photos.length - 1))
+              }
+            />
+            {onOpenDetail && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Xem chi tiết hồ sơ ${profile.displayName}`}
+                style={styles.photoTapCenter}
+                onPress={onOpenDetail}
+              />
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ảnh tiếp theo"
+              style={styles.photoTapSide}
+              onPress={() => setPhotoIndex(idx => (idx + 1) % photos.length)}
+            />
+          </View>
+        ) : interactive && onOpenDetail ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Xem chi tiết hồ sơ ${profile.displayName}`}
+            style={styles.photoTapLayer}
+            onPress={onOpenDetail}
+          />
+        ) : null}
+
+        <View pointerEvents="none" style={styles.immersiveScrimWrap}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#0B0C10" stopOpacity="0" />
+                <Stop offset="0.38" stopColor="#0B0C10" stopOpacity="0.42" />
+                <Stop offset="0.72" stopColor="#0B0C10" stopOpacity="0.86" />
+                <Stop offset="1" stopColor="#0B0C10" stopOpacity="0.98" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
+          </Svg>
+        </View>
+
+        {!!previewBadge && (
+          <View style={styles.previewCornerBadge}>
+            <Text style={styles.previewCornerText}>{previewBadge}</Text>
+          </View>
+        )}
+
+        <View
+          pointerEvents={interactive ? 'box-none' : 'none'}
+          style={styles.immersiveBottomWrap}
+        >
+          <View style={styles.immersiveInfo}>
+            {!!statusBadgeText && (
+              <View style={styles.statusWhitePill}>
+                <Text style={styles.statusWhitePillText}>
+                  {statusBadgeText}
+                </Text>
+              </View>
+            )}
+            <View style={styles.immersiveIdentityRow}>
+              <View style={styles.immersiveIdentityLeft}>
+                <View style={styles.immersiveNameLine}>
+                  <Text numberOfLines={1} style={styles.immersiveHeroName}>
+                    {profile.displayName}{' '}
+                    <Text style={styles.immersiveHeroAge}>{profile.age}</Text>
+                  </Text>
+                  {isVerified && (
+                    <View style={styles.heroVerifiedBadge}>
+                      <CheckIcon size={12} color="#FFFFFF" />
+                    </View>
+                  )}
+                </View>
+                <View style={styles.immersiveDistanceRow}>
+                  <MapPin
+                    size={15}
+                    weight="regular"
+                    color="rgba(255,255,255,0.78)"
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={styles.immersiveDistanceText}
+                  >
+                    {distanceLabel}
+                  </Text>
+                </View>
+              </View>
+              {onOpenDetail && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Xem chi tiết hồ sơ ${profile.displayName}`}
+                  onPress={onOpenDetail}
+                  style={({ pressed }) => [
+                    styles.immersiveArrowBtn,
+                    pressed && styles.arrowPressed,
+                  ]}
+                >
+                  <ArrowUp size={17} weight="bold" color="#FFFFFF" />
+                </Pressable>
+              )}
+            </View>
+          </View>
+          {footerOverlay}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <Panel style={styles.cardContainer}>
@@ -670,4 +915,163 @@ const styles = StyleSheet.create({
   sectionWrap: { gap: 8 },
   sectionEyebrow: { fontFamily: fonts.strong, fontSize: 11, letterSpacing: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  immersiveCard: {
+    flex: 1,
+    borderRadius: 24,
+    overflow: 'hidden',
+    borderWidth: 0,
+    position: 'relative',
+  },
+  immersivePhotoBg: {
+    backgroundColor: '#121318',
+  },
+  immersiveTopRight: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    zIndex: 7,
+  },
+  dotIndicatorRow: {
+    position: 'absolute',
+    top: 10,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    zIndex: 6,
+  },
+  dotPill: {
+    height: 4,
+    borderRadius: 2,
+  },
+  dotPillActive: {
+    width: 14,
+    backgroundColor: '#FFFFFF',
+  },
+  dotPillInactive: {
+    width: 6,
+    backgroundColor: 'rgba(255,255,255,0.38)',
+  },
+  immersiveScrimWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '48%',
+    zIndex: 2,
+  },
+  immersiveBottomWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 5,
+  },
+  immersiveInfo: {
+    paddingHorizontal: 18,
+    paddingBottom: 2,
+    gap: 6,
+  },
+  statusWhitePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  statusWhitePillText: {
+    color: '#141519',
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+    includeFontPadding: false,
+  },
+  immersiveIdentityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  immersiveIdentityLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  immersiveNameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  immersiveHeroName: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+    lineHeight: 36,
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
+    flexShrink: 1,
+  },
+  immersiveHeroAge: {
+    fontFamily: fonts.body,
+    fontSize: 27,
+    lineHeight: 34,
+    color: 'rgba(255,255,255,0.92)',
+  },
+  immersiveDistanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  immersiveDistanceText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.82)',
+    flexShrink: 1,
+  },
+  immersiveArrowBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrowPressed: {
+    opacity: 0.72,
+  },
+  immersiveNoPhotoBody: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    gap: 12,
+    paddingBottom: 92,
+  },
+  immersiveNoPhotoInfo: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4,
+  },
+  immersiveNoPhotoIdentityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  centerRow: {
+    justifyContent: 'center',
+  },
+  noPhotoBio: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  immersiveNoPhotoFooter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
 });

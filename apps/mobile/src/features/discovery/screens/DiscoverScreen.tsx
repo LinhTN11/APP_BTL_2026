@@ -1,44 +1,118 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  Lightning,
+  PencilSimple,
+  SlidersHorizontal,
+} from 'phosphor-react-native';
 import {
   Api,
   type ExploreTaxonomyResponse,
   type Match,
+  type Preferences,
 } from '../../../shared/api';
 import { EmptyState } from '../../../shared/brand';
-import { FilterIcon } from '../../../shared/icons';
 import { openLocationSettings } from '../../../shared/services/location';
+import { fonts } from '../../../shared/theme/typography';
 import {
   Button,
-  Choice,
   Feedback,
-  Field,
   Label,
-  Page,
   Palette,
-  Panel,
-  SectionHeader,
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
-import ProfileDetailScreen from '../../profile/screens/ProfileDetailScreen';
-import { DiscoveryFiltersPanel } from '../components/DiscoveryFiltersPanel';
+import { ProfilePreviewModal } from '../../profile/components/ProfilePreviewModal';
+import { SafetyActions } from '../../safety/Safety';
+import { DiscoveryActionDock } from '../components/DiscoveryActionDock';
+import { DiscoveryFilterScreen } from '../components/DiscoveryFilterScreen';
+import {
+  DEFAULT_EXPLORE_TOPICS,
+  DEFAULT_EXPLORE_VIBES,
+  QuickExploreSheet,
+} from '../components/DiscoveryFilterSheets';
 import { IncompleteProfileBanner } from '../components/IncompleteProfileBanner';
-import { LocationStrip } from '../components/LocationStrip';
 import { SwipeDeck } from '../components/SwipeDeck';
 import { getExploreTaxonomy } from '../discoveryApi';
 import { useDiscovery } from '../hooks/useDiscovery';
 
 export { ProfileCard } from '../components/ProfileCard';
 
+function TopTabPill({
+  label,
+  active,
+  editable,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  editable?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const p = React.useContext(Palette);
+  const { isDark } = useSemanticColors();
+  const activeBorder = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(27,29,36,0.24)';
+  const activeBg = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(27,29,36,0.06)';
+  const inactiveFg = isDark ? 'rgba(245,246,250,0.68)' : p.muted;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.topPill,
+        active && {
+          borderWidth: 1,
+          borderColor: activeBorder,
+          backgroundColor: activeBg,
+        },
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.topPillText,
+          { color: active ? p.ink : inactiveFg },
+          active && styles.topPillTextActive,
+        ]}
+      >
+        {label}
+      </Text>
+      {editable && (
+        <PencilSimple
+          size={13}
+          weight="fill"
+          color={active ? p.ink : inactiveFg}
+        />
+      )}
+    </Pressable>
+  );
+}
+
 export default function Discover({
   api,
+  active = true,
   onMatch,
   onEditProfile,
   onOpenPremium,
   onDetailVisibilityChange,
 }: {
   api: Api;
+  active?: boolean;
   onMatch: (match: Match) => void;
   onEditProfile?: () => void;
   onOpenPremium?: () => void;
@@ -46,360 +120,599 @@ export default function Discover({
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
+  const { isDark } = semantic;
   const task = useTask();
-  const [filters, setFilters] = useState(false);
-  const [exploreOpen, setExploreOpen] = useState(false);
-  const [taxonomy, setTaxonomy] = useState<ExploreTaxonomyResponse | null>(null);
-  const [musicDraft, setMusicDraft] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [taxonomy, setTaxonomy] = useState<ExploreTaxonomyResponse | null>(null);
+  const [quickExplore, setQuickExplore] = useState<
+    'topic' | 'vibe' | 'mbti' | 'music' | null
+  >(null);
   const state = useDiscovery({ api, task, onMatch });
 
-  const setDetail = (open: boolean) => {
-    setDetailOpen(open);
-    onDetailVisibilityChange?.(open);
-  };
+  useEffect(() => {
+    if (active) {
+      onDetailVisibilityChange?.(detailOpen || filtersOpen);
+    }
+  }, [active, detailOpen, filtersOpen, onDetailVisibilityChange]);
 
-  React.useEffect(
+  useEffect(
     () => () => {
       onDetailVisibilityChange?.(false);
     },
     [onDetailVisibilityChange],
   );
 
-  if (detailOpen && state.profile) {
+  useEffect(() => {
+    if (!active || !detailOpen) {
+      return;
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setDetailOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [active, detailOpen]);
+
+  const lazyLoadTaxonomy = () => {
+    if (taxonomy) {
+      return;
+    }
+    void getExploreTaxonomy(api)
+      .then(result => setTaxonomy(result))
+      .catch(() => null);
+  };
+
+  const applyExplorePatch = (next: {
+    topic?: string;
+    vibe?: string;
+    mbti?: string;
+    music?: string;
+  }) => {
+    state
+      .applyExploreFilter(
+        next.topic !== undefined ? next.topic : state.topic,
+        next.vibe !== undefined ? next.vibe : state.vibe,
+        next.mbti !== undefined ? next.mbti : state.mbti,
+        next.music !== undefined ? next.music : state.music,
+      )
+      .catch(() => {});
+  };
+
+  const openFilters = () => {
+    if (task.busy || !state.appliedPreferences) {
+      return;
+    }
+    lazyLoadTaxonomy();
+    setFiltersOpen(true);
+  };
+
+  const autoSavePreferences = (next?: Preferences) => {
+    void task.run(async () => {
+      await state.savePreferences(next);
+    });
+  };
+
+  if (filtersOpen && state.appliedPreferences) {
     return (
-      <ProfileDetailScreen
-        api={api}
-        initialProfile={state.profile}
-        ownProfileComplete={state.ownProfileComplete}
+      <DiscoveryFilterScreen
+        preferences={state.preferences}
+        appliedPreferences={state.appliedPreferences}
+        locationStatus={state.locationStatus}
+        radiusReason={state.loaded && !task.error ? state.radiusReason : undefined}
         entitlement={state.entitlement}
-        onBack={() => setDetail(false)}
-        onSwipe={state.swipe}
-        onSuperLike={state.superLike}
+        topics={taxonomy?.topics ?? DEFAULT_EXPLORE_TOPICS}
+        vibes={taxonomy?.vibes ?? DEFAULT_EXPLORE_VIBES}
+        topic={state.topic}
+        vibe={state.vibe}
+        mbti={state.mbti}
+        music={state.music}
+        draftDiffers={state.draftDiffers}
+        task={task}
+        onClose={() => setFiltersOpen(false)}
+        onToggleGender={state.toggleGender}
+        onSetGenders={state.setGenders}
+        onChangeNumber={state.changePreferenceNumber}
+        onChangeAdvanced={state.changeAdvancedFilter}
+        onAutoSave={autoSavePreferences}
+        onApplyExplore={applyExplorePatch}
+        onUpdateLocation={() => {
+          void state.updateLocation();
+        }}
+        onOpenSettings={() => {
+          void task.run(openLocationSettings);
+        }}
         onOpenPremium={() => {
-          setDetail(false);
+          setFiltersOpen(false);
           onOpenPremium?.();
         }}
-        onEnded={() => {
-          state.removeProfile(state.profile.userId);
-          setDetail(false);
+        onRefresh={() => {
+          void task.run(state.refresh);
         }}
       />
     );
   }
 
+  const availableTopics = taxonomy?.topics?.length
+    ? taxonomy.topics
+    : DEFAULT_EXPLORE_TOPICS;
+  const availableVibes = taxonomy?.vibes?.length
+    ? taxonomy.vibes
+    : DEFAULT_EXPLORE_VIBES;
+  const barTopics = availableTopics.filter(t => t.id !== 'music');
+  const isForYouActive =
+    !state.topic && !state.vibe && !state.mbti && !state.music;
+  const activeVibeLabel = state.vibe
+    ? availableVibes.find(v => v.id === state.vibe)?.label ?? 'Theo Vibe'
+    : 'Theo Vibe';
+  const showFeedback = task.busy || !!task.error || !!task.notice;
+  const rootBg = isDark ? '#0B0C0F' : p.bg;
+
   return (
-    <Page>
-      <View style={styles.topHeader}>
-        <SectionHeader
-          title="Khám phá"
-          subtitle={
-            state.appliedPreferences
-              ? `${state.appliedPreferences.minAge}–${state.appliedPreferences.maxAge} tuổi · ${state.appliedPreferences.radiusKm} km`
-              : 'Tìm người cùng nhịp'
-          }
-        />
+    <View style={[styles.root, { backgroundColor: rootBg }]}>
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Bộ lọc cơ bản"
+          accessibilityState={{
+            disabled: task.busy || !state.appliedPreferences,
+          }}
+          disabled={task.busy || !state.appliedPreferences}
+          hitSlop={6}
+          onPress={openFilters}
+          style={({ pressed }) => [
+            styles.iconBtn,
+            (task.busy || !state.appliedPreferences) && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <SlidersHorizontal size={23} weight="bold" color={p.ink} />
+          {state.draftDiffers && (
+            <View
+              style={[styles.draftDot, { backgroundColor: semantic.warning }]}
+            />
+          )}
+        </Pressable>
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.headerActionRow}
+          contentContainerStyle={styles.topTabsContent}
+          style={styles.topTabsScroll}
         >
-          <Button
-            compact
-            pill
-            secondary={filters}
-            icon={<FilterIcon size={15} color={filters ? p.accent : p.ink} />}
-            label="Bộ lọc cơ bản"
-            disabled={task.busy || !state.appliedPreferences}
-            onPress={() => {
-              if (task.busy || !state.appliedPreferences) {
-                return;
-              }
-              setFilters(value => !value);
-            }}
-          />
-          <Button
-            compact
-            pill
-            secondary={
-              exploreOpen ||
-              !!state.topic ||
-              !!state.vibe ||
-              !!state.mbti ||
-              !!state.music
-            }
-            label="Chủ đề, MBTI & Nhạc"
+          <TopTabPill
+            label="Dành Cho Bạn"
+            active={isForYouActive}
             disabled={task.busy}
             onPress={() => {
-              const next = !exploreOpen;
-              setExploreOpen(next);
-              if (next && !taxonomy) {
-                void task.run(async () => {
-                  setTaxonomy(await getExploreTaxonomy(api));
+              if (!isForYouActive) {
+                applyExplorePatch({
+                  topic: '',
+                  vibe: '',
+                  mbti: '',
+                  music: '',
                 });
               }
             }}
           />
-          {onOpenPremium && (
-            <Button
-              compact
-              pill
-              secondary
-              label={
-                state.entitlement?.plan === 'gold'
-                  ? 'Gặp Gold · Picks'
-                  : state.entitlement?.plan === 'plus'
-                    ? 'Gặp Plus'
-                    : 'Plus / Gold'
-              }
-              onPress={onOpenPremium}
-            />
-          )}
-          <Button
-            compact
-            pill
-            label="Tải lại khám phá"
+          <TopTabPill
+            label={activeVibeLabel}
+            active={!!state.vibe}
+            editable={!!state.vibe}
             disabled={task.busy}
-            onPress={() => task.run(state.refresh)}
+            onPress={() => {
+              lazyLoadTaxonomy();
+              setQuickExplore('vibe');
+            }}
           />
+          <TopTabPill
+            label={state.mbti ? state.mbti : 'MBTI'}
+            active={!!state.mbti}
+            editable={!!state.mbti}
+            disabled={task.busy}
+            onPress={() => setQuickExplore('mbti')}
+          />
+          <TopTabPill
+            label={state.music ? state.music : 'Âm Nhạc'}
+            active={!!state.music}
+            editable={!!state.music}
+            disabled={task.busy}
+            onPress={() => setQuickExplore('music')}
+          />
+          {barTopics.map(item => (
+            <TopTabPill
+              key={item.id}
+              label={item.label}
+              active={state.topic === item.id}
+              disabled={task.busy}
+              onPress={() =>
+                applyExplorePatch({
+                  topic: state.topic === item.id ? '' : item.id,
+                })
+              }
+            />
+          ))}
         </ScrollView>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Boost & Gặp Plus"
+          hitSlop={6}
+          onPress={() => onOpenPremium?.()}
+          style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+        >
+          <Lightning size={22} weight="fill" color="#E879F9" />
+        </Pressable>
       </View>
 
-      <Feedback task={task} />
-
-      <LocationStrip
-        appliedPreferences={state.appliedPreferences}
-        locationStatus={state.locationStatus}
-        busy={task.busy}
-        onUpdateLocation={state.updateLocation}
-        onOpenSettings={() => task.run(openLocationSettings)}
-      />
-
-      {state.draftDiffers && (
-        <View
-          style={[
-            styles.alertNotice,
-            {
-              backgroundColor: semantic.warningSoft,
-              borderColor: semantic.warning,
-            },
-          ]}
-        >
-          <Label>
-            Bản nháp bộ lọc chưa áp dụng. Khám phá vẫn dùng bộ lọc đã lưu trên
-            máy chủ.
-          </Label>
+      {(showFeedback || state.draftDiffers || !state.ownProfileComplete) && (
+        <View style={styles.noticesWrap}>
+          {showFeedback && <Feedback task={task} />}
+          {!!task.error && (state.profile || state.cursor) && (
+            <View style={styles.retryRow}>
+              <Button
+                compact
+                pill
+                label="Tải lại khám phá"
+                disabled={task.busy}
+                onPress={() => task.run(state.refresh)}
+              />
+            </View>
+          )}
+          {state.draftDiffers && (
+            <View
+              style={[
+                styles.alertNotice,
+                {
+                  backgroundColor: semantic.warningSoft,
+                  borderColor: semantic.warning,
+                },
+              ]}
+            >
+              <Label>
+                Bản nháp bộ lọc chưa áp dụng. Khám phá vẫn dùng bộ lọc đã lưu
+                trên máy chủ.
+              </Label>
+            </View>
+          )}
+          {!state.ownProfileComplete && (
+            <IncompleteProfileBanner
+              missingRequirements={state.missingRequirements}
+              busy={task.busy}
+              onEditProfile={onEditProfile}
+            />
+          )}
         </View>
       )}
 
-      {!state.appliedPreferences && !task.busy && (
-        <Label muted>
-          Tải lại khám phá để lấy bộ lọc đã lưu trước khi chỉnh sửa.
-        </Label>
-      )}
-
-      {filters && state.appliedPreferences && (
-        <DiscoveryFiltersPanel
-          preferences={state.preferences}
-          entitlement={state.entitlement}
-          busy={task.busy}
-          onToggleGender={state.toggleGender}
-          onChangeNumber={state.changePreferenceNumber}
-          onChangeAdvanced={state.changeAdvancedFilter}
-          onOpenPremium={onOpenPremium}
-          onSave={() =>
-            task.run(async () => {
-              if (await state.savePreferences()) {
-                setFilters(false);
-              }
-            })
-          }
-        />
-      )}
-
-      {exploreOpen && taxonomy && (
-        <Panel style={styles.explorePanel}>
-          <Choice
-            label="Khám phá theo chủ đề"
-            value={state.topic}
-            disabled={task.busy}
-            options={[
-              ['', 'Tất cả'],
-              ...taxonomy.topics.map(t => [t.id, t.label] as [string, string]),
-            ]}
-            onChange={nextTopic => {
-              state
-                .applyExploreFilter(
-                  nextTopic,
-                  state.vibe,
-                  state.mbti,
-                  state.music,
-                )
-                .catch(() => {});
-            }}
+      <View style={styles.stage}>
+        {state.profile ? (
+          <SwipeDeck
+            api={api}
+            profile={state.profile}
+            nextProfile={state.profiles[1]}
+            task={task}
+            ownProfileComplete={state.ownProfileComplete}
+            entitlement={state.entitlement}
+            onSwipe={state.swipe}
+            onSuperLike={state.superLike}
+            onRewind={
+              state.entitlement && state.entitlement.plan !== 'free'
+                ? state.rewind
+                : undefined
+            }
+            onOpenPremium={onOpenPremium}
+            onOpenProfile={() => setDetailOpen(true)}
+            onEnded={targetId =>
+              state.removeProfile(targetId ?? state.profile.userId)
+            }
           />
-          <Choice
-            label="Tìm theo Vibe"
-            value={state.vibe}
-            disabled={task.busy}
-            options={[
-              ['', 'Tất cả'],
-              ...taxonomy.vibes.map(v => [v.id, v.label] as [string, string]),
-            ]}
-            onChange={nextVibe => {
-              state
-                .applyExploreFilter(
-                  state.topic,
-                  nextVibe,
-                  state.mbti,
-                  state.music,
-                )
-                .catch(() => {});
-            }}
-          />
-          <Choice
-            label="Lọc theo MBTI"
-            value={state.mbti}
-            disabled={task.busy}
-            options={[
-              ['', 'Tất cả'],
-              ['INFP', 'INFP'],
-              ['ENFP', 'ENFP'],
-              ['INFJ', 'INFJ'],
-              ['ENFJ', 'ENFJ'],
-              ['INTJ', 'INTJ'],
-              ['ENTP', 'ENTP'],
-              ['ISFJ', 'ISFJ'],
-              ['ESFP', 'ESFP'],
-            ]}
-            onChange={nextMbti => {
-              state
-                .applyExploreFilter(
-                  state.topic,
-                  state.vibe,
-                  nextMbti,
-                  state.music,
-                )
-                .catch(() => {});
-            }}
-          />
-          <Field
-            label="Tìm theo gu âm nhạc (nghệ sĩ / thể loại)"
-            value={musicDraft}
-            editable={!task.busy}
-            onChangeText={setMusicDraft}
-          />
-          <View style={styles.exploreActionRow}>
+        ) : !state.profiles.length && state.cursor ? (
+          <View style={styles.centeredState}>
+            <Label muted>
+              Còn trang khám phá để kiểm tra. Tải trang kế tiếp để tiếp tục.
+            </Label>
             <Button
-              compact
               pill
               primary
-              label="Áp dụng lọc nhạc"
+              label="Trang khám phá kế tiếp"
               disabled={task.busy}
-              onPress={() => {
-                state
-                  .applyExploreFilter(
-                    state.topic,
-                    state.vibe,
-                    state.mbti,
-                    musicDraft.trim(),
-                  )
-                  .catch(() => {});
-              }}
+              onPress={() => task.run(() => state.load(state.cursor ?? undefined))}
             />
-            {(state.topic || state.vibe || state.mbti || state.music) && (
+          </View>
+        ) : state.loaded ||
+          !!state.appliedPreferences ||
+          !!state.locationStatus ? (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.emptyScroll}
+          >
+            {state.loaded && !state.cursor && !task.busy && !task.error && (
+              <EmptyState
+                title="Chưa có hồ sơ phù hợp với bộ lọc hiện tại"
+                detail={
+                  state.emptyReason ??
+                  (state.locationStatus?.hasLocation
+                    ? `Bán kính đã áp dụng: ${state.appliedPreferences?.radiusKm} km quanh vị trí đã lưu. Bạn có thể cập nhật GPS hoặc thay đổi bộ lọc rồi thử lại.`
+                    : 'Bạn chưa lưu vị trí riêng để lọc theo bán kính. Có thể cập nhật GPS và đồng ý lưu hoặc kiểm tra bộ lọc hiện tại.')
+                }
+              />
+            )}
+            <View style={styles.emptyMeta}>
+              {state.appliedPreferences && (
+                <Text style={[styles.emptyMetaText, { color: p.muted }]}>
+                  {`Bán kính đã lưu: ${state.appliedPreferences.radiusKm} km`}
+                  {state.locationStatus
+                    ? state.locationStatus.hasLocation
+                      ? state.locationStatus.updatedAt
+                        ? ` · ${new Date(state.locationStatus.updatedAt).toLocaleString('vi-VN')}`
+                        : ' · Đã lưu vị trí riêng'
+                      : ' · Chưa áp dụng bán kính vì bạn chưa lưu vị trí riêng.'
+                    : ''}
+                </Text>
+              )}
+              {state.loaded && !task.error && !!state.radiusReason && (
+                <Text style={[styles.emptyMetaText, { color: p.muted }]}>
+                  {state.radiusReason}
+                </Text>
+              )}
+              {!state.appliedPreferences && !task.busy && (
+                <Text style={[styles.emptyMetaText, { color: p.muted }]}>
+                  Tải lại khám phá để lấy bộ lọc đã lưu trước khi chỉnh sửa.
+                </Text>
+              )}
+            </View>
+            <View style={styles.emptyActions}>
+              {state.appliedPreferences && (
+                <Button
+                  pill
+                  primary
+                  label="Tiêu chí của tôi"
+                  disabled={task.busy}
+                  onPress={openFilters}
+                />
+              )}
+              <Button
+                compact
+                pill
+                label="Cập nhật vị trí"
+                disabled={task.busy}
+                onPress={() => {
+                  void state.updateLocation();
+                }}
+              />
               <Button
                 compact
                 pill
                 secondary
-                label="Xóa tất cả bộ lọc"
-                onPress={() => {
-                  setMusicDraft('');
-                  state.applyExploreFilter('', '', '', '').catch(() => {});
+                label="Tải lại khám phá"
+                disabled={task.busy}
+                onPress={() => task.run(state.refresh)}
+              />
+              {onEditProfile && (
+                <Button
+                  compact
+                  pill
+                  ghost
+                  label="Xem hồ sơ của tôi"
+                  onPress={onEditProfile}
+                />
+              )}
+            </View>
+          </ScrollView>
+        ) : task.error ? (
+          <View style={styles.centeredState}>
+            <Label muted>
+              Tải lại khám phá để lấy bộ lọc đã lưu trước khi chỉnh sửa.
+            </Label>
+            <Button
+              compact
+              pill
+              label="Tải lại khám phá"
+              disabled={task.busy}
+              onPress={() => task.run(state.refresh)}
+            />
+          </View>
+        ) : null}
+      </View>
+
+      <QuickExploreSheet
+        activeKind={quickExplore}
+        topics={availableTopics}
+        vibes={availableVibes}
+        topic={state.topic}
+        vibe={state.vibe}
+        mbti={state.mbti}
+        music={state.music}
+        busy={task.busy}
+        onClose={() => setQuickExplore(null)}
+        onApply={applyExplorePatch}
+      />
+
+      <ProfilePreviewModal
+        visible={detailOpen && Boolean(state.profile)}
+        api={api}
+        profile={state.profile ?? null}
+        initialExpanded
+        headerTitle={state.profile?.displayName || 'Hồ sơ'}
+        onClose={() => setDetailOpen(false)}
+        footerExtra={
+          state.profile ? (
+            <View style={styles.previewFooterStack}>
+              <DiscoveryActionDock
+                disabled={task.busy}
+                swipeDisabled={task.busy || !state.ownProfileComplete}
+                likeDisabled={
+                  task.busy ||
+                  !state.ownProfileComplete ||
+                  !!state.profile.likeGate
+                }
+                canRewind={
+                  !!(state.entitlement && state.entitlement.plan !== 'free')
+                }
+                superLikesRemaining={state.entitlement?.superLikesRemaining}
+                superLikeQuota={
+                  state.entitlement?.features?.superLikeDailyQuota
+                }
+                surfaceMode={isDark ? 'dark' : 'light'}
+                onRewind={() => {
+                  if (state.entitlement && state.entitlement.plan !== 'free') {
+                    setDetailOpen(false);
+                    void state.rewind();
+                  } else {
+                    setDetailOpen(false);
+                    onOpenPremium?.();
+                  }
+                }}
+                onPass={() => {
+                  setDetailOpen(false);
+                  void state.swipe('pass');
+                }}
+                onSuperLike={() => {
+                  if (
+                    (state.entitlement?.features?.superLikeDailyQuota ?? 0) <= 0
+                  ) {
+                    setDetailOpen(false);
+                    onOpenPremium?.();
+                    return;
+                  }
+                  setDetailOpen(false);
+                  void state.superLike();
+                }}
+                onLike={() => {
+                  setDetailOpen(false);
+                  void state.swipe('like');
+                }}
+                onBoost={() => {
+                  setDetailOpen(false);
+                  onOpenPremium?.();
                 }}
               />
-            )}
-          </View>
-        </Panel>
-      )}
-
-      {!state.ownProfileComplete && (
-        <IncompleteProfileBanner
-          missingRequirements={state.missingRequirements}
-          busy={task.busy}
-          onEditProfile={onEditProfile}
-        />
-      )}
-
-      {state.profile ? (
-        <SwipeDeck
-          api={api}
-          profile={state.profile}
-          nextProfile={state.profiles[1]}
-          task={task}
-          ownProfileComplete={state.ownProfileComplete}
-          entitlement={state.entitlement}
-          onSwipe={state.swipe}
-          onSuperLike={state.superLike}
-          onRewind={
-            state.entitlement && state.entitlement.plan !== 'free'
-              ? state.rewind
-              : undefined
-          }
-          onOpenPremium={onOpenPremium}
-          onOpenProfile={() => setDetail(true)}
-          onEnded={() => state.removeProfile(state.profile.userId)}
-        />
-      ) : (
-        state.loaded &&
-        !state.cursor &&
-        !task.busy &&
-        !task.error && (
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              title="Chưa có hồ sơ phù hợp với bộ lọc hiện tại"
-              detail={
-                state.emptyReason ??
-                (state.locationStatus?.hasLocation
-                  ? `Bán kính đã áp dụng: ${state.appliedPreferences?.radiusKm} km quanh vị trí đã lưu. Bạn có thể cập nhật GPS hoặc thay đổi bộ lọc rồi thử lại.`
-                  : 'Bạn chưa lưu vị trí riêng để lọc theo bán kính. Có thể cập nhật GPS và đồng ý lưu hoặc kiểm tra bộ lọc hiện tại.')
-              }
-            />
-            {onEditProfile && (
-              <Button
-                pill
-                label="Xem hồ sơ của tôi"
-                onPress={onEditProfile}
+              <SafetyActions
+                api={api}
+                task={task}
+                targetId={state.profile.userId}
+                targetName={state.profile.displayName}
+                onEnded={() => {
+                  state.removeProfile(state.profile.userId);
+                  setDetailOpen(false);
+                }}
               />
-            )}
-          </View>
-        )
-      )}
-
-      {state.loaded && !task.error && <Label muted>{state.radiusReason}</Label>}
-      {!state.profiles.length && state.cursor && (
-        <View style={styles.paginationWrap}>
-          <Label muted>
-            Còn trang khám phá để kiểm tra. Tải trang kế tiếp để tiếp tục.
-          </Label>
-          <Button
-            pill
-            label="Trang khám phá kế tiếp"
-            disabled={task.busy}
-            onPress={() => task.run(() => state.load(state.cursor ?? undefined))}
-          />
-        </View>
-      )}
-    </Page>
+            </View>
+          ) : undefined
+        }
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  topHeader: { gap: 8 },
-  headerActionRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
-  alertNotice: { padding: 12, borderRadius: 14, borderWidth: 1 },
-  explorePanel: { padding: 16, borderRadius: 20, gap: 10 },
-  exploreActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  emptyWrap: { gap: 14, alignItems: 'center' },
-  paginationWrap: { gap: 8 },
+  root: {
+    flex: 1,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  draftDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  topTabsScroll: {
+    flex: 1,
+  },
+  topTabsContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 2,
+  },
+  topPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    minHeight: 34,
+  },
+  topPillText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    includeFontPadding: false,
+  },
+  topPillTextActive: {
+    fontFamily: fonts.strong,
+  },
+  noticesWrap: {
+    paddingHorizontal: 12,
+    paddingBottom: 6,
+    gap: 6,
+  },
+  retryRow: {
+    alignSelf: 'flex-start',
+  },
+  alertNotice: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  stage: {
+    flex: 1,
+  },
+  centeredState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 96,
+    gap: 12,
+  },
+  emptyScroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 112,
+    gap: 14,
+  },
+  emptyMeta: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  emptyMetaText: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+  },
+  emptyActions: {
+    gap: 8,
+    alignItems: 'stretch',
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+  previewFooterStack: {
+    gap: 10,
+  },
 });

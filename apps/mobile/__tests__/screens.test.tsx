@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, AppState, Text, TextInput, type AppStateStatus } from 'react-native';
+import { AppState, Text, TextInput, type AppStateStatus } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { Api, ApiError, type Profile, type Message } from '../src/shared/api';
 import { Button, Field } from '../src/shared/ui';
@@ -309,19 +309,18 @@ test('discovery serializes block with swipe and removes the captured target only
     }
     throw new Error(path);
   });
-  const alert = jest.spyOn(Alert, 'alert');
   await act(async () => {
     tree = renderer.create(
       <Discover api={{ request } as unknown as Api} onMatch={jest.fn()} />,
     );
   });
-  act(() => button('Chặn người này').props.onPress());
-  const confirm = alert.mock.calls[0][2]![1].onPress!;
-  act(() => confirm());
-  expect(button('Thích').props.disabled).toBe(true);
+  act(() => pressable('Tùy chọn an toàn').props.onPress());
+  act(() => pressable('Chặn người này').props.onPress());
+  act(() => pressable('Chặn ngay').props.onPress());
+  expect(pressable('Thích').props.disabled).toBe(true);
   // A queued native press must also respect the shared synchronous request lock.
   await act(async () => {
-    await button('Thích').props.onPress();
+    await pressable('Thích').props.onPress();
   });
   expect(
     request.mock.calls.filter(([path]) => path === '/v1/swipes'),
@@ -333,7 +332,7 @@ test('discovery serializes block with swipe and removes the captured target only
     targetUserId: 'B',
   });
   await act(async () => {
-    await button('Thích').props.onPress();
+    await pressable('Thích').props.onPress();
   });
   expect(request).toHaveBeenCalledWith('/v1/swipes', 'POST', {
     targetUserId: 'C',
@@ -354,22 +353,22 @@ test('an old block confirmation cannot remove the next discovery profile', async
     }
     return { data: { match: null } };
   });
-  const alert = jest.spyOn(Alert, 'alert');
   await act(async () => {
     tree = renderer.create(
       <Discover api={{ request } as unknown as Api} onMatch={jest.fn()} />,
     );
   });
-  act(() => button('Chặn người này').props.onPress());
-  const confirm = alert.mock.calls[0][2]![1].onPress!;
+  act(() => pressable('Tùy chọn an toàn').props.onPress());
+  act(() => pressable('Chặn người này').props.onPress());
+  const confirm = pressable('Chặn ngay').props.onPress!;
   await act(async () => {
-    await button('Bỏ qua').props.onPress();
+    await pressable('Bỏ qua').props.onPress();
   });
   await act(async () => {
     confirm();
   });
   await act(async () => {
-    await button('Thích').props.onPress();
+    await pressable('Thích').props.onPress();
   });
   expect(request).toHaveBeenLastCalledWith('/v1/swipes', 'POST', {
     targetUserId: 'C',
@@ -547,8 +546,8 @@ test('discovery warns incomplete own profile from meta and disables swipes until
   expect(text()).toContain('Thêm ít nhất một ảnh hồ sơ');
   expect(text()).not.toContain('Lưu tên hiển thị');
   expect(text()).not.toContain('Lưu ngày sinh hợp lệ');
-  expect(button('Thích').props.disabled).toBe(true);
-  expect(button('Bỏ qua').props.disabled).toBe(true);
+  expect(pressable('Thích').props.disabled).toBe(true);
+  expect(pressable('Bỏ qua').props.disabled).toBe(true);
   act(() => {
     button('Hoàn thiện hồ sơ của tôi').props.onPress();
   });
@@ -588,10 +587,10 @@ test('swipe PROFILE_INCOMPLETE keeps current candidate and opens completion guid
       />,
     );
   });
-  expect(button('Thích').props.disabled).toBe(false);
-  expect(button('Bỏ qua').props.disabled).toBe(false);
+  expect(pressable('Thích').props.disabled).toBe(false);
+  expect(pressable('Bỏ qua').props.disabled).toBe(false);
   await act(async () => {
-    await button('Thích').props.onPress();
+    await pressable('Thích').props.onPress();
   });
   const text = () =>
     tree.root.findAllByType(Text).map(node => String(node.props.children)).join(' ');
@@ -599,8 +598,8 @@ test('swipe PROFILE_INCOMPLETE keeps current candidate and opens completion guid
   expect(text()).toContain('Hồ sơ của bạn chưa hoàn thiện nên chưa thể Thích hoặc Bỏ qua:');
   expect(text()).toContain('B, 26');
   expect(button('Hoàn thiện hồ sơ của tôi')).toBeDefined();
-  expect(button('Thích').props.disabled).toBe(true);
-  expect(button('Bỏ qua').props.disabled).toBe(true);
+  expect(pressable('Thích').props.disabled).toBe(true);
+  expect(pressable('Bỏ qua').props.disabled).toBe(true);
 });
 
 test('swipe PROFILE_UNAVAILABLE removes unmatchable candidate and displays next candidate', async () => {
@@ -638,7 +637,7 @@ test('swipe PROFILE_UNAVAILABLE removes unmatchable candidate and displays next 
     tree.root.findAllByType(Text).map(node => String(node.props.children)).join(' ');
   expect(text()).toContain('B, 26');
   await act(async () => {
-    await button('Thích').props.onPress();
+    await pressable('Thích').props.onPress();
   });
   expect(text()).toContain('Hồ sơ đối phương hiện không khả dụng hoặc chưa đầy đủ');
   expect(text()).not.toContain('B, 26');

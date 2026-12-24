@@ -64,6 +64,8 @@ export function useDiscovery({
   const [music, setMusic] = useState<string>('');
   const epoch = useRef(0);
   const filtersDirty = useRef(false);
+  const preferencesRef = useRef<Preferences>(preferences);
+  preferencesRef.current = preferences;
 
   const load = useCallback(
     async (
@@ -121,6 +123,7 @@ export function useDiscovery({
         setEntitlement(nextEntitlement);
       }
       if (!filtersDirty.current) {
+        preferencesRef.current = result.data;
         setPreferences(result.data);
       }
       await load();
@@ -209,12 +212,6 @@ export function useDiscovery({
           setProfiles(value => value.filter(item => item.userId !== targetId));
           if (result.data.match) {
             onMatch(result.data.match);
-          } else {
-            task.setNotice(
-              action === 'like'
-                ? 'Đã ghi lượt thích. Chỉ ghép đôi khi người kia cũng thích bạn.'
-                : 'Đã bỏ qua hồ sơ.',
-            );
           }
         } catch (error) {
           if (requestEpoch === epoch.current && error instanceof ApiError) {
@@ -317,66 +314,89 @@ export function useDiscovery({
     [load, mbti, music, task],
   );
 
-  const toggleGender = (value: string) => {
+  const toggleGender = (value: string): Preferences => {
     filtersDirty.current = true;
-    setPreferences(previous => ({
+    const previous = preferencesRef.current;
+    const next: Preferences = {
       ...previous,
       genders: previous.genders.includes(value)
         ? previous.genders.filter(item => item !== value)
         : [...previous.genders, value],
-    }));
+    };
+    preferencesRef.current = next;
+    setPreferences(next);
+    return next;
+  };
+
+  const setGenders = (genders: string[]): Preferences => {
+    filtersDirty.current = true;
+    const next: Preferences = { ...preferencesRef.current, genders };
+    preferencesRef.current = next;
+    setPreferences(next);
+    return next;
   };
 
   const changePreferenceNumber = (
     key: 'minAge' | 'maxAge' | 'radiusKm',
     value: number,
-  ) => {
+  ): Preferences => {
     filtersDirty.current = true;
-    setPreferences(previous => ({ ...previous, [key]: value }));
+    const next: Preferences = { ...preferencesRef.current, [key]: value };
+    preferencesRef.current = next;
+    setPreferences(next);
+    return next;
   };
 
   const changeAdvancedFilter = (
     patch: NonNullable<Preferences['advancedFilters']>,
-  ) => {
+  ): Preferences => {
     filtersDirty.current = true;
-    setPreferences(previous => ({
+    const previous = preferencesRef.current;
+    const next: Preferences = {
       ...previous,
       advancedFilters: {
         ...previous.advancedFilters,
         ...patch,
       },
-    }));
+    };
+    preferencesRef.current = next;
+    setPreferences(next);
+    return next;
   };
 
-  const savePreferences = async (): Promise<boolean> => {
+  const savePreferences = async (override?: Preferences): Promise<boolean> => {
     if (!appliedPreferences) {
       return false;
     }
+    const target = override ?? preferencesRef.current;
+    if (!target.genders.length || target.minAge > target.maxAge) {
+      return false;
+    }
     const requestEpoch = epoch.current;
-    const cleanedAdvanced = preferences.advancedFilters
+    const cleanedAdvanced = target.advancedFilters
       ? {
-          datingGoal: preferences.advancedFilters.datingGoal || null,
-          children: preferences.advancedFilters.children || null,
+          datingGoal: target.advancedFilters.datingGoal || null,
+          children: target.advancedFilters.children || null,
           minHeightCm:
-            typeof preferences.advancedFilters.minHeightCm === 'number' &&
-            Number.isFinite(preferences.advancedFilters.minHeightCm) &&
-            preferences.advancedFilters.minHeightCm > 0
-              ? Math.round(preferences.advancedFilters.minHeightCm)
+            typeof target.advancedFilters.minHeightCm === 'number' &&
+            Number.isFinite(target.advancedFilters.minHeightCm) &&
+            target.advancedFilters.minHeightCm > 0
+              ? Math.round(target.advancedFilters.minHeightCm)
               : null,
           maxHeightCm:
-            typeof preferences.advancedFilters.maxHeightCm === 'number' &&
-            Number.isFinite(preferences.advancedFilters.maxHeightCm) &&
-            preferences.advancedFilters.maxHeightCm > 0
-              ? Math.round(preferences.advancedFilters.maxHeightCm)
+            typeof target.advancedFilters.maxHeightCm === 'number' &&
+            Number.isFinite(target.advancedFilters.maxHeightCm) &&
+            target.advancedFilters.maxHeightCm > 0
+              ? Math.round(target.advancedFilters.maxHeightCm)
               : null,
-          education: preferences.advancedFilters.education?.trim() || null,
-          religion: preferences.advancedFilters.religion?.trim() || null,
-          hometown: preferences.advancedFilters.hometown?.trim() || null,
+          education: target.advancedFilters.education?.trim() || null,
+          religion: target.advancedFilters.religion?.trim() || null,
+          hometown: target.advancedFilters.hometown?.trim() || null,
         }
       : undefined;
     const saved = (
       await updatePreferences(api, {
-        ...preferences,
+        ...target,
         ...(entitlement?.features?.advancedFilters && cleanedAdvanced
           ? { advancedFilters: cleanedAdvanced }
           : {}),
@@ -385,6 +405,7 @@ export function useDiscovery({
     if (requestEpoch !== epoch.current) {
       return false;
     }
+    preferencesRef.current = saved;
     setPreferences(saved);
     setAppliedPreferences(saved);
     filtersDirty.current = false;
@@ -443,6 +464,7 @@ export function useDiscovery({
     rewind,
     applyExploreFilter,
     toggleGender,
+    setGenders,
     changePreferenceNumber,
     changeAdvancedFilter,
     savePreferences,

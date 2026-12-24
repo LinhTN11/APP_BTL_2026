@@ -54,6 +54,12 @@ function server() {
   };
 }
 const button = (label: string) => tree.root.findAllByType(Button).find(node => node.props.label === label)!;
+const pressByLabel = (label: string) =>
+  tree.root.findAll(
+    node =>
+      node.props?.accessibilityLabel === label &&
+      typeof node.props?.onPress === 'function',
+  )[0];
 const text = () => tree.root.findAllByType(Text).map(node => String(node.props.children)).join(' ');
 const writes = (request: jest.Mock) => request.mock.calls.filter(call => call[1] === 'PUT');
 async function mount(api: Api) {
@@ -116,15 +122,16 @@ test('initial location read failure cannot expose or save hardcoded filter defau
   backend.setRadius(1000);
   backend.setFail('/v1/me/location');
   await mount(backend.api);
-  expect(button('Bộ lọc cơ bản').props.disabled).toBe(true);
-  act(() => button('Bộ lọc cơ bản').props.onPress());
+  expect(pressByLabel('Bộ lọc cơ bản').props.disabled).toBe(true);
+  act(() => pressByLabel('Bộ lọc cơ bản').props.onPress());
   expect(tree.root.findAllByType(Field)).toHaveLength(0);
   expect(tree.root.findAllByType(Button).some(node => node.props.label === 'Lưu bộ lọc')).toBe(false);
   expect(backend.request.mock.calls.some(call => call[1] === 'PATCH')).toBe(false);
   backend.setFail('');
   await act(async () => { await button('Tải lại khám phá').props.onPress(); });
-  expect(button('Bộ lọc cơ bản').props.disabled).toBe(false);
-  act(() => button('Bộ lọc cơ bản').props.onPress());
+  expect(pressByLabel('Bộ lọc cơ bản').props.disabled).toBe(false);
+  act(() => pressByLabel('Bộ lọc cơ bản').props.onPress());
+  act(() => pressByLabel('Khoảng cách tối đa').props.onPress());
   expect(tree.root.findAllByType(Field).find(node => node.props.label === 'Bán kính km')!.props.value).toBe('1000');
   expect(text()).toContain('Bán kính đã lưu: 1000 km');
   expect(backend.request.mock.calls.some(call => call[1] === 'PATCH')).toBe(false);
@@ -133,7 +140,8 @@ test('initial location read failure cannot expose or save hardcoded filter defau
 test('reload reads saved preferences and location before the deck and preserves labelled dirty draft', async () => {
   const backend = server();
   await mount(backend.api);
-  act(() => button('Bộ lọc cơ bản').props.onPress());
+  act(() => pressByLabel('Bộ lọc cơ bản').props.onPress());
+  act(() => pressByLabel('Khoảng cách tối đa').props.onPress());
   act(() => tree.root.findAllByType(Field).find(node => node.props.label === 'Bán kính km')!.props.onChangeText('80'));
   backend.setRadius(40);
   backend.request.mockClear();
@@ -315,12 +323,6 @@ test('profile GPS consent preserves unsaved form and notifies parent only after 
     throw new Error(path);
   });
   jest.mocked(currentLocation).mockResolvedValue(gps);
-  const pressByLabel = (label: string) =>
-    tree.root.find(
-      node =>
-        node.props?.accessibilityLabel === label &&
-        typeof node.props?.onPress === 'function',
-    );
   await act(async () => { tree = renderer.create(<MyProfile api={{ request } as unknown as Api} onSaved={saved} onDirty={jest.fn()} />); });
   await act(async () => { pressByLabel('Khác · 26').props.onPress(); });
   act(() => tree.root.findAllByType(Field).find(node => node.props.label === 'Tên hiển thị')!.props.onChangeText('Unsaved name'));
@@ -347,12 +349,6 @@ test('profile stale GPS write after unmount cannot write or notify parent', asyn
   jest.mocked(currentLocation).mockImplementationOnce(
     () => new Promise(resolve => { resolveGps = resolve; }),
   );
-  const pressByLabel = (label: string) =>
-    tree.root.find(
-      node =>
-        node.props?.accessibilityLabel === label &&
-        typeof node.props?.onPress === 'function',
-    );
   await act(async () => { tree = renderer.create(<MyProfile api={{ request } as unknown as Api} onSaved={saved} onDirty={jest.fn()} />); });
   saved.mockClear();
   await act(async () => { pressByLabel('Vị trí GPS').props.onPress(); });
