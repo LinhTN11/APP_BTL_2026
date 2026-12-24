@@ -7,7 +7,178 @@ import {
   requireTransactionSession,
 } from "./matching.js";
 
-export const CURATED_VENUES = [
+const namedPhotoCache = new Map<
+  string,
+  { expiresAt: number; url: string | null }
+>();
+const REAL_PHOTO_TTL_MS = 60 * 60 * 1000;
+const WIKI_USER_AGENT = "GapDatingApp/1.0 (https://gap.local; contact@gap.local)";
+
+function normalizeWikiTitle(name: string): string {
+  return name
+    .trim()
+    .replace(/^Khu dạo bộ\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function lookupNamedPlacePhotos(
+  names: string[]
+): Promise<Map<string, string | null>> {
+  const result = new Map<string, string | null>();
+  const now = Date.now();
+  const titleToNames = new Map<string, string[]>();
+  const uncachedTitles: string[] = [];
+
+  for (const name of names) {
+    const title = normalizeWikiTitle(name);
+    if (!title) {
+      result.set(name, null);
+      continue;
+    }
+    const cached = namedPhotoCache.get(title);
+    if (cached && cached.expiresAt > now) {
+      result.set(name, cached.url);
+      continue;
+    }
+    const group = titleToNames.get(title);
+    if (group) {
+      group.push(name);
+    } else {
+      titleToNames.set(title, [name]);
+      uncachedTitles.push(title);
+    }
+  }
+
+  for (let i = 0; i < uncachedTitles.length; i += 20) {
+    const batch = uncachedTitles.slice(i, i + 20);
+    const resolvedByTitle = new Map<string, string | null>();
+    try {
+      const endpoint = `https://vi.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(batch.join("|"))}&redirects=1&prop=pageimages&pithumbsize=640&format=json`;
+      const response = await fetch(endpoint, {
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          Accept: "application/json",
+          "User-Agent": WIKI_USER_AGENT,
+        },
+      });
+      if (response.ok) {
+        const json = (await response.json()) as {
+          query?: {
+            normalized?: Array<{ from?: string; to?: string }>;
+            redirects?: Array<{ from?: string; to?: string }>;
+            pages?: Record<
+              string,
+              {
+                pageid?: number;
+                missing?: string;
+                title?: string;
+                thumbnail?: { source?: string };
+              }
+            >;
+          };
+        };
+        const normalizedMap = new Map<string, string>();
+        for (const item of json?.query?.normalized ?? []) {
+          if (item.from && item.to) normalizedMap.set(item.from, item.to);
+        }
+        const redirectMap = new Map<string, string>();
+        for (const item of json?.query?.redirects ?? []) {
+          if (item.from && item.to) redirectMap.set(item.from, item.to);
+        }
+        const pageThumbByTitle = new Map<string, string | null>();
+        const pages = json?.query?.pages ? Object.values(json.query.pages) : [];
+        for (const page of pages) {
+          if (!page.title || page.missing !== undefined) continue;
+          const src = page.thumbnail?.source ?? "";
+          const valid =
+            Boolean(src) && /\.(jpe?g|png|webp)(\?|$)/i.test(src) ? src : null;
+          pageThumbByTitle.set(page.title, valid);
+        }
+        for (const requested of batch) {
+          let current = normalizedMap.get(requested) ?? requested;
+          const visited = new Set<string>();
+          while (redirectMap.has(current) && !visited.has(current)) {
+            visited.add(current);
+            current = redirectMap.get(current)!;
+          }
+          const url = pageThumbByTitle.get(current) ?? null;
+          resolvedByTitle.set(requested, url);
+          namedPhotoCache.set(requested, {
+            expiresAt: now + REAL_PHOTO_TTL_MS,
+            url,
+          });
+        }
+        while (namedPhotoCache.size > 200) {
+          const oldest = namedPhotoCache.keys().next().value;
+          if (oldest !== undefined) namedPhotoCache.delete(oldest);
+        }
+      }
+    } catch {
+      // Keep uncached null when Wikipedia is unreachable
+    }
+    for (const requested of batch) {
+      const url = resolvedByTitle.get(requested) ?? null;
+      for (const origName of titleToNames.get(requested) ?? []) {
+        result.set(origName, url);
+      }
+    }
+  }
+
+  return result;
+}
+
+function mapOsmCategory(osmKey?: string, osmValue?: string): string {
+  const v = (osmValue ?? "").toLowerCase();
+  const k = (osmKey ?? "").toLowerCase();
+  if (v === "cafe" || v === "coffee_shop") return "Cà phê";
+  if (v === "restaurant" || v === "fast_food") return "Nhà hàng";
+  if (v === "park" || v === "garden" || k === "leisure") return "Công viên";
+  if (v === "bar" || v === "pub") return "Bar & Lounge";
+  if (v === "cinema" || v === "theatre") return "Rạp phim";
+  if (v === "mall" || v === "department_store") return "Trung tâm thương mại";
+  if (v === "library" || v === "books") return "Nhà sách & Thư viện";
+  return "Địa điểm công cộng";
+}
+
+interface PhotonFeature {
+  geometry?: { coordinates?: [number, number] };
+  properties?: {
+    osm_type?: string;
+    osm_id?: number | string;
+    osm_key?: string;
+    osm_value?: string;
+    name?: string;
+    housenumber?: string;
+    street?: string;
+    locality?: string;
+    district?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+  };
+}
+
+export interface VenueRecord {
+  id: string;
+  name: string;
+  category: string;
+  district: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  imageUrl: string | null;
+  source: string;
+  safetyNotes: readonly string[];
+  voucher: {
+    mode: "demo";
+    title: string;
+    code: string;
+    notice: string;
+  } | null;
+}
+
+export const CURATED_VENUES: readonly VenueRecord[] = [
   {
     id: "venue-ca-phe-sach-q1",
     name: "Cà Phê Sách Nhã Nam",
@@ -16,6 +187,7 @@ export const CURATED_VENUES = [
     address: "Đường Sách Nguyễn Văn Bình, Bến Nghé, Quận 1",
     latitude: 10.7801,
     longitude: 106.6995,
+    imageUrl: null,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Không gian mở, nhiều ánh sáng và có nhân viên thường trực.",
@@ -36,6 +208,7 @@ export const CURATED_VENUES = [
     address: "27 Ngô Đức Kế, Bến Nghé, Quận 1",
     latitude: 10.7745,
     longitude: 106.7043,
+    imageUrl: null,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Quán rộng rãi, bàn tách biệt vừa đủ để trò chuyện thoải mái.",
@@ -51,6 +224,7 @@ export const CURATED_VENUES = [
     address: "18 Lý Thái Tổ, Hoàn Kiếm, Hà Nội",
     latitude: 21.0278,
     longitude: 105.8565,
+    imageUrl: null,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Khu vực đông người qua lại, ánh sáng tốt vào buổi tối.",
@@ -71,6 +245,7 @@ export const CURATED_VENUES = [
     address: "354A Lê Duẩn, Hai Bà Trưng, Hà Nội",
     latitude: 21.0168,
     longitude: 105.8442,
+    imageUrl: null,
     source: "Danh mục công cộng mẫu · Cập nhật 2026-11",
     safetyNotes: [
       "Nên đi vào ban ngày (07:00–17:30) khi đông người tập thể dục.",
@@ -78,11 +253,167 @@ export const CURATED_VENUES = [
     ],
     voucher: null,
   },
-] as const;
+];
 
-const VENUE_BY_ID = new Map<string, (typeof CURATED_VENUES)[number]>(
+const VENUE_BY_ID = new Map<string, VenueRecord>(
   CURATED_VENUES.map((v) => [v.id, v])
 );
+const dynamicVenuesCache = new Map<string, VenueRecord>();
+const photonSearchCache = new Map<
+  string,
+  { expiresAt: number; data: VenueRecord[] }
+>();
+const PHOTON_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function photonFeatureToVenue(f: PhotonFeature): VenueRecord | null {
+  const coords = f.geometry?.coordinates;
+  if (
+    !Array.isArray(coords) ||
+    coords.length < 2 ||
+    !Number.isFinite(coords[0]) ||
+    !Number.isFinite(coords[1])
+  ) {
+    return null;
+  }
+  const [longitude, latitude] = coords;
+  const props = f.properties ?? {};
+  const streetPart = [props.housenumber, props.street]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const district = [props.district, props.city || props.state]
+    .filter(Boolean)
+    .join(", ")
+    .trim();
+  const name =
+    props.name?.trim() ||
+    streetPart ||
+    props.locality?.trim() ||
+    props.district?.trim() ||
+    props.city?.trim() ||
+    "Địa điểm công cộng";
+  const addressParts = [
+    streetPart,
+    props.locality,
+    props.district,
+    props.city || props.state,
+  ].filter((x): x is string => Boolean(x && x.trim()));
+  const uniqueAddr = [...new Set(addressParts)].join(", ");
+  const address = uniqueAddr || district || name;
+  const rawId = `${props.osm_type ?? "N"}-${props.osm_id ?? `${latitude.toFixed(4)}_${longitude.toFixed(4)}`}`;
+  const id = `osm-${String(rawId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const category = mapOsmCategory(props.osm_key, props.osm_value);
+  const record: VenueRecord = {
+    id,
+    name,
+    category,
+    district: district || props.country || "Việt Nam",
+    address,
+    latitude,
+    longitude,
+    imageUrl: null,
+    source: "OpenStreetMap · Photon",
+    safetyNotes: [
+      "Không gian công cộng từ dữ liệu OpenStreetMap.",
+      "Ưu tiên đi cùng khung giờ đông người và chủ động di chuyển.",
+    ],
+    voucher: null,
+  };
+  dynamicVenuesCache.set(id, record);
+  while (dynamicVenuesCache.size > 300) {
+    const oldest = dynamicVenuesCache.keys().next().value;
+    if (oldest !== undefined) dynamicVenuesCache.delete(oldest);
+  }
+  return record;
+}
+
+async function searchPhotonPlaces(
+  q: string,
+  lat?: number,
+  lon?: number,
+  limit = 10
+): Promise<VenueRecord[]> {
+  const cleanQ = q.trim();
+  if (!cleanQ) return [];
+  const cacheKey = `${cleanQ.toLowerCase()}|${lat?.toFixed(2) ?? ""}|${lon?.toFixed(2) ?? ""}|${limit}`;
+  const now = Date.now();
+  const cached = photonSearchCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+  const params = new URLSearchParams({
+    q: cleanQ,
+    limit: String(limit),
+  });
+  if (typeof lat === "number" && Number.isFinite(lat)) {
+    params.set("lat", String(lat));
+  }
+  if (typeof lon === "number" && Number.isFinite(lon)) {
+    params.set("lon", String(lon));
+  }
+  try {
+    const response = await fetch(
+      `https://photon.komoot.io/api/?${params.toString()}`,
+      {
+        signal: AbortSignal.timeout(4000),
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "GapDatingApp/1.0",
+        },
+      }
+    );
+    if (!response.ok) return [];
+    const json = (await response.json()) as { features?: PhotonFeature[] };
+    const features = Array.isArray(json?.features) ? json.features : [];
+    const list = features
+      .map(photonFeatureToVenue)
+      .filter((x): x is VenueRecord => x !== null);
+    photonSearchCache.set(cacheKey, {
+      expiresAt: now + PHOTON_CACHE_TTL_MS,
+      data: list,
+    });
+    while (photonSearchCache.size > 60) {
+      const oldest = photonSearchCache.keys().next().value;
+      if (oldest !== undefined) photonSearchCache.delete(oldest);
+    }
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+async function reversePhotonPlace(
+  lat: number,
+  lon: number
+): Promise<VenueRecord | null> {
+  try {
+    const params = new URLSearchParams({
+      lat: String(lat),
+      lon: String(lon),
+      limit: "1",
+    });
+    const response = await fetch(
+      `https://photon.komoot.io/reverse?${params.toString()}`,
+      {
+        signal: AbortSignal.timeout(4000),
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "GapDatingApp/1.0",
+        },
+      }
+    );
+    if (!response.ok) return null;
+    const json = (await response.json()) as { features?: PhotonFeature[] };
+    const first = Array.isArray(json?.features) ? json.features[0] : undefined;
+    return first ? photonFeatureToVenue(first) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getVenueById(id: string): VenueRecord | undefined {
+  return VENUE_BY_ID.get(id) ?? dynamicVenuesCache.get(id);
+}
 
 export const EXPLORE_TOPICS = [
   { id: "coffee", label: "Cà phê & Sách", keywords: ["cà phê", "coffee", "đọc sách", "sách"] },
@@ -119,42 +450,76 @@ export function registerFirestoreVenues(
     const matchId =
       typeof queryObj.matchId === "string" ? queryObj.matchId.trim() : "";
 
-    // Compute approximate anchor point (own consented GPS, or midpoint with active match partner without revealing coordinates).
+    // Compute approximate anchor point: prefer live query lat/lon, else own consented GPS (or midpoint with active match partner).
     let anchor: { latitude: number; longitude: number; midpointUsed: boolean } | null = null;
-    const ownLoc = (await ctx.ref("locations", req.actor).get()).data();
-    if (ownLoc?.consent === true) {
-      anchor = {
-        latitude: ownLoc.latitude,
-        longitude: ownLoc.longitude,
-        midpointUsed: false,
-      };
-      if (matchId) {
-        const match = (await ctx.ref("matches", matchId).get()).data();
-        if (match?.status === "active" && match.memberIds?.includes(req.actor)) {
-          const otherId = match.memberIds.find((id: string) => id !== req.actor);
-          const otherLoc = otherId
-            ? (await ctx.ref("locations", otherId).get()).data()
-            : undefined;
-          if (otherLoc?.consent === true) {
-            anchor = {
-              latitude: (ownLoc.latitude + otherLoc.latitude) / 2,
-              longitude: (ownLoc.longitude + otherLoc.longitude) / 2,
-              midpointUsed: true,
-            };
+    const qLat = Number(queryObj.lat);
+    const qLon = Number(queryObj.lon);
+    if (
+      queryObj.lat !== undefined &&
+      queryObj.lon !== undefined &&
+      Number.isFinite(qLat) &&
+      Number.isFinite(qLon) &&
+      qLat >= -90 &&
+      qLat <= 90 &&
+      qLon >= -180 &&
+      qLon <= 180
+    ) {
+      anchor = { latitude: qLat, longitude: qLon, midpointUsed: false };
+    } else {
+      const ownLoc = (await ctx.ref("locations", req.actor).get()).data();
+      if (ownLoc?.consent === true) {
+        anchor = {
+          latitude: ownLoc.latitude,
+          longitude: ownLoc.longitude,
+          midpointUsed: false,
+        };
+        if (matchId) {
+          const match = (await ctx.ref("matches", matchId).get()).data();
+          if (match?.status === "active" && match.memberIds?.includes(req.actor)) {
+            const otherId = match.memberIds.find((id: string) => id !== req.actor);
+            const otherLoc = otherId
+              ? (await ctx.ref("locations", otherId).get()).data()
+              : undefined;
+            if (otherLoc?.consent === true) {
+              anchor = {
+                latitude: (ownLoc.latitude + otherLoc.latitude) / 2,
+                longitude: (ownLoc.longitude + otherLoc.longitude) / 2,
+                midpointUsed: true,
+              };
+            }
           }
         }
       }
     }
 
-    const filtered = CURATED_VENUES.filter(
+    const filteredCurated = CURATED_VENUES.filter(
       (v) =>
         !q ||
         v.name.toLowerCase().includes(q) ||
         v.category.toLowerCase().includes(q) ||
         v.district.toLowerCase().includes(q)
     );
-    const results = await Promise.all(
-      filtered.map(async (venue) => {
+    const photonLat = anchor?.latitude ?? 21.0285;
+    const photonLon = anchor?.longitude ?? 105.8542;
+    const photonVenues = q
+      ? await searchPhotonPlaces(q, photonLat, photonLon, 10)
+      : (
+          await Promise.all([
+            searchPhotonPlaces("cafe", photonLat, photonLon, 6),
+            searchPhotonPlaces("nhà hàng", photonLat, photonLon, 6),
+          ])
+        ).flat();
+    const seenNames = new Set<string>();
+    const combined: VenueRecord[] = [];
+    for (const v of [...filteredCurated, ...photonVenues]) {
+      const key = v.name.trim().toLowerCase();
+      if (!seenNames.has(key)) {
+        seenNames.add(key);
+        combined.push(v);
+      }
+    }
+    const rawResults = await Promise.all(
+      combined.map(async (venue) => {
         const snap = await ctx
           .collection("venueReviews")
           .where("venueId", "==", venue.id)
@@ -187,10 +552,30 @@ export function registerFirestoreVenues(
       })
     );
     if (anchor) {
-      results.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
+      rawResults.sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
     }
+    let finalResults = rawResults;
+    if (!q && anchor) {
+      const within15 = rawResults.filter(
+        (r) => r.distanceKm !== null && r.distanceKm <= 15
+      );
+      const within30 = rawResults.filter(
+        (r) => r.distanceKm !== null && r.distanceKm <= 30
+      );
+      if (within15.length > 0) {
+        finalResults = within15;
+      } else if (within30.length > 0) {
+        finalResults = within30;
+      }
+    }
+    const capped = finalResults.slice(0, 12);
+    const photoMap = await lookupNamedPlacePhotos(capped.map((v) => v.name));
+    const enriched = capped.map((venue) => ({
+      ...venue,
+      imageUrl: venue.imageUrl ?? photoMap.get(venue.name) ?? null,
+    }));
     return {
-      data: results,
+      data: enriched,
       meta: {
         midpointUsed: anchor?.midpointUsed ?? false,
         disclaimer:
@@ -199,8 +584,69 @@ export function registerFirestoreVenues(
     };
   });
 
+  app.get("/v1/places/search", async (req) => {
+    const queryObj = (req.query ?? {}) as Record<string, unknown>;
+    const q = typeof queryObj.q === "string" ? queryObj.q.trim() : "";
+    const lat = Number(queryObj.lat);
+    const lon = Number(queryObj.lon);
+    if (!q) {
+      return { data: [] };
+    }
+    const list = await searchPhotonPlaces(
+      q,
+      Number.isFinite(lat) ? lat : 21.0285,
+      Number.isFinite(lon) ? lon : 105.8542,
+      10
+    );
+    return {
+      data: list.map((v) => ({
+        id: v.id,
+        name: v.name,
+        category: v.category,
+        district: v.district,
+        address: v.address,
+        latitude: v.latitude,
+        longitude: v.longitude,
+        imageUrl: null,
+      })),
+    };
+  });
+
+  app.get("/v1/places/reverse", async (req) => {
+    const queryObj = (req.query ?? {}) as Record<string, unknown>;
+    const lat = Number(queryObj.lat);
+    const lon = Number(queryObj.lon);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      lat < -90 ||
+      lat > 90 ||
+      lon < -180 ||
+      lon > 180
+    ) {
+      fail(400, "VALIDATION_ERROR", "Tọa độ không hợp lệ");
+    }
+    const place = await reversePhotonPlace(lat, lon);
+    if (!place) {
+      return { data: null };
+    }
+    const photoMap = await lookupNamedPlacePhotos([place.name]);
+    return {
+      data: {
+        id: place.id,
+        name: place.name,
+        category: place.category,
+        district: place.district,
+        address: place.address,
+        latitude: lat,
+        longitude: lon,
+        imageUrl: photoMap.get(place.name) ?? null,
+      },
+    };
+  });
+
   app.get<{ Params: { id: string } }>("/v1/venues/:id", async (req) => {
-    const venue = VENUE_BY_ID.get(req.params.id);
+    const venue = getVenueById(req.params.id);
     if (!venue) {
       fail(404, "NOT_FOUND", "Không tìm thấy địa điểm");
     }
@@ -229,7 +675,7 @@ export function registerFirestoreVenues(
   app.get<{ Params: { id: string } }>(
     "/v1/venues/:id/reviews",
     async (req) => {
-      if (!VENUE_BY_ID.has(req.params.id)) {
+      if (!getVenueById(req.params.id)) {
         fail(404, "NOT_FOUND", "Không tìm thấy địa điểm");
       }
       const { limit, cursor } = pagination(req.query);
@@ -278,7 +724,7 @@ export function registerFirestoreVenues(
       },
     },
     async (req) => {
-      if (!VENUE_BY_ID.has(req.params.id)) {
+      if (!getVenueById(req.params.id)) {
         fail(404, "NOT_FOUND", "Không tìm thấy địa điểm");
       }
       const body = req.body as {

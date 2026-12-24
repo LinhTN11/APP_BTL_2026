@@ -5,6 +5,7 @@ import { FirestoreContext, fail, uid } from "./context.js";
 import { getEffectiveEntitlement } from "./entitlements.js";
 import { tryContactBlockHash } from "./safety.js";
 import { EXPLORE_TOPICS, EXPLORE_VIBES } from "./venues.js";
+import { isUserOnline } from "./chat.js";
 import { object, uuid, enumString, str } from "../schemas.js";
 
 // Both instances address exactly the same document, including before a match exists.
@@ -138,7 +139,18 @@ export async function firestoreMatchDto(
   const otherProfileData = otherProfileDoc.data();
   if (!ctx.availableUser(otherUserData) || !otherProfileData)
     return fail(404, "NOT_FOUND", "Không tìm thấy hồ sơ");
-  const otherUser = { id: otherId, displayName: otherProfileData.displayName };
+  const otherUser = {
+    id: otherId,
+    displayName: otherProfileData.displayName,
+    online: isUserOnline(otherId),
+    lastSeenAt:
+      typeof otherUserData?.lastSeenAt === "string"
+        ? otherUserData.lastSeenAt
+        : null,
+    verified:
+      otherProfileData?.verification?.mode === "real" &&
+      otherProfileData?.verification?.status === "verified",
+  };
   const mediaIds = (otherProfileData.mediaIds as string[] | undefined) ?? [];
   const firstMediaId = mediaIds[0] ?? null;
   const avatarUrl = firstMediaId ? `/v1/media/${firstMediaId}/content` : null;

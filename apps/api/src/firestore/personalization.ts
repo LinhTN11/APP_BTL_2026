@@ -333,7 +333,56 @@ export function registerFirestorePersonalization(
             mode: "unavailable" as const,
             reason: "Apple MusicKit yêu cầu developer token riêng.",
           },
+          itunes: {
+            mode: "real" as const,
+            reason: "Tìm kiếm bài hát và nghệ sĩ miễn phí qua iTunes Search API.",
+          },
         },
+      },
+    };
+  });
+
+  app.get("/v1/music/itunes/search", async (req) => {
+    const q = String(((req.query ?? {}) as Record<string, unknown>).q ?? "").trim();
+    if (!q) {
+      fail(400, "VALIDATION_ERROR", "Cần nhập từ khóa tìm bài hát hoặc nghệ sĩ");
+    }
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=10&country=VN`;
+    let upstream: Response;
+    try {
+      upstream = await fetch(url);
+    } catch {
+      fail(502, "PROVIDER_ERROR", "Không kết nối được iTunes Search API");
+    }
+    if (!upstream!.ok) {
+      fail(502, "PROVIDER_ERROR", "Lỗi tìm kiếm nhạc từ iTunes Search API");
+    }
+    const payload = (await upstream!.json()) as {
+      results?: Array<{
+        trackId?: number;
+        trackName?: string;
+        artistName?: string;
+        collectionName?: string;
+        primaryGenreName?: string;
+        artworkUrl100?: string;
+        previewUrl?: string;
+      }>;
+    };
+    const items = (payload.results ?? [])
+      .filter((r) => r.trackId && r.trackName && r.artistName)
+      .map((r) => ({
+        id: String(r.trackId),
+        trackName: String(r.trackName),
+        artistName: String(r.artistName),
+        collectionName: r.collectionName ?? null,
+        genre: r.primaryGenreName ?? null,
+        artworkUrl: r.artworkUrl100 ?? null,
+        previewUrl: r.previewUrl ?? null,
+      }));
+    return {
+      data: {
+        mode: "real" as const,
+        items,
       },
     };
   });
@@ -462,7 +511,22 @@ export function registerFirestorePersonalization(
               maxItems: 10,
               items: str(40),
             },
-            provider: enumString(["manual", "demo_spotify"]),
+            provider: enumString(["manual", "demo_spotify", "itunes"]),
+            tracks: {
+              type: "array",
+              maxItems: 5,
+              items: object(
+                {
+                  id: str(40),
+                  trackName: str(160),
+                  artistName: str(120),
+                  genre: str(60),
+                  artworkUrl: str(400),
+                  previewUrl: str(400),
+                },
+                ["id", "trackName", "artistName"]
+              ),
+            },
           },
           ["consent", "artists", "genres"]
         ),
@@ -473,20 +537,39 @@ export function registerFirestorePersonalization(
         consent: true;
         artists: string[];
         genres: string[];
-        provider?: "manual" | "demo_spotify";
+        provider?: "manual" | "demo_spotify" | "itunes";
+        tracks?: Array<{
+          id: string;
+          trackName: string;
+          artistName: string;
+          genre?: string | null;
+          artworkUrl?: string | null;
+          previewUrl?: string | null;
+        }>;
       };
       const artists = [...new Set(body.artists.map((x) => x.trim()).filter(Boolean))];
       const genres = [...new Set(body.genres.map((x) => x.trim()).filter(Boolean))];
-      if (!artists.length && !genres.length) {
-        fail(400, "VALIDATION_ERROR", "Cần ít nhất 1 nghệ sĩ hoặc thể loại nhạc");
+      const tracks = (body.tracks ?? []).slice(0, 5).map((t) => ({
+        id: t.id.trim(),
+        trackName: t.trackName.trim(),
+        artistName: t.artistName.trim(),
+        ...(t.genre ? { genre: t.genre.trim() } : {}),
+        ...(t.artworkUrl ? { artworkUrl: t.artworkUrl.trim() } : {}),
+        ...(t.previewUrl ? { previewUrl: t.previewUrl.trim() } : {}),
+      }));
+      if (!artists.length && !genres.length && !tracks.length) {
+        fail(400, "VALIDATION_ERROR", "Cần ít nhất 1 nghệ sĩ, bài hát hoặc thể loại nhạc");
       }
       const provider =
-        body.provider === "demo_spotify" && ctx.config.demoMode
+        body.provider === "itunes"
+          ? "itunes"
+          : body.provider === "demo_spotify" && ctx.config.demoMode
           ? "demo_spotify"
           : "manual";
       const music = {
         artists,
         genres,
+        ...(tracks.length ? { tracks } : {}),
         provider,
         updatedAt: ctx.date(),
       };

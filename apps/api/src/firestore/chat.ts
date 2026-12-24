@@ -16,6 +16,41 @@ export const catalog = {
   gifs: ["coffee", "hello", "celebrate"],
   stickers: ["heart", "wave", "smile"],
 };
+const onlineSocketCounts = new Map<string, number>();
+
+export function isUserOnline(userId: string): boolean {
+  return (onlineSocketCounts.get(userId) ?? 0) > 0;
+}
+
+async function notifyPresence(
+  ctx: FirestoreContext,
+  userId: string,
+  online: boolean,
+  lastSeenAt: string
+) {
+  try {
+    const snap = await ctx
+      .collection("matches")
+      .where("memberIds", "array-contains", userId)
+      .where("status", "==", "active")
+      .limit(50)
+      .get();
+    for (const doc of snap.docs) {
+      const members = (doc.data()?.memberIds as string[] | undefined) ?? [];
+      for (const memberId of members) {
+        if (memberId !== userId) {
+          ctx.io.to(`user:${memberId}`).emit("presence:update", {
+            userId,
+            online,
+            lastSeenAt,
+          });
+        }
+      }
+    }
+  } catch {
+    // Presence notifications must never break socket lifecycle.
+  }
+}
 async function messageContent(body: any) {
   if (body.kind === "text") {
     if (
@@ -408,6 +443,17 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
     const subscriptions = new Map<string, () => void>();
     const pendingSubscriptions = new Map<string, number>();
     let closed = false;
+    const connectedUserId = String(socket.data.userId);
+    const prevOnlineCount = onlineSocketCounts.get(connectedUserId) ?? 0;
+    onlineSocketCounts.set(connectedUserId, prevOnlineCount + 1);
+    if (prevOnlineCount === 0) {
+      const nowIso = ctx.date();
+      void notifyPresence(ctx, connectedUserId, true, nowIso);
+      ctx
+        .ref("users", connectedUserId)
+        .update({ lastSeenAt: nowIso })
+        .catch(() => {});
+    }
     void socket.join(`user:${socket.data.userId}`);
     // Membership query observes committed matches from other backend processes.
     // Use ascending limit(50) to match the existing Cloud Firestore composite index
@@ -440,6 +486,18 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
       stopNewMatches();
       for (const unsubscribe of subscriptions.values()) unsubscribe();
       subscriptions.clear();
+      const remaining = (onlineSocketCounts.get(connectedUserId) ?? 1) - 1;
+      if (remaining <= 0) {
+        onlineSocketCounts.delete(connectedUserId);
+        const nowIso = ctx.date();
+        void notifyPresence(ctx, connectedUserId, false, nowIso);
+        ctx
+          .ref("users", connectedUserId)
+          .update({ lastSeenAt: nowIso })
+          .catch(() => {});
+      } else {
+        onlineSocketCounts.set(connectedUserId, remaining);
+      }
     });
     socket.on("match:subscribe", (body: any, ack: any) => {
       if (typeof ack !== "function") return;

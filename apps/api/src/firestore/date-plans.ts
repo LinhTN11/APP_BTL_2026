@@ -54,6 +54,12 @@ function datePlanDto(plan: any) {
     durationMinutes: plan.durationMinutes,
     timezone: plan.timezone,
     locationName: plan.locationName ?? null,
+    locationLat:
+      typeof plan.locationLat === "number" ? plan.locationLat : null,
+    locationLng:
+      typeof plan.locationLng === "number" ? plan.locationLng : null,
+    locationImageUrl:
+      typeof plan.locationImageUrl === "string" ? plan.locationImageUrl : null,
     notes: plan.notes ?? null,
     status: plan.status,
     createdAt: plan.createdAt,
@@ -139,6 +145,9 @@ export function registerFirestoreDatePlans(
             durationMinutes: { type: "integer", minimum: 15, maximum: 480 },
             timezone: str(64),
             locationName: str(160),
+            locationLat: { type: "number", minimum: -90, maximum: 90 },
+            locationLng: { type: "number", minimum: -180, maximum: 180 },
+            locationImageUrl: str(500),
             notes: str(500),
             clientRequestId: uuid,
           },
@@ -161,6 +170,17 @@ export function registerFirestoreDatePlans(
         durationMinutes,
         timezone: body.timezone,
         locationName: body.locationName?.trim() || null,
+        locationLat:
+          typeof body.locationLat === "number" &&
+          Number.isFinite(body.locationLat)
+            ? body.locationLat
+            : null,
+        locationLng:
+          typeof body.locationLng === "number" &&
+          Number.isFinite(body.locationLng)
+            ? body.locationLng
+            : null,
+        locationImageUrl: body.locationImageUrl?.trim() || null,
         notes: body.notes?.trim() || null,
       };
       const contentKey = JSON.stringify(normalized);
@@ -241,6 +261,9 @@ export function registerFirestoreDatePlans(
             durationMinutes: { type: "integer", minimum: 15, maximum: 480 },
             timezone: str(64),
             locationName: str(160),
+            locationLat: { type: "number", minimum: -90, maximum: 90 },
+            locationLng: { type: "number", minimum: -180, maximum: 180 },
+            locationImageUrl: str(500),
             notes: str(500),
           },
           []
@@ -255,6 +278,9 @@ export function registerFirestoreDatePlans(
         "durationMinutes",
         "timezone",
         "locationName",
+        "locationLat",
+        "locationLng",
+        "locationImageUrl",
         "notes",
       ].some((key) => body[key] !== undefined);
       if (!body.action && !hasEdits) {
@@ -321,6 +347,20 @@ export function registerFirestoreDatePlans(
           if (body.timezone !== undefined) nextPlan.timezone = body.timezone;
           if (body.locationName !== undefined)
             nextPlan.locationName = body.locationName.trim() || null;
+          if (body.locationLat !== undefined)
+            nextPlan.locationLat =
+              typeof body.locationLat === "number" &&
+              Number.isFinite(body.locationLat)
+                ? body.locationLat
+                : null;
+          if (body.locationLng !== undefined)
+            nextPlan.locationLng =
+              typeof body.locationLng === "number" &&
+              Number.isFinite(body.locationLng)
+                ? body.locationLng
+                : null;
+          if (body.locationImageUrl !== undefined)
+            nextPlan.locationImageUrl = body.locationImageUrl.trim() || null;
           if (body.notes !== undefined)
             nextPlan.notes = body.notes.trim() || null;
           nextPlan.status = "proposed";

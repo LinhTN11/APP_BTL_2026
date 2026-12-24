@@ -23,12 +23,23 @@ export async function firestoreProfile(
           (x) =>
             x.exists && x.data()!.userId === id && x.data()!.scope === "profile"
         )
-        .map((x) => ({
-          id: x.id,
-          kind: x.data()!.kind,
-          url: `/v1/media/${x.id}/content`,
-          position: x.data()!.position,
-        }))
+        .map((x) => {
+          const updatedAt = x.data()!.updatedAt;
+          const v =
+            typeof updatedAt === "string" && updatedAt
+              ? `?v=${encodeURIComponent(updatedAt)}`
+              : "";
+          return {
+            id: x.id,
+            kind: x.data()!.kind,
+            url: `/v1/media/${x.id}/content${v}`,
+            position: x.data()!.position,
+            caption:
+              typeof x.data()!.caption === "string" && x.data()!.caption.trim()
+                ? x.data()!.caption.trim()
+                : null,
+          };
+        })
         .sort((a, b) => a.position - b.position)
     : [];
   const reviewSnap = await ctx

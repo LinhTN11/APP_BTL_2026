@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 export interface StickerCatalogItem {
   id: string;
   codepoint: string;
@@ -6,6 +9,7 @@ export interface StickerCatalogItem {
   kind: "gif" | "sticker";
   url: string;
   previewUrl: string;
+  staticPreviewUrl?: string;
   lottieUrl: string;
   tags: string[];
 }
@@ -30,6 +34,7 @@ function buildNotoUrls(codepoint: string) {
     gifUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${clean}/512.gif`,
     lottieUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${clean}/lottie.json`,
     webpUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${clean}/512.webp`,
+    staticPngUrl: `https://fonts.gstatic.com/s/e/notoemoji/latest/${clean}/128.png`,
   };
 }
 
@@ -73,7 +78,9 @@ const CURATED_NOTO_ITEMS: readonly SeedEntry[] = [
 ];
 
 function toCatalogItem(entry: SeedEntry): StickerCatalogItem {
-  const { gifUrl, lottieUrl, webpUrl } = buildNotoUrls(entry.codepoint);
+  const { gifUrl, lottieUrl, webpUrl, staticPngUrl } = buildNotoUrls(
+    entry.codepoint
+  );
   return {
     id: entry.id,
     codepoint: entry.codepoint,
@@ -82,6 +89,7 @@ function toCatalogItem(entry: SeedEntry): StickerCatalogItem {
     kind: entry.kind,
     url: entry.kind === "gif" ? gifUrl : webpUrl,
     previewUrl: webpUrl,
+    staticPreviewUrl: staticPngUrl,
     lottieUrl,
     tags: entry.tags,
   };
@@ -158,7 +166,45 @@ async function fetchNotoCatalog(): Promise<StickerCatalogItem[]> {
   return cachedRemoteItems;
 }
 
+let cachedKlipyApiKey: string | null = null;
+
+function resolveKlipyApiKey(): string {
+  const fromEnv = (process.env.KLIPY_API_KEY ?? "").trim();
+  if (fromEnv) {
+    return fromEnv;
+  }
+  if (cachedKlipyApiKey !== null) {
+    return cachedKlipyApiKey;
+  }
+  const candidates = [
+    resolve(process.cwd(), ".env.local"),
+    resolve(process.cwd(), "../../.env.local"),
+  ];
+  for (const filePath of candidates) {
+    try {
+      const content = readFileSync(filePath, "utf8");
+      const match = content.match(/^KLIPY_API_KEY=(.+)$/m);
+      if (match?.[1]) {
+        const cleaned = match[1].trim().replace(/^["']|["']$/g, "");
+        if (cleaned) {
+          cachedKlipyApiKey = cleaned;
+          return cleaned;
+        }
+      }
+    } catch {
+      // ignore missing file
+    }
+  }
+  cachedKlipyApiKey = "";
+  return "";
+}
+
 const klipyItemCache = new Map<string, StickerCatalogItem>();
+const klipyResponseCache = new Map<
+  string,
+  { expiresAt: number; data: StickerCatalogResponse }
+>();
+const KLIPY_CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface KlipyMediaFormat {
   url?: string;
@@ -178,28 +224,56 @@ interface KlipyEntry {
 }
 
 function pickKlipyUrl(entry: KlipyEntry, kind: "gif" | "sticker") {
-  const fromFiles =
-    entry.file?.md?.webp?.url ||
-    entry.file?.md?.gif?.url ||
-    entry.file?.sm?.webp?.url ||
-    entry.file?.sm?.gif?.url ||
-    entry.file?.hd?.webp?.url ||
-    entry.file?.hd?.gif?.url;
-  const fromMedia =
-    entry.media_formats?.webp?.url ||
-    entry.media_formats?.tinygif?.url ||
-    entry.media_formats?.gif?.url;
+  if (kind === "sticker") {
+    const staticPreviewUrl =
+      entry.file?.xs?.png?.url ||
+      entry.file?.sm?.png?.url ||
+      entry.file?.md?.png?.url ||
+      "";
+    const preview =
+      entry.file?.xs?.webp?.url ||
+      entry.file?.sm?.webp?.url ||
+      entry.file?.xs?.gif?.url ||
+      entry.file?.sm?.gif?.url ||
+      staticPreviewUrl ||
+      entry.media_formats?.tinygif?.url ||
+      entry.file?.md?.webp?.url ||
+      "";
+    const url =
+      entry.file?.md?.webp?.url ||
+      entry.file?.sm?.webp?.url ||
+      entry.file?.md?.gif?.url ||
+      entry.file?.sm?.gif?.url ||
+      entry.file?.hd?.webp?.url ||
+      entry.file?.hd?.gif?.url ||
+      entry.media_formats?.webp?.url ||
+      entry.media_formats?.gif?.url ||
+      preview;
+    return { url, previewUrl: preview || url, staticPreviewUrl: staticPreviewUrl || preview || url };
+  }
+  const staticPreviewUrl =
+    entry.file?.xs?.jpg?.url ||
+    entry.file?.sm?.jpg?.url ||
+    entry.file?.md?.jpg?.url ||
+    "";
   const preview =
     entry.file?.xs?.webp?.url ||
-    entry.file?.xs?.gif?.url ||
     entry.file?.sm?.webp?.url ||
+    entry.file?.xs?.gif?.url ||
     entry.file?.sm?.gif?.url ||
+    staticPreviewUrl ||
     entry.media_formats?.tinygif?.url ||
-    fromFiles ||
-    fromMedia ||
+    entry.file?.md?.webp?.url ||
     "";
-  const url = (kind === "gif" ? entry.file?.md?.gif?.url || entry.media_formats?.gif?.url : "") || fromFiles || fromMedia || preview;
-  return { url, previewUrl: preview };
+  const url =
+    entry.file?.md?.gif?.url ||
+    entry.file?.sm?.gif?.url ||
+    entry.file?.md?.webp?.url ||
+    entry.media_formats?.gif?.url ||
+    entry.media_formats?.webp?.url ||
+    entry.file?.hd?.gif?.url ||
+    preview;
+  return { url, previewUrl: preview || url, staticPreviewUrl: staticPreviewUrl || preview || url };
 }
 
 async function fetchKlipyEndpoint(
@@ -242,7 +316,7 @@ async function fetchKlipyEndpoint(
     if (!rawId) {
       continue;
     }
-    const { url: mediaUrl, previewUrl } = pickKlipyUrl(row, kind);
+    const { url: mediaUrl, previewUrl, staticPreviewUrl } = pickKlipyUrl(row, kind);
     if (!mediaUrl && !previewUrl) {
       continue;
     }
@@ -256,6 +330,7 @@ async function fetchKlipyEndpoint(
       kind,
       url: mediaUrl || previewUrl,
       previewUrl: previewUrl || mediaUrl,
+      staticPreviewUrl: staticPreviewUrl || previewUrl || mediaUrl,
       lottieUrl: "",
       tags: [id, label.toLowerCase(), ...(query ? [query.toLowerCase()] : [])],
     };
@@ -275,8 +350,14 @@ export async function getStickerCatalog(
   query?: string
 ): Promise<StickerCatalogResponse> {
   const q = (query ?? "").trim();
-  const klipyKey = (process.env.KLIPY_API_KEY ?? "").trim();
+  const klipyKey = resolveKlipyApiKey();
   if (klipyKey) {
+    const cacheKey = q.toLowerCase();
+    const cached = klipyResponseCache.get(cacheKey);
+    const now = Date.now();
+    if (cached && cached.expiresAt > now) {
+      return cached.data;
+    }
     try {
       const [gifs, stickers] = await Promise.all([
         fetchKlipyEndpoint(klipyKey, "gif", q),
@@ -284,13 +365,24 @@ export async function getStickerCatalog(
       ]);
       const items = [...stickers, ...gifs];
       if (items.length > 0) {
-        return {
+        const result: StickerCatalogResponse = {
           provider: "klipy",
           mode: "real",
           gifs: gifs.map((i) => i.id),
           stickers: stickers.map((i) => i.id),
           items,
         };
+        klipyResponseCache.set(cacheKey, {
+          expiresAt: now + KLIPY_CACHE_TTL_MS,
+          data: result,
+        });
+        while (klipyResponseCache.size > 40) {
+          const oldest = klipyResponseCache.keys().next().value;
+          if (oldest !== undefined) {
+            klipyResponseCache.delete(oldest);
+          }
+        }
+        return result;
       }
     } catch {
       // KLIPY unavailable or invalid key: fall back to official Google Noto Animated Emoji.

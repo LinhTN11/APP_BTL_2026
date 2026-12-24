@@ -156,6 +156,112 @@ export function registerFirestoreMedia(
       return { data: (await ctx.profile(req.actor, true)).media };
     }
   );
+  app.patch<{ Params: { id: string } }>(
+    "/v1/me/media/:id",
+    {
+      schema: {
+        body: object({
+          caption: {
+            anyOf: [{ type: "string", maxLength: 24 }, { type: "null" }],
+          },
+        }),
+      },
+    },
+    async (req) => {
+      const raw = (req.body as { caption?: string | null }).caption;
+      const cleaned =
+        typeof raw === "string" && raw.trim().length > 0
+          ? raw.trim().slice(0, 24)
+          : null;
+      const updated = await ctx.db.runTransaction(async (tx) => {
+        const ref = ctx.ref("media", req.params.id);
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const snap = await tx.get(ref);
+        const data = snap.data();
+        if (!data || data.userId !== req.actor || data.scope !== "profile") {
+          return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+        }
+        tx.update(ref, { caption: cleaned });
+        const v =
+          typeof data.updatedAt === "string" && data.updatedAt
+            ? `?v=${encodeURIComponent(data.updatedAt)}`
+            : "";
+        return {
+          id: req.params.id,
+          kind: data.kind,
+          url: `/v1/media/${req.params.id}/content${v}`,
+          position: data.position,
+          caption: cleaned,
+        };
+      });
+      return { data: updated };
+    }
+  );
+  app.put<{ Params: { id: string } }>("/v1/me/media/:id", async (req) => {
+    const { bytes, type } = await readValidatedImage(req);
+    const newStorageKey = `${uid()}.bin`;
+    const newPath = mediaPath(ctx, newStorageKey);
+    const updatedAt = ctx.date();
+    await writeFile(newPath, bytes, { flag: "wx" });
+    let result: {
+      oldStorageKey: string;
+      position: number;
+      caption: string | null;
+    };
+    try {
+      result = await ctx.db.runTransaction(async (tx) => {
+        const ref = ctx.ref("media", req.params.id),
+          pRef = ctx.ref("profiles", req.actor),
+          [m, p] = await tx.getAll(ref, pRef);
+        await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+        const data = m.data();
+        if (!data || data.userId !== req.actor || data.scope !== "profile") {
+          return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+        }
+        const pData = p.data();
+        const verificationPatch =
+          pData?.verification &&
+          (pData.verification.status === "verified" ||
+            pData.verification.status === "pending")
+            ? {
+                verification: {
+                  status: "not_submitted",
+                  mode: pData.verification.mode ?? "demo",
+                  invalidatedAt: updatedAt,
+                  reason: "profile_media_changed",
+                },
+              }
+            : {};
+        tx.update(ref, { storageKey: newStorageKey, mime: type, updatedAt });
+        if (Object.keys(verificationPatch).length > 0) {
+          tx.update(pRef, verificationPatch);
+        }
+        return {
+          oldStorageKey: data.storageKey as string,
+          position: data.position as number,
+          caption:
+            typeof data.caption === "string" && data.caption.trim()
+              ? data.caption.trim()
+              : null,
+        };
+      });
+    } catch (error) {
+      await unlink(newPath).catch(() => {});
+      throw error;
+    }
+    if (result.oldStorageKey && !result.oldStorageKey.startsWith("seed-")) {
+      await unlink(mediaPath(ctx, result.oldStorageKey)).catch(() => {});
+    }
+    return {
+      data: {
+        id: req.params.id,
+        kind: "image",
+        url: `/v1/media/${req.params.id}/content?v=${encodeURIComponent(updatedAt)}`,
+        position: result.position,
+        caption: result.caption,
+      },
+    };
+  });
   app.delete<{ Params: { id: string } }>("/v1/me/media/:id", async (req) => {
     const storageKey = await ctx.db.runTransaction(async (tx) => {
       const ref = ctx.ref("media", req.params.id),
