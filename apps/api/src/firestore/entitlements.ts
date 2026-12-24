@@ -598,53 +598,59 @@ export function registerFirestoreEntitlements(
     let exhausted = false;
     let lastProcessedRow: any = null;
 
-    while (data.length < limit && scanned < 200 && !exhausted) {
-      let query = ctx
-        .collection("swipes")
-        .where("actorId", "==", req.actor)
-        .orderBy("createdAt")
-        .orderBy("id")
-        .limit(Math.min(50, 200 - scanned));
-      if (after) query = query.startAfter(...after);
-      const snapshot = await query.get();
-      if (snapshot.empty) {
-        exhausted = true;
-        break;
-      }
-      for (const doc of snapshot.docs) {
-        const swipe = doc.data();
-        scanned++;
-        after = [swipe.createdAt, swipe.id];
-        lastProcessedRow = swipe;
-        if (swipe.action !== "like" && swipe.action !== "super_like") continue;
-        const target = swipe.targetUserId as string;
-        const [userDoc, profileDoc, block1, block2] = await ctx.db.getAll(
-          ctx.ref("users", target),
-          ctx.ref("profiles", target),
-          ctx.ref("blocks", `${req.actor}_${target}`),
-          ctx.ref("blocks", `${target}_${req.actor}`)
-        );
-        const profile = profileDoc.data();
-        if (
-          block1.exists ||
-          block2.exists ||
-          !ctx.availableUser(userDoc.data()) ||
-          !complete(ctx, profile) ||
-          profile?.visibility !== "public"
-        ) {
-          continue;
-        }
-        const dto = await ctx.profile(target);
-        if (!(dto.media?.length > 0)) continue;
-        data.push({
-          targetProfile: dto,
-          action: swipe.action,
-          createdAt: swipe.createdAt,
-        });
-        if (data.length === limit) break;
-      }
-      if (snapshot.size < Math.min(50, 200)) exhausted = true;
+    const allSwipeSnap = await ctx
+      .collection("swipes")
+      .where("actorId", "==", req.actor)
+      .get();
+    let orderedSwipes = allSwipeSnap.docs
+      .map((d) => d.data())
+      .sort(
+        (a, b) =>
+          String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+          String(a.id ?? "").localeCompare(String(b.id ?? ""))
+      );
+    if (after) {
+      const [cTime, cId] = after;
+      orderedSwipes = orderedSwipes.filter(
+        (r) =>
+          String(r.createdAt ?? "") > String(cTime) ||
+          (String(r.createdAt ?? "") === String(cTime) &&
+            String(r.id ?? "") > String(cId))
+      );
     }
+
+    for (const swipe of orderedSwipes) {
+      scanned++;
+      after = [swipe.createdAt, swipe.id];
+      lastProcessedRow = swipe;
+      if (swipe.action !== "like" && swipe.action !== "super_like") continue;
+      const target = swipe.targetUserId as string;
+      const [userDoc, profileDoc, block1, block2] = await ctx.db.getAll(
+        ctx.ref("users", target),
+        ctx.ref("profiles", target),
+        ctx.ref("blocks", `${req.actor}_${target}`),
+        ctx.ref("blocks", `${target}_${req.actor}`)
+      );
+      const profile = profileDoc.data();
+      if (
+        block1.exists ||
+        block2.exists ||
+        !ctx.availableUser(userDoc.data()) ||
+        !complete(ctx, profile) ||
+        profile?.visibility !== "public"
+      ) {
+        continue;
+      }
+      const dto = await ctx.profile(target);
+      if (!(dto.media?.length > 0)) continue;
+      data.push({
+        targetProfile: dto,
+        action: swipe.action,
+        createdAt: swipe.createdAt,
+      });
+      if (data.length === limit) break;
+    }
+    exhausted = scanned >= orderedSwipes.length;
 
     return {
       data,
@@ -758,10 +764,13 @@ export function registerFirestoreEntitlements(
     const snap = await ctx
       .collection("swipes")
       .where("actorId", "==", req.actor)
-      .orderBy("createdAt")
-      .limit(50)
       .get();
     const lastPass = [...snap.docs]
+      .sort((a, b) =>
+        String(a.data().createdAt ?? "").localeCompare(
+          String(b.data().createdAt ?? "")
+        )
+      )
       .reverse()
       .find((d) => d.data().action === "pass");
     if (!lastPass) {
@@ -772,6 +781,7 @@ export function registerFirestoreEntitlements(
       await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
       tx.delete(lastPass!.ref);
     });
+    ctx.cache.invalidatePrefix(`discovery:${req.actor}:`);
     return {
       data: {
         rewound: true,

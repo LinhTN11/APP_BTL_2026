@@ -31,8 +31,42 @@ export async function authenticate(
 ) {
   if (!token || token.length > 512)
     return fail(401, "UNAUTHORIZED", "Vui lòng đăng nhập");
-  const sessionKey = hash(token),
-    session = (await ctx.ref("sessions", sessionKey).get()).data();
+  const sessionKey = hash(token);
+  const cacheKey = `auth:${sessionKey}`;
+  const cached = ctx.cache.get<{
+    userId: string;
+    sessionKey: string;
+    expiresAt: number;
+    accountStatus: string;
+    demoAccount: boolean;
+    userMode?: string;
+    sessionMode?: string;
+  }>(cacheKey);
+  if (cached) {
+    if (cached.expiresAt <= ctx.config.now()) {
+      ctx.cache.invalidate(cacheKey);
+      return fail(401, "SESSION_EXPIRED", "Phiên đăng nhập không còn hiệu lực");
+    }
+    const isRestrictedAllowed =
+      options?.allowRestricted === true &&
+      cached.accountStatus === "restricted" &&
+      (ctx.config.demoMode || (!cached.demoAccount && cached.userMode !== "demo"));
+    const isActiveAllowed =
+      cached.accountStatus === "active" &&
+      (ctx.config.demoMode || (!cached.demoAccount && cached.userMode !== "demo"));
+    if (
+      (!isActiveAllowed && !isRestrictedAllowed) ||
+      (!ctx.config.demoMode && cached.sessionMode === "demo")
+    ) {
+      return fail(401, "SESSION_EXPIRED", "Phiên đăng nhập không còn hiệu lực");
+    }
+    return {
+      userId: cached.userId,
+      sessionKey: cached.sessionKey,
+      expiresAt: cached.expiresAt,
+    };
+  }
+  const session = (await ctx.ref("sessions", sessionKey).get()).data();
   if (
     !session ||
     session.revokedAt !== null ||
@@ -49,6 +83,19 @@ export async function authenticate(
     (!ctx.config.demoMode && session.mode === "demo")
   )
     return fail(401, "SESSION_EXPIRED", "Phiên đăng nhập không còn hiệu lực");
+  ctx.cache.set(
+    cacheKey,
+    {
+      userId: session.userId as string,
+      sessionKey,
+      expiresAt: session.expiresAt as number,
+      accountStatus: String(user?.accountStatus ?? ""),
+      demoAccount: Boolean(user?.demoAccount),
+      userMode: user?.mode as string | undefined,
+      sessionMode: session.mode as string | undefined,
+    },
+    60_000,
+  );
   return {
     userId: session.userId as string,
     sessionKey,
@@ -261,6 +308,7 @@ export function registerFirestoreAuth(
   );
   app.get("/v1/me", async (req) => ({ data: await ctx.user(req.actor) }));
   app.post("/v1/auth/logout", async (req) => {
+    ctx.cache.invalidate(`auth:${req.sessionId}`);
     await ctx
       .ref("sessions", req.sessionId)
       .update({ revokedAt: ctx.config.now() });

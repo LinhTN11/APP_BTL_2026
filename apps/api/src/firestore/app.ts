@@ -20,6 +20,7 @@ import { registerFirestoreDatePlans } from "./date-plans.js";
 import { registerFirestoreAi } from "./ai.js";
 import { registerFirestorePersonalization } from "./personalization.js";
 import { registerFirestoreVenues } from "./venues.js";
+import { isCloudinaryConfigured } from "../providers/cloudinary.js";
 import { registerApiDocs } from "../api-docs.js";
 
 declare module "fastify" {
@@ -144,8 +145,18 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
     req.sessionId = session.sessionKey;
   });
   app.get("/health", async () => {
-    await ctx.root.get();
-    return { data: { status: "ok", database: ctx.database, version: "0.2.0" } };
+    await ctx.cache.getOrLoad("health:root", 60_000, async () => {
+      await ctx.root.get();
+      return true;
+    });
+    return {
+      data: {
+        status: "ok",
+        database: ctx.database,
+        cache: ctx.cache.stats(),
+        version: "0.2.0",
+      },
+    };
   });
   app.get("/v1/capabilities", async () => ({
     data: [
@@ -165,8 +176,10 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
       {
         name: "profile-images",
         mode: "real",
-        storage: "backend-filesystem",
-        notice: "Metadata trong Firestore; ảnh chưa lưu cloud storage",
+        storage: isCloudinaryConfigured() ? "cloudinary" : "backend-filesystem",
+        notice: isCloudinaryConfigured()
+          ? "Ảnh lưu trên Cloudinary CDN; metadata trong Firestore"
+          : "Metadata trong Firestore; ảnh chưa lưu cloud storage",
       },
       { name: "location", mode: "real" },
       {
@@ -178,7 +191,7 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
       {
         name: "chat-images",
         mode: "real",
-        storage: "backend-filesystem",
+        storage: isCloudinaryConfigured() ? "cloudinary" : "backend-filesystem",
       },
       {
         name: "otp",

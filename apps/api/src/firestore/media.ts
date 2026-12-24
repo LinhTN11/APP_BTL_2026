@@ -1,8 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { createReadStream } from "node:fs";
 import { writeFile, unlink, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { FirestoreContext, fail, uid } from "./context.js";
+import { isCloudinaryConfigured, uploadToCloudinary } from "../providers/cloudinary.js";
 import { object, uuid } from "../schemas.js";
 import {
   pairDocumentId,
@@ -54,6 +55,10 @@ export function registerFirestoreMedia(
       storageKey = `${id}.bin`,
       path = mediaPath(ctx, storageKey);
     await writeFile(path, bytes, { flag: "wx" });
+    let cloudinary: { secureUrl: string; publicId: string } | null = null;
+    if (isCloudinaryConfigured()) {
+      cloudinary = await uploadToCloudinary(bytes, type, "gap-dating/profiles").catch(() => null);
+    }
     try {
       const position = await ctx.db.runTransaction(async (tx) => {
         const ref = ctx.ref("profiles", req.actor),
@@ -84,6 +89,12 @@ export function registerFirestoreMedia(
           mime: type,
           position: ids.length,
           scope: "profile",
+          ...(cloudinary
+            ? {
+                externalUrl: cloudinary.secureUrl,
+                cloudinaryPublicId: cloudinary.publicId,
+              }
+            : {}),
           createdAt: ctx.date(),
         });
         return ids.length;
@@ -304,57 +315,84 @@ export function registerFirestoreMedia(
   app.get<{ Params: { id: string } }>(
     "/v1/media/:id/content",
     async (req, reply) => {
-      const m = await ctx.db.runTransaction(async (tx) => {
-        const media = (await tx.get(ctx.ref("media", req.params.id))).data();
-        if (
-          !media ||
-          (media.scope !== "profile" && media.scope !== "chat") ||
-          (!ctx.config.demoMode && media.mode === "demo")
-        )
-          return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
-        if (media.scope === "chat") {
-          await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
-          if (typeof media.matchId !== "string") {
-            return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
-          }
-          await requireActiveFirestoreMatch(ctx, req.actor, media.matchId, tx);
-          return media;
-        }
-        if (media.userId !== req.actor) {
-          const pair = pairDocumentId(req.actor, media.userId);
-          const [user, p, b1, b2, match] = await tx.getAll(
-            ctx.ref("users", media.userId),
-            ctx.ref("profiles", media.userId),
-            ctx.ref("blocks", `${req.actor}_${media.userId}`),
-            ctx.ref("blocks", `${media.userId}_${req.actor}`),
-            ctx.ref("matches", pair)
-          );
-          const profile = p.data();
-          if (
-            !ctx.availableUser(user.data()) ||
-            !profile ||
-            profile.visibility !== "public" ||
-            b1.exists ||
-            b2.exists ||
-            match.data()?.status === "ended" ||
-            !profile.dateOfBirth ||
-            ctx.age(profile.dateOfBirth) < 18 ||
-            !profile.displayName.trim() ||
-            !profile.bio.trim() ||
-            !(profile.mediaIds ?? []).includes(req.params.id)
-          )
-            fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
-        }
-        return media;
-      });
-      const path = mediaPath(ctx, m.storageKey);
-      try {
-        await stat(path);
-      } catch {
-        return fail(404, "NOT_FOUND", "Tệp ảnh không còn trên máy chủ media");
+      const m = await ctx.cache.getOrLoad(
+        `media:${req.actor}:${req.params.id}`,
+        120_000,
+        () =>
+          ctx.db.runTransaction(async (tx) => {
+            const media = (await tx.get(ctx.ref("media", req.params.id))).data();
+            if (
+              !media ||
+              (media.scope !== "profile" && media.scope !== "chat") ||
+              (!ctx.config.demoMode && media.mode === "demo")
+            )
+              return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+            if (media.scope === "chat") {
+              await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+              if (typeof media.matchId !== "string") {
+                return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+              }
+              await requireActiveFirestoreMatch(ctx, req.actor, media.matchId, tx);
+              return media;
+            }
+            if (media.userId !== req.actor) {
+              const pair = pairDocumentId(req.actor, media.userId);
+              const [user, p, b1, b2, match] = await tx.getAll(
+                ctx.ref("users", media.userId),
+                ctx.ref("profiles", media.userId),
+                ctx.ref("blocks", `${req.actor}_${media.userId}`),
+                ctx.ref("blocks", `${media.userId}_${req.actor}`),
+                ctx.ref("matches", pair)
+              );
+              const profile = p.data();
+              if (
+                !ctx.availableUser(user.data()) ||
+                !profile ||
+                profile.visibility !== "public" ||
+                b1.exists ||
+                b2.exists ||
+                match.data()?.status === "ended" ||
+                !profile.dateOfBirth ||
+                ctx.age(profile.dateOfBirth) < 18 ||
+                !profile.displayName.trim() ||
+                !profile.bio.trim() ||
+                !(profile.mediaIds ?? []).includes(req.params.id)
+              )
+                fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+            }
+            return media;
+          }),
+      );
+      const externalUrl =
+        typeof m.externalUrl === "string" && /^https:\/\//.test(m.externalUrl)
+          ? m.externalUrl
+          : null;
+      if (externalUrl && externalUrl.startsWith("https://res.cloudinary.com/")) {
+        reply.header("Cache-Control", "private, max-age=300");
+        return reply.redirect(externalUrl);
       }
-      reply.header("Cache-Control", "private, no-store").type(m.mime);
-      return reply.send(createReadStream(path));
+      const candidatePaths = m.storageKey
+        ? [
+            mediaPath(ctx, m.storageKey),
+            join(resolve(ctx.config.dataDir, "..", "..", "data", "media"), m.storageKey),
+          ]
+        : [];
+      for (const candidate of candidatePaths) {
+        try {
+          await stat(candidate);
+          reply
+            .header("Cache-Control", "private, max-age=300")
+            .type(m.mime || "image/jpeg");
+          return reply.send(createReadStream(candidate));
+        } catch {
+          // Try next fallback location
+        }
+      }
+      if (externalUrl) {
+        reply.header("Cache-Control", "private, max-age=300");
+        return reply.redirect(externalUrl);
+      }
+      return fail(404, "NOT_FOUND", "Tệp ảnh không còn trên máy chủ media");
     }
   );
   app.post("/v1/me/verification/selfie", async (req) => {

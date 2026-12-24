@@ -242,6 +242,8 @@ export function registerFirestoreMatching(
   ctx: FirestoreContext
 ) {
   app.get("/v1/discovery", async (req) => {
+    const queryCacheKey = `discovery:${req.actor}:${req.url}`;
+    return ctx.cache.getOrLoad(queryCacheKey, 45_000, async () => {
     const { limit, cursor } = pagination(req.query);
     const queryObj = (req.query ?? {}) as Record<string, unknown>;
     const topicId =
@@ -528,6 +530,7 @@ export function registerFirestoreMatching(
         ...(emptyReason ? { emptyReason } : {}),
       },
     };
+    });
   });
   app.post(
     "/v1/swipes",
@@ -691,7 +694,11 @@ export function registerFirestoreMatching(
         }
         return { swipeId: savedSwipe.id, match: savedMatch, created: !match && !!savedMatch };
       });
+      ctx.cache.invalidatePrefix(`discovery:${actor}:`);
       if (result.created && result.match) {
+        for (const memberId of result.match.memberIds) {
+          ctx.cache.invalidatePrefix(`matches:${memberId}:`);
+        }
         const { authenticate } = await import("./auth.js");
         for (const memberId of result.match.memberIds) {
           try {
@@ -718,6 +725,8 @@ export function registerFirestoreMatching(
     }
   );
   app.get("/v1/matches", async (req) => {
+    const matchesCacheKey = `matches:${req.actor}:${req.url}`;
+    return ctx.cache.getOrLoad(matchesCacheKey, 20_000, async () => {
     const { limit, cursor } = pagination(req.query);
     let query = ctx
       .collection("matches")
@@ -751,6 +760,7 @@ export function registerFirestoreMatching(
             : null,
       },
     };
+    });
   });
   app.delete<{ Params: { id: string } }>("/v1/matches/:id", async (req) => {
     const body = req.body as any;
@@ -783,6 +793,8 @@ export function registerFirestoreMatching(
         });
       return true;
     });
+    ctx.cache.invalidatePrefix(`matches:${req.actor}:`);
+    ctx.cache.invalidatePrefix(`media:${req.actor}:`);
     if (ended) endFirestoreMatchRooms(ctx, req.params.id, "unmatched");
     return { data: { ended: true } };
   });

@@ -60,10 +60,13 @@ async function callOpenRouter(
       body: JSON.stringify({
         model,
         messages: request.messages,
-        max_tokens: Math.max(request.maxTokens ?? 700, 700),
+        max_tokens: Math.max(request.maxTokens ?? 1200, 1200),
         temperature: request.temperature ?? 0.6,
+        ...(model === "openrouter/free" || model.includes("reasoning")
+          ? { reasoning: { effort: "low" } }
+          : {}),
       }),
-      signal: AbortSignal.timeout(config.timeoutMs ?? 22_000),
+      signal: AbortSignal.timeout(config.timeoutMs ?? 60_000),
     });
   } catch (error: any) {
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {

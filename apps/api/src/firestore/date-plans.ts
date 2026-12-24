@@ -106,21 +106,28 @@ export function registerFirestoreDatePlans(
       const match = (await ctx.ref("matches", matchId).get()).data();
       assertMatchMember(match, req.actor);
     }
-    let query = matchId
-      ? ctx
-          .collection("datePlans")
-          .where("matchId", "==", matchId)
-          .orderBy("createdAt")
-          .orderBy("id")
-          .limit(limit + 1)
+    const snap = await (matchId
+      ? ctx.collection("datePlans").where("matchId", "==", matchId).get()
       : ctx
           .collection("datePlans")
           .where("memberIds", "array-contains", req.actor)
-          .orderBy("createdAt")
-          .orderBy("id")
-          .limit(limit + 1);
-    if (cursor) query = query.startAfter(...cursor);
-    const rows = (await query.get()).docs.map((doc) => doc.data());
+          .get());
+    let rows = snap.docs
+      .map((doc) => doc.data())
+      .sort(
+        (a, b) =>
+          String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+          String(a.id ?? "").localeCompare(String(b.id ?? ""))
+      );
+    if (cursor) {
+      const [cTime, cId] = cursor;
+      rows = rows.filter(
+        (r) =>
+          String(r.createdAt ?? "") > String(cTime) ||
+          (String(r.createdAt ?? "") === String(cTime) &&
+            String(r.id ?? "") > String(cId))
+      );
+    }
     const page = rows.slice(0, limit);
     return {
       data: page.map(datePlanDto),

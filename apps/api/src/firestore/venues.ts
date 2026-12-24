@@ -679,14 +679,26 @@ export function registerFirestoreVenues(
         fail(404, "NOT_FOUND", "Không tìm thấy địa điểm");
       }
       const { limit, cursor } = pagination(req.query);
-      let query = ctx
+      const snap = await ctx
         .collection("venueReviews")
         .where("venueId", "==", req.params.id)
-        .orderBy("createdAt")
-        .orderBy("id")
-        .limit(limit + 1);
-      if (cursor) query = query.startAfter(...cursor);
-      const rows = (await query.get()).docs.map((d) => d.data());
+        .get();
+      let rows = snap.docs
+        .map((d) => d.data())
+        .sort(
+          (a, b) =>
+            String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+            String(a.id ?? "").localeCompare(String(b.id ?? ""))
+        );
+      if (cursor) {
+        const [cTime, cId] = cursor;
+        rows = rows.filter(
+          (r) =>
+            String(r.createdAt ?? "") > String(cTime) ||
+            (String(r.createdAt ?? "") === String(cTime) &&
+              String(r.id ?? "") > String(cId))
+        );
+      }
       const page = rows.slice(0, limit);
       return {
         data: page.map((r) => ({

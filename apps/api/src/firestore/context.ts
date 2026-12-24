@@ -17,6 +17,7 @@ import {
   createOpenRouterProvider,
   type AiProvider,
 } from "../providers/openrouter.js";
+import { LocalCache } from "./local-cache.js";
 export { ApiError, fail, hash, uid } from "../shared.js";
 
 export interface OpenRouterOptions {
@@ -47,6 +48,7 @@ export class FirestoreContext {
   readonly config;
   readonly database;
   readonly aiProvider?: AiProvider;
+  readonly cache = new LocalCache(2000);
   constructor(
     public db: Firestore,
     private adminApp: App,
