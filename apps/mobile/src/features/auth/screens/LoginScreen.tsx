@@ -8,17 +8,16 @@ import {
   Checkbox,
   Feedback,
   Field,
+  JellyPillBar,
   Label,
   Page,
   Palette,
-  Panel,
   useSemanticColors,
   useTask,
 } from '../../../shared/ui';
 import { EmailAuthForm } from '../components/EmailAuthForm';
 import { FirstSetupForm } from '../components/FirstSetupForm';
 import GoogleSignInButton from '../components/GoogleSignInButton';
-import { ServerSettingsPanel } from '../components/ServerSettingsPanel';
 import { WelcomeHero } from '../components/WelcomeHero';
 import { useAuthFlow } from '../hooks/useAuthFlow';
 
@@ -34,7 +33,6 @@ export default function Login({
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
   const [focused, setFocused] = useState<string | null>(null);
-  const [settings, setSettings] = useState(false);
   const task = useTask();
   const auth = useAuthFlow({ initialUrl, onLogin, task });
 
@@ -56,7 +54,7 @@ export default function Login({
             <View
               style={[
                 styles.rootAlert,
-                { backgroundColor: semantic.errorSoft, borderColor: p.error },
+                { backgroundColor: semantic.errorSoft },
               ]}
             >
               <Text
@@ -91,73 +89,49 @@ export default function Login({
               consent={auth.consent}
               intent={auth.intent}
             />
-            <View
-              style={[
-                styles.modeTrack,
-                { backgroundColor: p.soft, borderColor: p.border },
+            <JellyPillBar
+              allowReselect
+              trackColor={p.soft}
+              pillColor={p.primary}
+              activeLabelColor={p.onPrimary}
+              mutedLabelColor={p.muted}
+              pillHeight={42}
+              activeKey={auth.intent}
+              onSelect={key => {
+                if (task.busy) {
+                  return;
+                }
+                auth.setIntent(key as 'login' | 'register');
+                auth.setAuthOpen(true);
+                auth.setPassword('');
+                auth.setConfirmation('');
+              }}
+              tabs={[
+                { key: 'register', label: 'Tạo tài khoản' },
+                { key: 'login', label: 'Đăng nhập' },
               ]}
-            >
-              <View style={styles.modeSlot}>
-                <Button
-                  compact
-                  pill
-                  primary={auth.intent === 'register'}
-                  label="Tạo tài khoản"
-                  disabled={task.busy}
-                  onPress={() => {
-                    auth.setIntent('register');
-                    auth.setAuthOpen(true);
-                    auth.setPassword('');
-                    auth.setConfirmation('');
-                  }}
-                />
-              </View>
-              <View style={styles.modeSlot}>
-                <Button
-                  compact
-                  pill
-                  primary={auth.intent === 'login'}
-                  label="Đăng nhập"
-                  disabled={task.busy}
-                  onPress={() => {
-                    auth.setIntent('login');
-                    auth.setAuthOpen(true);
-                    auth.setPassword('');
-                    auth.setConfirmation('');
-                  }}
-                />
-              </View>
-            </View>
+            />
             {auth.authOpen && (
               <>
                 {auth.otpAvailable && (
-                  <View
-                    style={[
-                      styles.modeTrack,
-                      { backgroundColor: p.soft, borderColor: p.border },
+                  <JellyPillBar
+                    trackColor={p.soft}
+                    pillColor={p.surface}
+                    activeLabelColor={p.ink}
+                    mutedLabelColor={p.muted}
+                    pillHeight={38}
+                    activeKey={auth.authMethod}
+                    onSelect={key => {
+                      if (task.busy) {
+                        return;
+                      }
+                      auth.setAuthMethod(key as 'email' | 'phone');
+                    }}
+                    tabs={[
+                      { key: 'email', label: 'Email' },
+                      { key: 'phone', label: 'Số điện thoại' },
                     ]}
-                  >
-                    <View style={styles.modeSlot}>
-                      <Button
-                        compact
-                        pill
-                        secondary={auth.authMethod === 'email'}
-                        label="Email"
-                        disabled={task.busy}
-                        onPress={() => auth.setAuthMethod('email')}
-                      />
-                    </View>
-                    <View style={styles.modeSlot}>
-                      <Button
-                        compact
-                        pill
-                        secondary={auth.authMethod === 'phone'}
-                        label="Số điện thoại"
-                        disabled={task.busy}
-                        onPress={() => auth.setAuthMethod('phone')}
-                      />
-                    </View>
-                  </View>
+                  />
                 )}
 
                 {auth.authMethod === 'email' || !auth.otpAvailable ? (
@@ -173,7 +147,7 @@ export default function Login({
                     onChangeConfirmation={auth.setConfirmation}
                   />
                 ) : (
-                  <Panel style={styles.phonePanel}>
+                  <View style={styles.phoneGroup}>
                     {!auth.otpChallenge ? (
                       <>
                         <Field
@@ -183,6 +157,8 @@ export default function Login({
                           keyboardType="phone-pad"
                           onChangeText={auth.setPhone}
                           placeholder="+84912345678"
+                          borderless
+                          backgroundColor={p.soft}
                         />
                         <Label muted>
                           Chế độ thử nghiệm chưa kết nối SMS thật. Mã xác minh
@@ -202,14 +178,17 @@ export default function Login({
                           maxLength={6}
                           onChangeText={auth.setOtpCode}
                           placeholder="000000"
+                          borderless
+                          backgroundColor={p.soft}
                         />
                       </>
                     )}
-                  </Panel>
+                  </View>
                 )}
               </>
             )}
             <Checkbox
+              borderless
               checked={auth.consent}
               disabled={task.busy}
               onChange={() => {
@@ -303,26 +282,19 @@ export default function Login({
               }
               onPress={auth.google}
             />
-            <Label muted>
-              {Platform.OS !== 'android'
-                ? 'Google Sign-In hiện hỗ trợ Android.'
-                : auth.provider?.mode === 'unavailable'
-                  ? auth.provider.reason ||
-                  'Đăng nhập Google chưa được cấu hình. Vui lòng thử lại sau.'
-                  : auth.provider?.mode === 'real'
-                    ? null
-                    : 'Đang kiểm tra kết nối đăng nhập…'}
-            </Label>
-            {auth.provider?.mode !== 'real' && (
-              <Button
-                label="Thử lại kết nối"
-                disabled={task.busy}
-                onPress={() => auth.connect(auth.url)}
-              />
+            {(Platform.OS !== 'android' ||
+              auth.provider?.mode === 'unavailable') && (
+              <Label muted>
+                {Platform.OS !== 'android'
+                  ? 'Google Sign-In hiện hỗ trợ Android.'
+                  : auth.provider?.reason ||
+                    'Đăng nhập Google chưa được cấu hình. Vui lòng thử lại sau.'}
+              </Label>
             )}
             {auth.authOpen && (
               <Button
                 compact
+                ghost
                 label="Về màn chào mừng"
                 disabled={task.busy}
                 onPress={() => {
@@ -330,20 +302,6 @@ export default function Login({
                   auth.setPassword('');
                   auth.setConfirmation('');
                 }}
-              />
-            )}
-            {__DEV__ && (
-              <ServerSettingsPanel
-                open={settings}
-                url={auth.url}
-                provider={auth.provider}
-                busy={task.busy}
-                onToggle={() => setSettings(value => !value)}
-                onChangeUrl={value => {
-                  auth.setUrl(value);
-                  auth.setProvider(null);
-                }}
-                onConnect={() => auth.connect(auth.url)}
               />
             )}
           </>
@@ -356,21 +314,13 @@ export default function Login({
 const styles = StyleSheet.create({
   scene: { gap: 14 },
   rootAlert: {
-    borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   rootAlertText: { fontFamily: fonts.strong, fontSize: 13.5, lineHeight: 19 },
-  modeTrack: {
-    flexDirection: 'row',
-    padding: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    gap: 6,
-  },
   modeSlot: { flex: 1 },
-  phonePanel: { padding: 14, gap: 10, borderRadius: 18 },
+  phoneGroup: { gap: 10 },
   otpActions: { flexDirection: 'row', gap: 8 },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dividerLine: { flex: 1, height: 1 },

@@ -5,7 +5,6 @@ import {
   Field,
   Label,
   Palette,
-  Panel,
   useSemanticColors,
 } from '../../../shared/ui';
 
@@ -49,7 +48,7 @@ export function EmailAuthForm({
   );
 
   return (
-    <Panel>
+    <View style={styles.formGroup}>
       <Field
         onFocus={() => onFocusField('email')}
         onBlur={() => onFocusField(null)}
@@ -60,6 +59,8 @@ export function EmailAuthForm({
         keyboardType="email-address"
         maxLength={254}
         placeholder="ban@example.com"
+        borderless
+        backgroundColor={p.soft}
       />
       <Field
         onFocus={() => onFocusField('password')}
@@ -71,6 +72,8 @@ export function EmailAuthForm({
         secureTextEntry={!showPassword}
         rightAction={passwordToggle}
         maxLength={128}
+        borderless
+        backgroundColor={p.soft}
       />
       {intent === 'register' && (
         <>
@@ -106,14 +109,19 @@ export function EmailAuthForm({
             secureTextEntry={!showPassword}
             rightAction={passwordToggle}
             maxLength={128}
+            borderless
+            backgroundColor={p.soft}
           />
         </>
       )}
-    </Panel>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  formGroup: {
+    gap: 12,
+  },
   passwordHintRow: {
     flexDirection: 'row',
     alignItems: 'center',
