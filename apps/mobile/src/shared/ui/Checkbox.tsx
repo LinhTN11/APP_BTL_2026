@@ -1,19 +1,29 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CheckIcon } from '../icons';
 import { Palette, useSemanticColors } from '../theme/palette';
 import { s } from './styles';
+
+const styles = StyleSheet.create({
+  borderlessContainer: {
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 4,
+  },
+});
 
 export function Checkbox({
   label,
   checked,
   onChange,
   disabled = false,
+  borderless = false,
 }: {
   label: string;
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
+  borderless?: boolean;
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
@@ -22,10 +32,12 @@ export function Checkbox({
       style={[
         s.control,
         s.checkboxContainer,
-        {
-          backgroundColor: checked ? semantic.accentSoft : p.surface,
-          borderColor: checked ? p.accent : p.border,
-        },
+        borderless
+          ? styles.borderlessContainer
+          : {
+              backgroundColor: checked ? semantic.accentSoft : p.surface,
+              borderColor: checked ? p.accent : p.border,
+            },
       ]}
     >
       <Pressable

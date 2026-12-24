@@ -187,6 +187,7 @@ export function JellyPillBar({
   mutedLabelColor = '#8E94A3',
   pillHeight,
   pillRadius = 999,
+  allowReselect = false,
   style,
 }: {
   tabs: JellyPillTab[];
@@ -198,6 +199,7 @@ export function JellyPillBar({
   mutedLabelColor?: string;
   pillHeight?: number;
   pillRadius?: number;
+  allowReselect?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const reduceMotion = useReducedMotion();
@@ -251,6 +253,7 @@ export function JellyPillBar({
     count,
     reduceMotion,
     onSelect,
+    allowReselect,
     restLeftForIndex,
   });
   latestRef.current = {
@@ -260,6 +263,7 @@ export function JellyPillBar({
     count,
     reduceMotion,
     onSelect,
+    allowReselect,
     restLeftForIndex,
   };
 
@@ -545,7 +549,8 @@ export function JellyPillBar({
           runSettleJelly(targetIdx, true);
           if (
             targetTab &&
-            targetTab.key !== state.tabs[state.activeIndex]?.key
+            (state.allowReselect ||
+              targetTab.key !== state.tabs[state.activeIndex]?.key)
           ) {
             state.onSelect(targetTab.key);
           }
