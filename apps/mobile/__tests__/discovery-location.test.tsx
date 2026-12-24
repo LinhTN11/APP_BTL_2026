@@ -315,36 +315,54 @@ test('profile GPS consent preserves unsaved form and notifies parent only after 
     throw new Error(path);
   });
   jest.mocked(currentLocation).mockResolvedValue(gps);
-  const alert = jest.spyOn(Alert, 'alert');
+  const pressByLabel = (label: string) =>
+    tree.root.find(
+      node =>
+        node.props?.accessibilityLabel === label &&
+        typeof node.props?.onPress === 'function',
+    );
   await act(async () => { tree = renderer.create(<MyProfile api={{ request } as unknown as Api} onSaved={saved} onDirty={jest.fn()} />); });
+  await act(async () => { pressByLabel('Khác · 26').props.onPress(); });
   act(() => tree.root.findAllByType(Field).find(node => node.props.label === 'Tên hiển thị')!.props.onChangeText('Unsaved name'));
   saved.mockClear();
-  let completion!: Promise<void>;
-  await act(async () => { completion = button('Lấy GPS / xem trước').props.onPress(); });
-  expect(saved).not.toHaveBeenCalled();
-  expect(button('Lưu hồ sơ').props.disabled).toBe(true);
-  await act(async () => { alert.mock.calls[0][2]![1].onPress!(); await completion; });
+  await act(async () => { pressByLabel('Vị trí GPS').props.onPress(); });
+  await act(async () => {
+    await pressByLabel('Lấy GPS / xem trước').props.onPress();
+  });
   expect(request).toHaveBeenCalledWith('/v1/me/location', 'PUT', { ...gps, consent: true });
   expect(saved).toHaveBeenCalledWith();
+  await act(async () => { pressByLabel('Khác · 26').props.onPress(); });
   expect(tree.root.findAllByType(Field).find(node => node.props.label === 'Tên hiển thị')!.props.value).toBe('Unsaved name');
-  expect(button('Lưu hồ sơ').props.disabled).toBe(false);
+  expect(pressByLabel('Lưu hồ sơ').props.disabled).toBe(false);
   expect(request.mock.calls.filter(call => call[0] === '/v1/me/profile')).toHaveLength(1);
 });
 
-test('profile stale GPS confirmation after navigation cannot write or notify parent', async () => {
+test('profile stale GPS write after unmount cannot write or notify parent', async () => {
   const saved = jest.fn();
+  let resolveGps!: (loc: typeof gps) => void;
   const request = jest.fn(async (path: string) => {
     if (path === '/v1/me/profile') { return { data: ownProfile }; }
     throw new Error(path);
   });
-  jest.mocked(currentLocation).mockResolvedValue(gps);
-  const alert = jest.spyOn(Alert, 'alert');
+  jest.mocked(currentLocation).mockImplementationOnce(
+    () => new Promise(resolve => { resolveGps = resolve; }),
+  );
+  const pressByLabel = (label: string) =>
+    tree.root.find(
+      node =>
+        node.props?.accessibilityLabel === label &&
+        typeof node.props?.onPress === 'function',
+    );
   await act(async () => { tree = renderer.create(<MyProfile api={{ request } as unknown as Api} onSaved={saved} onDirty={jest.fn()} />); });
   saved.mockClear();
+  await act(async () => { pressByLabel('Vị trí GPS').props.onPress(); });
   let completion!: Promise<void>;
-  await act(async () => { completion = button('Lấy GPS / xem trước').props.onPress(); });
+  await act(async () => {
+    pressByLabel('Lấy GPS / xem trước').props.onPress();
+    completion = Promise.resolve();
+  });
   act(() => tree.unmount());
-  await act(async () => { alert.mock.calls[0][2]![1].onPress!(); await completion; });
+  await act(async () => { resolveGps(gps); await completion; });
   expect(writes(request)).toHaveLength(0);
   expect(saved).not.toHaveBeenCalled();
 });

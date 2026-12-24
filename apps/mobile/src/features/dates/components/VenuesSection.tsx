@@ -1,32 +1,82 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  CalendarPlus,
+  CaretRight,
+  CheckCircle,
+  MagnifyingGlass,
+  MapPin,
+  NavigationArrow,
+  ShieldCheck,
+  Star,
+  Ticket,
+  XCircle,
+} from 'phosphor-react-native';
 import type { Api, VenueItem, VenueReview } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import {
-  Button,
-  Checkbox,
-  Chip,
-  Choice,
+  BottomSheet,
   Feedback,
   Field,
-  Label,
   Palette,
-  Panel,
-  SectionHeader,
+  useSemanticColors,
   useTask,
 } from '../../../shared/ui';
-import { getVenueReviews, getVenues, submitVenueReview } from '../datesApi';
+import {
+  PLACE_IMAGE_HEADERS,
+  getVenueReviews,
+  getVenues,
+  submitVenueReview,
+} from '../datesApi';
+
+const STAR_OPTIONS = ['5', '4', '3', '2', '1'] as const;
+
+interface VenuesCacheEntry {
+  venues: VenueItem[];
+  coordsKey: string;
+}
+
+const venuesCacheByApi = new WeakMap<Api, VenuesCacheEntry>();
+
+function formatCoordsKey(coords?: { lat: number; lon: number } | null): string {
+  if (
+    !coords ||
+    !Number.isFinite(coords.lat) ||
+    !Number.isFinite(coords.lon)
+  ) {
+    return 'none';
+  }
+  return `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`;
+}
 
 export function VenuesSection({
   api,
+  userCoords,
+  locationReady = true,
   onSelectVenueName,
+  onSelectVenue,
 }: {
   api: Api;
+  userCoords?: { lat: number; lon: number } | null;
+  locationReady?: boolean;
   onSelectVenueName?: (name: string) => void;
+  onSelectVenue?: (venue: VenueItem) => void;
 }) {
   const p = React.useContext(Palette);
+  const { isDark } = useSemanticColors();
   const task = useTask();
-  const [venues, setVenues] = useState<VenueItem[]>([]);
+  const [venues, setVenues] = useState<VenueItem[]>(
+    () => venuesCacheByApi.get(api)?.venues ?? [],
+  );
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<VenueItem | null>(null);
   const [reviews, setReviews] = useState<VenueReview[]>([]);
@@ -35,223 +85,829 @@ export function VenuesSection({
   const [wellLit, setWellLit] = useState(true);
   const [crowdedEnough, setCrowdedEnough] = useState(true);
   const [comment, setComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
-  const load = useCallback(async () => {
-    const list = await getVenues(api, query.trim() || undefined);
-    setVenues(list);
-  }, [api, query]);
+  const cardBg = isDark ? '#1A1C24' : '#FFFFFF';
+  const inputBg = isDark ? '#242733' : '#F1F3F8';
+  const mutedFg = isDark ? '#8E94A3' : p.muted;
+
+  const coordsKey = formatCoordsKey(userCoords);
+
+  const load = useCallback(
+    async (customQuery?: string) => {
+      const q = (customQuery ?? query).trim();
+      const list = await getVenues(api, q || undefined, userCoords ?? undefined);
+      setVenues(list);
+      if (!q) {
+        venuesCacheByApi.set(api, { venues: list, coordsKey });
+      }
+    },
+    [api, query, userCoords, coordsKey],
+  );
 
   useEffect(() => {
-    void task.run(load);
+    if (!locationReady) {
+      return;
+    }
+    const cached = venuesCacheByApi.get(api);
+    if (cached && cached.coordsKey === coordsKey && cached.venues.length > 0) {
+      setVenues(cached.venues);
+      return;
+    }
+    if (cached && cached.venues.length > 0) {
+      void load('').catch(() => {});
+    } else {
+      void task.run(() => load(''));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [api, locationReady, coordsKey]);
 
-  const openDetail = (venue: VenueItem) =>
-    task.run(async () => {
-      setSelected(venue);
+  const openDetail = (venue: VenueItem) => {
+    setSelected(venue);
+    setReviews([]);
+    void task.run(async () => {
       const list = await getVenueReviews(api, venue.id);
       setReviews(list);
     });
+  };
 
-  const handleSubmitReview = () =>
-    task.run(async () => {
-      if (!selected) {
-        return;
-      }
-      const saved = await submitVenueReview(api, selected.id, {
-        rating: Number(rating) || 5,
-        wellLit,
-        crowdedEnough,
-        comment: comment.trim() || undefined,
-      });
-      setReviews(prev => [saved, ...prev.filter(r => r.id !== saved.id)]);
-      setComment('');
-      await load();
-      task.setNotice('Đã lưu đánh giá an toàn địa điểm.');
-    });
+  const handleSubmitReview = () => {
+    if (!selected || submittingReview || task.busy) {
+      return;
+    }
+    setSubmittingReview(true);
+    void task
+      .run(async () => {
+        const saved = await submitVenueReview(api, selected.id, {
+          rating: Number(rating) || 5,
+          wellLit,
+          crowdedEnough,
+          comment: comment.trim() || undefined,
+        });
+        setReviews(prev => [saved, ...prev.filter(r => r.id !== saved.id)]);
+        setComment('');
+        await load();
+        task.setNotice('Đã lưu đánh giá an toàn địa điểm.');
+      })
+      .finally(() => setSubmittingReview(false));
+  };
 
   return (
     <View style={styles.section}>
-      <SectionHeader
-        title="Gợi ý địa điểm & An toàn"
-        subtitle="Ưu tiên không gian công cộng, có nguồn dữ liệu rõ ràng"
-      />
+      <View style={styles.headerBlock}>
+        <Text style={[styles.sectionTitle, { color: p.ink }]}>
+          Gợi ý địa điểm & An toàn
+        </Text>
+        <Text style={[styles.sectionSub, { color: mutedFg }]}>
+          Ưu tiên không gian công cộng, có nguồn dữ liệu rõ ràng
+        </Text>
+      </View>
+
       <Feedback task={task} />
 
-      <Panel style={styles.card}>
-        <Field
-          label="Tìm theo tên, quận hoặc loại địa điểm"
+      <View style={[styles.searchBar, { backgroundColor: cardBg }]}>
+        <MagnifyingGlass size={18} weight="fill" color={mutedFg} />
+        <TextInput
+          accessibilityLabel="Tìm địa điểm"
           value={query}
-          editable={!task.busy}
           onChangeText={setQuery}
+          onSubmitEditing={() => {
+            void task.run(() => load());
+          }}
+          placeholder="Tìm tên quán, quận, loại hình..."
+          placeholderTextColor={mutedFg}
+          returnKeyType="search"
+          style={[styles.searchInput, { color: p.ink }]}
         />
-        <Button
-          compact
-          pill
-          secondary
-          label="Tìm địa điểm"
+        {query.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xoá tìm kiếm địa điểm"
+            hitSlop={8}
+            onPress={() => {
+              setQuery('');
+              void task.run(() => load(''));
+            }}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <XCircle size={18} weight="fill" color={mutedFg} />
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tìm địa điểm"
           disabled={task.busy}
-          onPress={() => task.run(load)}
-        />
-      </Panel>
+          onPress={() => {
+            void task.run(() => load());
+          }}
+          style={({ pressed }) => [
+            styles.searchBtn,
+            { backgroundColor: p.primary },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.searchBtnText, { color: p.onPrimary }]}>Tìm</Text>
+        </Pressable>
+      </View>
 
-      {selected && (
-        <Panel style={styles.card}>
-          <View style={styles.rowBetween}>
-            <Text style={[styles.cardTitle, { color: p.ink }]}>
-              {selected.name}
-            </Text>
-            <Button
-              compact
-              label="Đóng"
-              onPress={() => setSelected(null)}
-            />
-          </View>
-          <Label muted>{selected.category} · {selected.district}</Label>
-          <Label>Địa chỉ: {selected.address}</Label>
-          <Label muted>Nguồn: {selected.source}</Label>
-          {selected.safetyNotes.map((note, idx) => (
-            <Label key={idx}>• {note}</Label>
-          ))}
-          {selected.voucher && (
-            <View style={[styles.voucherBox, { borderColor: p.border }]}>
-              <Chip label="Voucher mẫu (Demo)" selected />
-              <Label>{selected.voucher.title}</Label>
-              <Label muted>Mã: {selected.voucher.code} · {selected.voucher.notice}</Label>
-            </View>
-          )}
-          <View style={styles.rowBetween}>
-            <Button
-              compact
-              pill
-              secondary
-              label="Mở bản đồ"
-              onPress={() => {
-                const queryText = encodeURIComponent(
-                  `${selected.name}, ${selected.address}`,
-                );
-                void Linking.openURL(
-                  `https://maps.google.com/?q=${queryText}`,
-                ).catch(() => {});
-              }}
-            />
-            {onSelectVenueName && (
-              <Button
-                compact
-                pill
-                primary
-                label="Chọn cho lịch hẹn"
-                onPress={() => {
-                  onSelectVenueName(`${selected.name} (${selected.address})`);
-                  setSelected(null);
-                }}
-              />
-            )}
-          </View>
-
-          <View style={[styles.reviewBox, { borderColor: p.border }]}>
-            <Text style={[styles.subTitle, { color: p.ink }]}>
-              Đánh giá an toàn địa điểm ({reviews.length})
-            </Text>
-            <Choice
-              label="Mức độ hài lòng (1–5 sao)"
-              value={rating}
-              disabled={task.busy}
-              options={[
-                ['5', '5 ★'],
-                ['4', '4 ★'],
-                ['3', '3 ★'],
-                ['2', '2 ★'],
-                ['1', '1 ★'],
+      {venues.length === 0 && !task.busy ? (
+        <View style={[styles.emptyCard, { backgroundColor: cardBg }]}>
+          <MapPin size={22} weight="fill" color={mutedFg} />
+          <Text style={[styles.emptyText, { color: mutedFg }]}>
+            Chưa tìm thấy địa điểm phù hợp.
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.listStack}>
+          {venues.map(venue => (
+            <Pressable
+              key={venue.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Xem chi tiết ${venue.name}`}
+              onPress={() => openDetail(venue)}
+              style={({ pressed }) => [
+                styles.venueCard,
+                { backgroundColor: cardBg },
+                pressed && styles.pressed,
               ]}
-              onChange={setRating}
-            />
-            <Checkbox
-              label="Ánh sáng tốt, dễ quan sát"
-              checked={wellLit}
-              disabled={task.busy}
-              onChange={() => setWellLit(v => !v)}
-            />
-            <Checkbox
-              label="Có đủ người qua lại / nhân viên"
-              checked={crowdedEnough}
-              disabled={task.busy}
-              onChange={() => setCrowdedEnough(v => !v)}
-            />
-            <Field
-              label="Nhận xét thêm (tuỳ chọn)"
-              value={comment}
-              editable={!task.busy}
-              onChangeText={setComment}
-            />
-            <Button
-              compact
-              pill
-              primary
-              label="Gửi đánh giá địa điểm"
-              disabled={task.busy}
-              onPress={handleSubmitReview}
-            />
-            {reviews.map(rev => (
-              <View key={rev.id} style={styles.revItem}>
-                <Label>
-                  ★ {rev.rating}/5 ·{' '}
-                  {rev.wellLit ? 'Sáng sủa' : 'Hơi tối'} ·{' '}
-                  {rev.crowdedEnough ? 'Đông người' : 'Vắng'}
-                </Label>
-                {!!rev.comment && <Label muted>{rev.comment}</Label>}
+            >
+              {venue.imageUrl ? (
+                <View style={styles.bannerWrap}>
+                  <Image
+                    source={{ uri: venue.imageUrl, headers: PLACE_IMAGE_HEADERS }}
+                    style={styles.bannerImg}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.bannerRatingPill}>
+                    {venue.avgRating != null ? (
+                      <>
+                        <Star size={12} weight="fill" color="#F59E0B" />
+                        <Text style={styles.bannerRatingText}>
+                          {`${venue.avgRating} (${venue.reviewCount})`}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={styles.bannerRatingText}>
+                        {venue.category}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              ) : null}
+
+              <View style={styles.venueBody}>
+                <View style={styles.venueTop}>
+                  {!venue.imageUrl && (
+                    <View
+                      style={[
+                        styles.venueIconCircle,
+                        { backgroundColor: inputBg },
+                      ]}
+                    >
+                      <MapPin size={18} weight="fill" color={p.primary} />
+                    </View>
+                  )}
+                  <View style={styles.venueTitleCol}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.venueName, { color: p.ink }]}
+                    >
+                      {venue.name}
+                    </Text>
+                    {!venue.imageUrl && (
+                      <View style={styles.inlineMetaRow}>
+                        {venue.avgRating != null ? (
+                          <>
+                            <Star size={12} weight="fill" color="#F59E0B" />
+                            <Text
+                              style={[styles.inlineMetaText, { color: mutedFg }]}
+                            >
+                              {`${venue.avgRating} (${venue.reviewCount}) · ${venue.category}`}
+                            </Text>
+                          </>
+                        ) : (
+                          <Text
+                            style={[styles.inlineMetaText, { color: mutedFg }]}
+                          >
+                            {venue.category}
+                          </Text>
+                        )}
+                      </View>
+                    )}
+                  </View>
+                  <CaretRight size={16} weight="bold" color={mutedFg} />
+                </View>
+
+                <View style={styles.metaRow}>
+                  <MapPin size={14} weight="fill" color={mutedFg} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.metaText, { color: mutedFg }]}
+                  >
+                    {`${venue.district}${
+                      typeof venue.distanceKm === 'number'
+                        ? ` · ~${venue.distanceKm} km`
+                        : ''
+                    } · ${venue.address}`}
+                  </Text>
+                </View>
+
+                {venue.voucher && (
+                  <View
+                    style={[styles.voucherBadge, { backgroundColor: inputBg }]}
+                  >
+                    <Ticket size={13} weight="fill" color={p.primary} />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.voucherBadgeText, { color: p.ink }]}
+                    >
+                      {venue.voucher.title}
+                    </Text>
+                  </View>
+                )}
               </View>
-            ))}
-          </View>
-        </Panel>
+            </Pressable>
+          ))}
+        </View>
       )}
 
-      {venues.map(venue => (
-        <Panel key={venue.id} style={styles.card}>
-          <View style={styles.rowBetween}>
-            <Text style={[styles.cardTitle, { color: p.ink }]}>
-              {venue.name}
-            </Text>
-            <Chip
-              label={
-                venue.avgRating != null
-                  ? `★ ${venue.avgRating} (${venue.reviewCount})`
-                  : venue.category
-              }
-            />
+      <BottomSheet
+        visible={selected !== null}
+        useModal
+        onClose={() => setSelected(null)}
+        title={selected?.name ?? 'Chi tiết địa điểm'}
+        headerIcon={<MapPin size={18} weight="fill" color={p.primary} />}
+        initialHeightRatio={0.76}
+        expandedHeightRatio={0.92}
+      >
+        {selected && (
+          <View style={styles.sheetStack}>
+            <Feedback task={task} />
+
+            <View style={[styles.sheetCard, { backgroundColor: cardBg }]}>
+              {selected.imageUrl ? (
+                <Image
+                  source={{ uri: selected.imageUrl, headers: PLACE_IMAGE_HEADERS }}
+                  style={styles.sheetBannerImg}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <Text style={[styles.sheetMeta, { color: mutedFg }]}>
+                {`${selected.category} · ${selected.district}`}
+              </Text>
+              <View style={styles.metaRow}>
+                <MapPin size={15} weight="fill" color={p.primary} />
+                <Text style={[styles.sheetAddr, { color: p.ink }]}>
+                  {selected.address}
+                </Text>
+              </View>
+              <Text style={[styles.sheetSource, { color: mutedFg }]}>
+                {`Nguồn: ${selected.source}`}
+              </Text>
+
+              {selected.safetyNotes.length > 0 && (
+                <View style={styles.safetyList}>
+                  {selected.safetyNotes.map((note, idx) => (
+                    <View key={idx} style={styles.safetyRow}>
+                      <ShieldCheck size={15} weight="fill" color="#22C55E" />
+                      <Text style={[styles.safetyText, { color: p.ink }]}>
+                        {note}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {selected.voucher && (
+                <View style={[styles.voucherCard, { backgroundColor: inputBg }]}>
+                  <View style={styles.voucherHeader}>
+                    <Ticket
+                      size={16}
+                      weight="fill"
+                      color={p.primary}
+                      style={styles.voucherIcon}
+                    />
+                    <Text style={[styles.voucherTitle, { color: p.ink }]}>
+                      {selected.voucher.title}
+                    </Text>
+                  </View>
+                  <Text style={[styles.voucherSub, { color: mutedFg }]}>
+                    {`Mã: ${selected.voucher.code} · ${selected.voucher.notice}`}
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.ctaRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Mở bản đồ"
+                  onPress={() => {
+                    const queryText = encodeURIComponent(
+                      `${selected.name}, ${selected.address}`,
+                    );
+                    void Linking.openURL(
+                      `https://maps.google.com/?q=${queryText}`,
+                    ).catch(() => {});
+                  }}
+                  style={({ pressed }) => [
+                    styles.secondaryBtn,
+                    { backgroundColor: inputBg },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <NavigationArrow size={16} weight="fill" color={p.ink} />
+                  <Text style={[styles.secondaryBtnText, { color: p.ink }]}>
+                    Mở bản đồ
+                  </Text>
+                </Pressable>
+
+                {(onSelectVenue || onSelectVenueName) && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Chọn cho lịch hẹn"
+                    onPress={() => {
+                      if (onSelectVenue) {
+                        onSelectVenue(selected);
+                      } else if (onSelectVenueName) {
+                        onSelectVenueName(selected.name);
+                      }
+                      setSelected(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      { backgroundColor: p.primary },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <CalendarPlus size={16} weight="fill" color={p.onPrimary} />
+                    <Text style={[styles.primaryBtnText, { color: p.onPrimary }]}>
+                      Chọn hẹn
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+
+            <View style={[styles.sheetCard, { backgroundColor: cardBg }]}>
+              <Text style={[styles.subTitle, { color: p.ink }]}>
+                {`Đánh giá an toàn (${reviews.length})`}
+              </Text>
+
+              <View style={styles.starRow}>
+                {STAR_OPTIONS.map(val => {
+                  const active = rating === val;
+                  return (
+                    <Pressable
+                      key={val}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${val} sao`}
+                      accessibilityState={{ selected: active }}
+                      disabled={task.busy || submittingReview}
+                      onPress={() => setRating(val)}
+                      style={({ pressed }) => [
+                        styles.starPill,
+                        { backgroundColor: active ? p.primary : inputBg },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Star
+                        size={13}
+                        weight="fill"
+                        color={active ? p.onPrimary : '#F59E0B'}
+                      />
+                      <Text
+                        style={[
+                          styles.starText,
+                          { color: active ? p.onPrimary : p.ink },
+                        ]}
+                      >
+                        {val}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={styles.toggleRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Ánh sáng tốt"
+                  accessibilityState={{ selected: wellLit }}
+                  disabled={task.busy || submittingReview}
+                  onPress={() => setWellLit(v => !v)}
+                  style={({ pressed }) => [
+                    styles.togglePill,
+                    { backgroundColor: wellLit ? p.primary : inputBg },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <CheckCircle
+                    size={15}
+                    weight="fill"
+                    color={wellLit ? p.onPrimary : mutedFg}
+                  />
+                  <Text
+                    style={[
+                      styles.toggleText,
+                      { color: wellLit ? p.onPrimary : p.ink },
+                    ]}
+                  >
+                    Ánh sáng tốt
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đủ người qua lại"
+                  accessibilityState={{ selected: crowdedEnough }}
+                  disabled={task.busy || submittingReview}
+                  onPress={() => setCrowdedEnough(v => !v)}
+                  style={({ pressed }) => [
+                    styles.togglePill,
+                    { backgroundColor: crowdedEnough ? p.primary : inputBg },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <CheckCircle
+                    size={15}
+                    weight="fill"
+                    color={crowdedEnough ? p.onPrimary : mutedFg}
+                  />
+                  <Text
+                    style={[
+                      styles.toggleText,
+                      { color: crowdedEnough ? p.onPrimary : p.ink },
+                    ]}
+                  >
+                    Đủ người qua lại
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Field
+                label="Nhận xét thêm (tuỳ chọn)"
+                value={comment}
+                pill
+                borderless
+                backgroundColor={inputBg}
+                editable={!task.busy && !submittingReview}
+                onChangeText={setComment}
+              />
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Gửi đánh giá địa điểm"
+                disabled={task.busy || submittingReview}
+                onPress={handleSubmitReview}
+                style={({ pressed }) => [
+                  styles.submitBtn,
+                  { backgroundColor: p.primary },
+                  pressed && styles.pressed,
+                ]}
+              >
+                {submittingReview ? (
+                  <ActivityIndicator size="small" color={p.onPrimary} />
+                ) : (
+                  <Text style={[styles.primaryBtnText, { color: p.onPrimary }]}>
+                    Gửi đánh giá
+                  </Text>
+                )}
+              </Pressable>
+
+              {reviews.map(rev => (
+                <View
+                  key={rev.id}
+                  style={[styles.reviewItem, { backgroundColor: inputBg }]}
+                >
+                  <View style={styles.reviewTop}>
+                    <Star size={13} weight="fill" color="#F59E0B" />
+                    <Text style={[styles.reviewScore, { color: p.ink }]}>
+                      {`${rev.rating}/5 · ${
+                        rev.wellLit ? 'Sáng sủa' : 'Hơi tối'
+                      } · ${rev.crowdedEnough ? 'Đông người' : 'Vắng'}`}
+                    </Text>
+                  </View>
+                  {!!rev.comment && (
+                    <Text style={[styles.reviewComment, { color: mutedFg }]}>
+                      {rev.comment}
+                    </Text>
+                  )}
+                </View>
+              ))}
+            </View>
           </View>
-          <Label muted>
-            {venue.district}
-            {typeof venue.distanceKm === 'number'
-              ? ` · ~${venue.distanceKm} km`
-              : ''}{' '}
-            · {venue.address}
-          </Label>
-          <Button
-            compact
-            pill
-            secondary
-            label="Xem chi tiết & đánh giá"
-            onPress={() => openDetail(venue)}
-          />
-        </Panel>
-      ))}
+        )}
+      </BottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 10 },
-  card: { padding: 16, borderRadius: 20, gap: 10 },
-  cardTitle: { fontFamily: fonts.strong, fontSize: 15, flex: 1 },
-  subTitle: { fontFamily: fonts.strong, fontSize: 14 },
-  rowBetween: {
+  section: { gap: 12 },
+  headerBlock: { gap: 3 },
+  sectionTitle: {
+    fontFamily: fonts.strong,
+    fontSize: 17,
+    includeFontPadding: false,
+  },
+  sectionSub: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+  },
+  searchBar: {
+    height: 44,
+    borderRadius: 999,
+    paddingLeft: 14,
+    paddingRight: 5,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
   },
-  voucherBox: { borderTopWidth: 1, paddingTop: 8, gap: 4 },
-  reviewBox: { borderTopWidth: 1, paddingTop: 10, gap: 8 },
-  revItem: { paddingTop: 4, gap: 2 },
+  searchInput: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 14.5,
+    paddingVertical: 0,
+    includeFontPadding: false,
+  },
+  searchBtn: {
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchBtnText: {
+    fontFamily: fonts.strong,
+    fontSize: 13,
+    includeFontPadding: false,
+  },
+  emptyCard: {
+    borderRadius: 18,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+  },
+  listStack: { gap: 10 },
+  venueCard: {
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  bannerWrap: {
+    position: 'relative',
+    width: '100%',
+    height: 136,
+  },
+  bannerImg: {
+    width: '100%',
+    height: '100%',
+  },
+  bannerRatingPill: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15, 17, 23, 0.78)',
+  },
+  bannerRatingText: {
+    fontFamily: fonts.strong,
+    fontSize: 11.5,
+    color: '#FFFFFF',
+    includeFontPadding: false,
+  },
+  venueBody: {
+    padding: 14,
+    gap: 7,
+  },
+  sheetBannerImg: {
+    width: '100%',
+    height: 164,
+    borderRadius: 14,
+  },
+  venueIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  venueTitleCol: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+  inlineMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  inlineMetaText: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    includeFontPadding: false,
+  },
+  venueTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  venueName: {
+    flex: 1,
+    fontFamily: fonts.strong,
+    fontSize: 15.5,
+    includeFontPadding: false,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  metaText: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    includeFontPadding: false,
+  },
+  voucherBadge: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  voucherBadgeText: {
+    flexShrink: 1,
+    fontFamily: fonts.strong,
+    fontSize: 12,
+    includeFontPadding: false,
+  },
+  sheetStack: { gap: 12, paddingTop: 4 },
+  sheetCard: {
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  sheetMeta: {
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+  },
+  sheetAddr: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 14,
+  },
+  sheetSource: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+  },
+  safetyList: { gap: 8 },
+  safetyRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  safetyText: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  voucherCard: {
+    borderRadius: 14,
+    padding: 12,
+    gap: 4,
+  },
+  voucherHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  voucherIcon: {
+    marginTop: 2,
+  },
+  voucherTitle: {
+    flex: 1,
+    flexShrink: 1,
+    fontFamily: fonts.strong,
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  voucherSub: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+  },
+  ctaRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 2,
+  },
+  secondaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  secondaryBtnText: {
+    fontFamily: fonts.strong,
+    fontSize: 14,
+    includeFontPadding: false,
+  },
+  primaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  primaryBtnText: {
+    fontFamily: fonts.strong,
+    fontSize: 14,
+    includeFontPadding: false,
+  },
+  subTitle: {
+    fontFamily: fonts.strong,
+    fontSize: 15,
+    includeFontPadding: false,
+  },
+  starRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  starPill: {
+    flex: 1,
+    height: 38,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  starText: {
+    fontFamily: fonts.strong,
+    fontSize: 13,
+    includeFontPadding: false,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  togglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  toggleText: {
+    fontFamily: fonts.strong,
+    fontSize: 13,
+    includeFontPadding: false,
+  },
+  submitBtn: {
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewItem: {
+    borderRadius: 14,
+    padding: 12,
+    gap: 4,
+  },
+  reviewTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  reviewScore: {
+    fontFamily: fonts.strong,
+    fontSize: 13,
+  },
+  reviewComment: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
 });

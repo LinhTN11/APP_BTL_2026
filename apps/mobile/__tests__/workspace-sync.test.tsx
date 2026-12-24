@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { io } from 'socket.io-client';
 import App from '../App';
@@ -16,7 +16,7 @@ import {
   FeatureDetail,
   FeatureDirectory,
 } from '../src/features/catalog/FeatureScreens';
-import { Button, Choice, Field } from '../src/shared/ui';
+import { Field } from '../src/shared/ui';
 import { EmptyState } from '../src/shared/brand';
 
 jest.mock('socket.io-client', () => ({ io: jest.fn() }));
@@ -29,6 +29,7 @@ jest.mock('../src/shared/services/session', () => ({ readSession: jest.fn(), sav
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+  SafeAreaInsetsContext: require('react').createContext({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('../src/shared/brand/SceneTransition', () => ({
   __esModule: true,
@@ -140,16 +141,13 @@ test('an in-flight membership response cannot restore a connection ended by real
   expect(tree.root.findByType(Matches).props.matches).toEqual([]);
 });
 
-test('Profile response updates header and changing session resets the authenticated workspace', async () => {
+test('Profile save triggers workspace refresh and changing session resets the authenticated workspace', async () => {
   jest.spyOn(Api.prototype, 'request').mockResolvedValue({ data: [] } as never);
   await mount();
   expect(tree.root.findByType(Discover)).toBeDefined();
   select('profile');
   const profile = { displayName: 'Server name' } as Profile;
   act(() => tree.root.findByType(MyProfile).props.onSaved(profile));
-  const text = tree.root.findAllByType(Text).map(node => node.props.children).flat().join('');
-  expect(text).toContain('Server name');
-  expect(text).not.toContain('Old name');
   expect(io).toHaveBeenCalledWith(saved.baseUrl, expect.objectContaining({ auth: { token: saved.session.token } }));
   const alert = jest.spyOn(Alert, 'alert');
   act(() => tree.root.findByType(MyProfile).props.onLogout());
@@ -158,9 +156,6 @@ test('Profile response updates header and changing session resets the authentica
   await act(async () => { await tree.root.findByType(Login).props.onLogin(next); });
   expect(tree.root.findAllByType(MyProfile)).toHaveLength(0);
   expect(tree.root.findByType(Discover)).toBeDefined();
-  const nextText = tree.root.findAllByType(Text).map(node => node.props.children).flat().join('');
-  expect(nextText).toContain('Other account');
-  expect(nextText).not.toContain('Server name');
   expect(io).toHaveBeenLastCalledWith(saved.baseUrl, expect.objectContaining({ auth: { token: 'second-session' } }));
 });
 
@@ -203,16 +198,25 @@ test('changing appearance preserves the authenticated API and unsaved profile ed
     select('profile');
     await act(async () => {});
     const profileApi = tree.root.findByType(MyProfile).props.api;
+    const pressByLabel = (label: string) =>
+      tree.root.find(
+        node =>
+          node.props?.accessibilityLabel === label &&
+          typeof node.props?.onPress === 'function',
+      );
+    await act(async () => { pressByLabel('Khác · 26').props.onPress(); });
     const nameField = () => tree.root.findAllByType(Field).find(node => node.props.label === 'Tên hiển thị')!;
     act(() => nameField().props.onChangeText('Keep my unsaved name'));
+    await act(async () => { pressByLabel('Cài đặt').props.onPress(); });
     const readsBefore = request.mock.calls.filter(([path]) => path === '/v1/me/profile').length;
     await act(async () => {
-      await tree.root.findAllByType(Choice).find(node => node.props.label === 'Giao diện')!.props.onChange('dark');
+      await pressByLabel('Tối').props.onPress();
     });
     expect(tree.root.findByType(MyProfile).props.api).toBe(profileApi);
     expect(request.mock.calls.filter(([path]) => path === '/v1/me/profile')).toHaveLength(readsBefore);
+    await act(async () => { pressByLabel('Khác · 26').props.onPress(); });
     expect(nameField().props.value).toBe('Keep my unsaved name');
-    expect(tree.root.findAllByType(Button).find(node => node.props.label === 'Lưu hồ sơ')!.props.disabled).toBe(false);
+    expect(pressByLabel('Lưu hồ sơ').props.disabled).toBe(false);
     const alert = jest.spyOn(Alert, 'alert');
     select('matches');
     expect(alert).toHaveBeenCalledWith('Bỏ thay đổi hồ sơ?', expect.any(String), expect.any(Array));

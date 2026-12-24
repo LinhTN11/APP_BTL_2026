@@ -40,6 +40,9 @@ jest.mock('react-native-svg', () => {
     Polygon: make('Polygon'),
     Polyline: make('Polyline'),
     Ellipse: make('Ellipse'),
+    Defs: make('Defs'),
+    LinearGradient: make('LinearGradient'),
+    Stop: make('Stop'),
     Text: make('Text'),
   };
 });

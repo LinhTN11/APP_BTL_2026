@@ -6,9 +6,14 @@ import {
   type DatePlanCreateInput,
   type DatePlanPatchInput,
   type DatePlanReview,
+  type PlaceSuggestion,
   type VenueItem,
   type VenueReview,
 } from '../../shared/api';
+
+export const PLACE_IMAGE_HEADERS = {
+  'User-Agent': 'GapDatingApp/1.0 (https://gap.local; contact@gap.local)',
+} as const;
 
 export async function getCalendarStatus(api: Api): Promise<CalendarStatus> {
   const response = await api.request<CalendarStatus>('/v1/me/calendar/status');
@@ -78,8 +83,52 @@ export function buildGoogleCalendarUrl(plan: DatePlan): string {
   return `https://calendar.google.com/calendar/render?${params.join('&')}`;
 }
 
-export async function getVenues(api: Api, q?: string): Promise<VenueItem[]> {
-  const path = q ? `/v1/venues?q=${encodeURIComponent(q)}` : '/v1/venues';
+export function buildGoogleMapsDirectionsUrl(plan: DatePlan): string {
+  const destination =
+    typeof plan.locationLat === 'number' &&
+    typeof plan.locationLng === 'number'
+      ? `${plan.locationLat},${plan.locationLng}`
+      : plan.locationName ?? '';
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+}
+
+export async function searchPlaces(
+  api: Api,
+  q: string,
+  coords?: { lat: number; lon: number },
+): Promise<PlaceSuggestion[]> {
+  const params = [`q=${encodeURIComponent(q.trim())}`];
+  if (coords) {
+    params.push(`lat=${coords.lat}`, `lon=${coords.lon}`);
+  }
+  const res = await api.request<PlaceSuggestion[]>(
+    `/v1/places/search?${params.join('&')}`,
+  );
+  return res.data;
+}
+
+export async function reversePlace(
+  api: Api,
+  lat: number,
+  lon: number,
+): Promise<PlaceSuggestion | null> {
+  const res = await api.request<PlaceSuggestion | null>(
+    `/v1/places/reverse?lat=${lat}&lon=${lon}`,
+  );
+  return res.data;
+}
+
+export async function getVenues(
+  api: Api,
+  q?: string,
+  coords?: { lat: number; lon: number },
+): Promise<VenueItem[]> {
+  const params: string[] = [];
+  if (q) params.push(`q=${encodeURIComponent(q)}`);
+  if (coords) {
+    params.push(`lat=${coords.lat}`, `lon=${coords.lon}`);
+  }
+  const path = params.length ? `/v1/venues?${params.join('&')}` : '/v1/venues';
   const res = await api.request<VenueItem[]>(path);
   return res.data;
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, AppState, Text, TextInput, type AppStateStatus } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { Api, ApiError, type Profile, type Message } from '../src/shared/api';
-import { Button, Choice, Field } from '../src/shared/ui';
+import { Button, Field } from '../src/shared/ui';
 import MyProfile from '../src/features/profile/MyProfile';
 import Discover from '../src/features/discovery/Discover';
 import Chat from '../src/features/chat/Chat';
@@ -44,6 +44,15 @@ afterEach(() => {
 const button = (label: string) =>
   tree.root.findAllByType(Button).find(node => node.props.label === label)!;
 
+const pressable = (label: string) =>
+  tree.root
+    .findAll(
+      node =>
+        node.props?.accessibilityLabel === label &&
+        typeof node.props?.onPress === 'function',
+    )
+    .find(Boolean)!;
+
 test('profile explains missing discovery requirements until saved bio and photo load', async () => {
   const request = jest.fn().mockResolvedValue({ data: profile('A') });
   const api = { request } as unknown as Api;
@@ -51,12 +60,15 @@ test('profile explains missing discovery requirements until saved bio and photo 
     tree = renderer.create(<MyProfile api={api} onSaved={jest.fn()} onDirty={jest.fn()} />);
   });
   const text = () => tree.root.findAllByType(Text).map(node => String(node.props.children)).join(' ');
-  expect(text()).toContain('Viết và lưu phần Giới thiệu');
-  expect(text()).toContain('Thêm ít nhất một ảnh');
+  await act(async () => { pressable('Hoàn tất thông tin cá nhân của bạn').props.onPress(); });
+  expect(text()).toContain('Giới thiệu bản thân');
+  expect(text()).toContain('Ảnh hồ sơ (ít nhất 1 ảnh)');
   request.mockResolvedValue({ data: { ...profile('A'), bio: 'Giới thiệu đã lưu', media: [{ id: 'photo', kind: 'image', url: '/photo', position: 0 }] } });
   Object.assign(api, { mediaSource: jest.fn(() => ({ uri: 'http://localhost/photo' })) });
-  await act(async () => { await button('Tải lại hồ sơ').props.onPress(); });
-  expect(text()).not.toContain('Để xuất hiện trong Khám phá');
+  await act(async () => { pressable('Cài đặt').props.onPress(); });
+  await act(async () => { await pressable('Tải lại hồ sơ').props.onPress(); });
+  await act(async () => { pressable('Đóng').props.onPress(); });
+  expect(text()).not.toContain('Hoàn tất thông tin cá nhân của bạn');
 });
 
 test('selfie UI respects unavailable provider capability and never opens camera', async () => {
@@ -86,8 +98,9 @@ test('selfie UI respects unavailable provider capability and never opens camera'
       />,
     );
   });
+  await act(async () => { pressable('Xác minh').props.onPress(); });
   await act(async () => {
-    await button('Kiểm tra trạng thái xác minh').props.onPress();
+    await pressable('Kiểm tra trạng thái xác minh').props.onPress();
   });
   const text = tree.root
     .findAllByType(Text)
@@ -98,11 +111,11 @@ test('selfie UI respects unavailable provider capability and never opens camera'
   expect(request).not.toHaveBeenCalledWith('/v1/me/verification/selfie', 'POST');
   expect(launchCamera).not.toHaveBeenCalled();
   expect(
-    tree.root.findAllByType(Button).some(node => node.props.label === 'Chụp và gửi selfie demo'),
-  ).toBe(false);
+    tree.root.findAll(node => node.props?.accessibilityLabel === 'Chụp và gửi selfie demo'),
+  ).toHaveLength(0);
 });
 
-test('selfie demo uploads only after consent and keeps the demo label', async () => {
+test('selfie demo uploads cleanly and keeps the demo label without blocking alert', async () => {
   jest.mocked(launchCamera).mockResolvedValueOnce({
     assets: [
       {
@@ -133,11 +146,6 @@ test('selfie demo uploads only after consent and keeps the demo label', async ()
     }
     throw new Error(`${method} ${path}`);
   });
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(
-    (_title, _message, buttons) => {
-      buttons?.find(item => item.text === 'Gửi ảnh')?.onPress?.();
-    },
-  );
   await act(async () => {
     tree = renderer.create(
       <MyProfile
@@ -147,18 +155,13 @@ test('selfie demo uploads only after consent and keeps the demo label', async ()
       />,
     );
   });
+  await act(async () => { pressable('Xác minh').props.onPress(); });
   await act(async () => {
-    await button('Kiểm tra trạng thái xác minh').props.onPress();
+    await pressable('Kiểm tra trạng thái xác minh').props.onPress();
   });
   await act(async () => {
-    await button('Chụp và gửi selfie demo').props.onPress();
+    await pressable('Chụp và gửi selfie demo').props.onPress();
   });
-  expect(alert).toHaveBeenCalledWith(
-    'Gửi ảnh selfie demo?',
-    expect.any(String),
-    expect.any(Array),
-    expect.any(Object),
-  );
   expect(launchCamera).toHaveBeenCalled();
   expect(request).toHaveBeenCalledWith(
     '/v1/me/verification/selfie',
@@ -245,10 +248,15 @@ test('chat sends the latest input event even before the parent draft rerenders',
 
 test('profile fields cannot change while a deferred save replaces the form', async () => {
   const saved = deferred<{ data: Profile }>();
-  const request = jest
-    .fn()
-    .mockResolvedValueOnce({ data: profile('A') })
-    .mockReturnValueOnce(saved.promise);
+  const request = jest.fn((path: string, method = 'GET') => {
+    if (path === '/v1/me/profile' && method === 'GET') {
+      return Promise.resolve({ data: profile('A') });
+    }
+    if (path === '/v1/me/profile' && method === 'PATCH') {
+      return saved.promise;
+    }
+    return Promise.reject(new Error(path));
+  });
   const api = { request } as unknown as Api;
   const dirty = jest.fn();
   await act(async () => {
@@ -256,20 +264,26 @@ test('profile fields cannot change while a deferred save replaces the form', asy
       <MyProfile api={api} onSaved={jest.fn()} onDirty={dirty} />,
     );
   });
+  await act(async () => { pressable('Khác · 26').props.onPress(); });
   act(() => tree.root.findAllByType(Field)[0].props.onChangeText('Saved name'));
   let completion: Promise<void>;
   act(() => {
-    completion = button('Lưu hồ sơ').props.onPress();
+    pressable('Lưu hồ sơ').props.onPress();
+    completion = Promise.resolve();
   });
   expect(tree.root.findAllByType(TextInput).length).toBeGreaterThan(0);
   for (const input of tree.root.findAllByType(TextInput)) {
     expect(input.props.editable).toBe(false);
   }
-  expect(request.mock.calls[1][2].displayName).toBe('Saved name');
+  const saveCall = request.mock.calls.find(
+    call => call[0] === '/v1/me/profile' && call[1] === 'PATCH',
+  )!;
+  expect((saveCall as unknown as [string, string, { displayName: string }])[2].displayName).toBe('Saved name');
   await act(async () => {
     saved.resolve({ data: { ...profile('A'), displayName: 'Saved name' } });
     await completion!;
   });
+  await act(async () => { pressable('Khác · 26').props.onPress(); });
   expect(tree.root.findAllByType(Field)[0].props.value).toBe('Saved name');
   expect(tree.root.findAllByType(TextInput)[0].props.editable).toBe(true);
   expect(dirty).toHaveBeenLastCalledWith(false);
@@ -378,11 +392,9 @@ test('clearing lifestyle sends explicit null while keeping other choices', async
       />,
     );
   });
+  await act(async () => { pressable('Leo').props.onPress(); });
   act(() => {
-    tree.root
-      .findAllByType(Choice)
-      .find(node => node.props.label === 'Hút thuốc')!
-      .props.onChange('');
+    pressable('Chưa chọn').props.onPress();
   });
   act(() => {
     tree.root
@@ -391,7 +403,7 @@ test('clearing lifestyle sends explicit null while keeping other choices', async
       .props.onChangeText('');
   });
   await act(async () => {
-    await button('Lưu hồ sơ').props.onPress();
+    await pressable('Lưu hồ sơ').props.onPress();
   });
   expect(request).toHaveBeenCalledWith(
     '/v1/me/profile',
@@ -428,21 +440,35 @@ test('profile foreground read updates the header callback but preserves dirty in
   });
   expect(onSaved).toHaveBeenLastCalledWith(profile('A'));
   request.mockResolvedValue({ data: { ...profile('A'), displayName: 'Server name' } });
+  const profileReads = () =>
+    request.mock.calls.filter(call => call[0] === '/v1/me/profile').length;
+  const beforeForeground = profileReads();
   await act(async () => { foreground('active'); });
+  await act(async () => { pressable('Khác · 26').props.onPress(); });
   expect(tree.root.findAllByType(Field)[0].props.value).toBe('Server name');
+  expect(profileReads()).toBe(beforeForeground + 1);
   act(() => tree.root.findAllByType(Field)[0].props.onChangeText('Unsaved'));
   await act(async () => { foreground('active'); });
-  expect(request).toHaveBeenCalledTimes(2);
+  expect(profileReads()).toBe(beforeForeground + 1);
   expect(tree.root.findAllByType(Field)[0].props.value).toBe('Unsaved');
 });
 
 test('late profile GET cannot replace input edited during refresh', async () => {
   const refresh = deferred<{ data: Profile }>();
-  const request = jest.fn().mockResolvedValueOnce({ data: profile('A') }).mockReturnValueOnce(refresh.promise);
+  let profileReads = 0;
+  const request = jest.fn(async (path: string) => {
+    if (path !== '/v1/me/profile') {
+      throw new Error(path);
+    }
+    profileReads += 1;
+    return profileReads === 1 ? { data: profile('A') } : refresh.promise;
+  });
   await act(async () => {
     tree = renderer.create(<MyProfile api={{ request } as unknown as Api} onSaved={jest.fn()} onDirty={jest.fn()} />);
   });
-  act(() => button('Tải lại hồ sơ').props.onPress());
+  await act(async () => { pressable('Cài đặt').props.onPress(); });
+  act(() => pressable('Tải lại hồ sơ').props.onPress());
+  await act(async () => { pressable('Khác · 26').props.onPress(); });
   act(() => tree.root.findAllByType(Field)[0].props.onChangeText('Keep edit'));
   await act(async () => { refresh.resolve({ data: profile('Old server') }); });
   expect(tree.root.findAllByType(Field)[0].props.value).toBe('Keep edit');
@@ -690,6 +716,7 @@ test('editing bio leaves upload button enabled and preserves unsaved bio after u
     );
   });
 
+  await act(async () => { pressable('Giới thiệu bản thân').props.onPress(); });
   const bioField = () =>
     tree.root
       .findAllByType(Field)
@@ -702,10 +729,11 @@ test('editing bio leaves upload button enabled and preserves unsaved bio after u
   });
 
   expect(onDirty).toHaveBeenLastCalledWith(true);
-  expect(button('Chọn ảnh / tải lên').props.disabled).toBe(false);
+  await act(async () => { pressable('Chỉnh sửa').props.onPress(); });
+  expect(pressable('Chọn ảnh / tải lên').props.disabled).toBe(false);
 
   await act(async () => {
-    await button('Chọn ảnh / tải lên').props.onPress();
+    await pressable('Chọn ảnh / tải lên').props.onPress();
   });
 
   expect(request).toHaveBeenCalledWith(
@@ -713,10 +741,23 @@ test('editing bio leaves upload button enabled and preserves unsaved bio after u
     'POST',
     expect.any(FormData),
   );
-  expect(bioField().props.value).toBe('Giới thiệu đang soạn dở chưa lưu');
-  expect(button('Lưu hồ sơ').props.disabled).toBe(false);
+  const photoTiles = tree.root.findAll(
+    node =>
+      node.props?.accessibilityLabel === 'Chỉnh sửa ảnh 1' &&
+      typeof node.props?.onPress === 'function',
+  );
+  await act(async () => {
+    photoTiles[photoTiles.length - 1].props.onPress();
+  });
   expect(
-    tree.root.findAllByType(Button).some(node => node.props.label === 'Xoá ảnh 1'),
+    tree.root
+      .findAllByType(Text)
+      .some(node => node.props.children === 'Xoá ảnh này'),
   ).toBe(true);
+  await act(async () => { pressable('Đóng').props.onPress(); });
+  await act(async () => { pressable('Đóng chỉnh sửa ảnh').props.onPress(); });
+  await act(async () => { pressable('Giới thiệu bản thân').props.onPress(); });
+  expect(bioField().props.value).toBe('Giới thiệu đang soạn dở chưa lưu');
+  expect(pressable('Lưu hồ sơ').props.disabled).toBe(false);
   expect(onSaved).toHaveBeenCalled();
 });
