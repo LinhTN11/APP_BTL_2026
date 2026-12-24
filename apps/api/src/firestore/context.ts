@@ -1,8 +1,10 @@
 import {
   applicationDefault,
+  cert,
   deleteApp,
   initializeApp,
   type App,
+  type Credential,
 } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
@@ -236,23 +238,54 @@ export async function createFirestoreContext(options: FirestoreOptions = {}) {
   if ((demoMode || seedDemo) && !emulatorHost)
     throw new Error("Demo and seed require explicit Firestore emulator mode.");
   if (seedDemo && !demoMode) throw new Error("Demo seeding requires explicit DEMO_MODE=true.");
-  if (!emulatorHost && process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    if (!isAbsolute(process.env.GOOGLE_APPLICATION_CREDENTIALS))
-      throw new Error(
-        "GOOGLE_APPLICATION_CREDENTIALS must be an absolute backend-local file path; never put service-account credentials in source or the mobile bundle."
-      );
+function parseServiceAccountEnv(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
     try {
-      await access(process.env.GOOGLE_APPLICATION_CREDENTIALS, constants.R_OK);
+      parsed = JSON.parse(Buffer.from(trimmed, "base64").toString("utf8"));
     } catch {
       throw new Error(
-        "GOOGLE_APPLICATION_CREDENTIALS does not identify a readable credential file; no Firestore SDK was initialized."
+        "FIREBASE_SERVICE_ACCOUNT_JSON must be valid JSON or base64-encoded JSON."
       );
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(
+      "FIREBASE_SERVICE_ACCOUNT_JSON must decode to a service-account JSON object."
+    );
+  }
+  return parsed as Record<string, unknown>;
+}
+
+  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  let credential: Credential | undefined;
+  if (!emulatorHost && serviceAccountJson) {
+    credential = cert(parseServiceAccountEnv(serviceAccountJson));
+  } else {
+    if (!emulatorHost && process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+      if (!isAbsolute(process.env.GOOGLE_APPLICATION_CREDENTIALS))
+        throw new Error(
+          "GOOGLE_APPLICATION_CREDENTIALS must be an absolute backend-local file path; never put service-account credentials in source or the mobile bundle."
+        );
+      try {
+        await access(process.env.GOOGLE_APPLICATION_CREDENTIALS, constants.R_OK);
+      } catch {
+        throw new Error(
+          "GOOGLE_APPLICATION_CREDENTIALS does not identify a readable credential file; no Firestore SDK was initialized."
+        );
+      }
+    }
+    if (!emulatorHost) {
+      credential = applicationDefault();
     }
   }
   const adminApp = initializeApp(
     {
       projectId,
-      ...(!emulatorHost ? { credential: applicationDefault() } : {}),
+      ...(credential ? { credential } : {}),
     },
     `gap-${randomUUID()}`
   );
