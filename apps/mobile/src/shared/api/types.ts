@@ -284,7 +284,14 @@ export interface AiPracticePersonasResponse {
 export interface AiPracticeMessage {
   id: string;
   role: 'user' | 'assistant';
+  kind?: 'text' | 'sticker' | 'gif';
   text: string;
+  payload?: {
+    catalogId: string;
+    label: string;
+    url?: string;
+    previewUrl?: string;
+  };
   createdAt: string;
 }
 
@@ -303,6 +310,7 @@ export interface AiPracticeTurnResult {
   sessionId: string;
   userMessage: AiPracticeMessage;
   assistantMessage: AiPracticeMessage;
+  extraMessages?: AiPracticeMessage[];
   mode: 'real' | 'demo';
   model: string;
   isAiSimulation: true;

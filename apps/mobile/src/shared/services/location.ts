@@ -4,22 +4,43 @@ import Geolocation from '@react-native-community/geolocation';
 type Coordinates = { latitude: number; longitude: number };
 type PositionFailure = { code?: number };
 
-function locationError(error: PositionFailure): Error {
+export type LocationIssueReason =
+  | 'permission_denied'
+  | 'permission_blocked'
+  | 'service_disabled'
+  | 'timeout'
+  | 'unavailable';
+
+export class LocationAccessError extends Error {
+  readonly reason: LocationIssueReason;
+
+  constructor(reason: LocationIssueReason, message: string) {
+    super(message);
+    this.name = 'LocationAccessError';
+    this.reason = reason;
+  }
+}
+
+function locationError(error: PositionFailure): LocationAccessError {
   switch (error.code) {
     case 1:
-      return new Error(
+      return new LocationAccessError(
+        'permission_denied',
         'Bạn chưa cho phép vị trí. Mở Cài đặt ứng dụng để cấp quyền vị trí.',
       );
     case 2:
-      return new Error(
+      return new LocationAccessError(
+        'service_disabled',
         'Chưa lấy được vị trí. Hãy bật Vị trí trong cài đặt thiết bị rồi thử lại.',
       );
     case 3:
-      return new Error(
+      return new LocationAccessError(
+        'timeout',
         'Lấy vị trí quá thời gian chờ. Hãy bật Vị trí, thử ở ngoài trời hoặc nơi có tín hiệu tốt rồi thử lại.',
       );
     default:
-      return new Error(
+      return new LocationAccessError(
+        'unavailable',
         'Không lấy được vị trí. Kiểm tra quyền và cài đặt Vị trí của thiết bị rồi thử lại.',
       );
   }
@@ -37,6 +58,31 @@ function readPosition(enableHighAccuracy: boolean): Promise<Coordinates> {
       { enableHighAccuracy, timeout: 15000, maximumAge: 0 },
     );
   });
+}
+
+export async function openAppSettings(): Promise<void> {
+  await Linking.openSettings();
+}
+
+export async function getCurrentLocationIfPermitted(): Promise<Coordinates | null> {
+  if (Platform.OS === 'android') {
+    const [fine, coarse] = await Promise.all([
+      PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+      ),
+      PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+      ),
+    ]);
+    if (!fine && !coarse) {
+      return null;
+    }
+  }
+  try {
+    return await currentLocation();
+  } catch {
+    return null;
+  }
 }
 
 export async function openLocationSettings(): Promise<void> {
@@ -68,7 +114,8 @@ export async function currentLocation(): Promise<{
       const blocked = Object.values(granted).includes(
         PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN,
       );
-      throw new Error(
+      throw new LocationAccessError(
+        blocked ? 'permission_blocked' : 'permission_denied',
         blocked
           ? 'Quyền vị trí đang bị chặn. Mở Cài đặt ứng dụng để cấp quyền vị trí.'
           : 'Bạn chưa cho phép vị trí. Có thể tiếp tục mà không chia sẻ.',

@@ -30,72 +30,167 @@ export function normalizeBaseUrl(value: string): string {
   }
   return parsed.origin;
 }
+const CACHE_TTL_BY_PREFIX: ReadonlyArray<[string, number]> = [
+  ['/v1/me/profile', 45_000],
+  ['/v1/me/entitlements', 45_000],
+  ['/v1/me/boost', 30_000],
+  ['/v1/me/verification', 45_000],
+  ['/v1/chat/catalog', 120_000],
+  ['/v1/ai/practice/sessions', 20_000],
+  ['/v1/discovery', 30_000],
+  ['/v1/curated-picks', 60_000],
+  ['/v1/swipes/sent', 60_000],
+  ['/v1/plans', 120_000],
+  ['/v1/venues', 60_000],
+  ['/v1/matches', 15_000],
+  ['/v1/blocks', 20_000],
+];
+
+function cacheTtlForPath(path: string): number {
+  const clean = path.split('?')[0];
+  if (clean.includes('/messages')) {
+    return 0;
+  }
+  for (const [prefix, ttl] of CACHE_TTL_BY_PREFIX) {
+    if (clean === prefix || clean.startsWith(`${prefix}/`)) {
+      return ttl;
+    }
+  }
+  return 0;
+}
+
 export class Api {
+  private readonly getCache = new Map<
+    string,
+    { data: Envelope<unknown>; expiresAt: number }
+  >();
+  private readonly inflightGets = new Map<string, Promise<Envelope<unknown>>>();
+
   constructor(
     public baseUrl: string,
     private token?: string,
     private onUnauthorized?: () => void,
   ) {}
+
+  invalidateCache(prefix?: string): void {
+    if (!prefix) {
+      this.getCache.clear();
+      return;
+    }
+    for (const key of this.getCache.keys()) {
+      if (key.startsWith(prefix)) {
+        this.getCache.delete(key);
+      }
+    }
+  }
+
   async request<T>(
     path: string,
     method = 'GET',
     body?: unknown,
   ): Promise<Envelope<T>> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 25000);
-    const multipart =
-      typeof FormData !== 'undefined' && body instanceof FormData;
-    try {
-      const response = await fetch(`${this.baseUrl}${path}`, {
-        method,
-        signal: controller.signal,
-        headers: {
-          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
-          ...(!multipart && body !== undefined
-            ? { 'Content-Type': 'application/json' }
-            : {}),
-        },
-        body:
-          body === undefined
-            ? undefined
-            : multipart
-            ? (body as FormData)
-            : JSON.stringify(body),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        if (response.status === 401 && this.token) {
-          this.onUnauthorized?.();
-        }
-        throw new ApiError(
-          response.status,
-          result.error?.code ?? 'HTTP_ERROR',
-          result.error?.message ?? `HTTP ${response.status}`,
-          result.error?.fieldErrors,
-          result.error?.requestId,
-        );
+    const upperMethod = method.toUpperCase();
+    const isCacheableGet =
+      upperMethod === 'GET' && Boolean(this.token) && body === undefined;
+    const ttl = isCacheableGet ? cacheTtlForPath(path) : 0;
+
+    if (upperMethod !== 'GET') {
+      // Write-through: clear cached reads affected by mutations so data stays consistent.
+      this.getCache.clear();
+    } else if (ttl > 0) {
+      const cached = this.getCache.get(path);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.data as Envelope<T>;
       }
-      return result as Envelope<T>;
-    } catch (error) {
-      if (error instanceof ApiError) {
-        throw error;
+      const inflight = this.inflightGets.get(path);
+      if (inflight) {
+        return inflight as Promise<Envelope<T>>;
       }
-      throw new Error(
-        error instanceof Error && error.name === 'AbortError'
-          ? 'API chưa phản hồi sau 25 giây. Kiểm tra mạng rồi thử lại.'
-          : error instanceof Error
-          ? error.message
-          : 'Không kết nối được API.',
-      );
-    } finally {
-      clearTimeout(timeout);
     }
+
+    const execute = async (): Promise<Envelope<T>> => {
+      const controller = new AbortController();
+      const timeoutMs =
+        path.startsWith('/v1/ai/') || path.includes('/icebreakers/')
+          ? 65_000
+          : 25_000;
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      const multipart =
+        typeof FormData !== 'undefined' && body instanceof FormData;
+      try {
+        const response = await fetch(`${this.baseUrl}${path}`, {
+          method,
+          signal: controller.signal,
+          headers: {
+            ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+            ...(!multipart && body !== undefined
+              ? { 'Content-Type': 'application/json' }
+              : {}),
+          },
+          body:
+            body === undefined
+              ? undefined
+              : multipart
+              ? (body as FormData)
+              : JSON.stringify(body),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          if (response.status === 401 && this.token) {
+            this.onUnauthorized?.();
+          }
+          throw new ApiError(
+            response.status,
+            result.error?.code ?? 'HTTP_ERROR',
+            result.error?.message ?? `HTTP ${response.status}`,
+            result.error?.fieldErrors,
+            result.error?.requestId,
+          );
+        }
+        const envelope = result as Envelope<T>;
+        if (ttl > 0) {
+          this.getCache.set(path, {
+            data: envelope as Envelope<unknown>,
+            expiresAt: Date.now() + ttl,
+          });
+        }
+        return envelope;
+      } catch (error) {
+        if (error instanceof ApiError) {
+          throw error;
+        }
+        throw new Error(
+          error instanceof Error && error.name === 'AbortError'
+            ? timeoutMs > 25_000
+              ? 'AI chưa phản hồi sau 65 giây. Hãy thử lại nhé.'
+              : 'API chưa phản hồi sau 25 giây. Kiểm tra mạng rồi thử lại.'
+            : error instanceof Error
+            ? error.message
+            : 'Không kết nối được API.',
+        );
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+
+    if (ttl > 0) {
+      const promise = execute().finally(() => {
+        this.inflightGets.delete(path);
+      });
+      this.inflightGets.set(path, promise as Promise<Envelope<unknown>>);
+      return promise;
+    }
+
+    return execute();
   }
   mediaSource(
     url: string,
   ): { uri: string; headers: Record<string, string> } | undefined {
     // Server owns media URLs; never send a session token to a remote URL.
-    if (!url.startsWith('/v1/media/') || url.startsWith('//')) {
+    const isMediaPath =
+      url.startsWith('/v1/media/') ||
+      (url.startsWith('/v1/blocks/') && url.endsWith('/avatar'));
+    if (!isMediaPath || url.startsWith('//')) {
       return undefined;
     }
     return {

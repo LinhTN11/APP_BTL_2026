@@ -20,6 +20,7 @@ import {
 } from '../shared/services/biometrics';
 import { fonts } from '../shared/theme/typography';
 import {
+  AppAlertHost,
   Button,
   GlassProvider,
   Label,
@@ -103,15 +104,13 @@ export function AppContent() {
     <SafeAreaProvider>
       <Palette.Provider value={p}>
         <GlassProvider>
-          <SafeAreaView
-            edges={['top', 'left', 'right']}
-            style={[s.root, { backgroundColor: p.bg }]}
-          >
+          <View style={[s.root, { backgroundColor: p.bg }]}>
             <SceneBackdrop active={!session.restoring} />
             <StatusBar
               barStyle={p === dark ? 'light-content' : 'dark-content'}
             />
-            <KeyboardAvoidingView
+            <SafeAreaView edges={['top', 'left', 'right']} style={s.root}>
+              <KeyboardAvoidingView
               style={s.root}
               behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
@@ -187,6 +186,8 @@ export function AppContent() {
               </SceneTransition>
             </KeyboardAvoidingView>
           </SafeAreaView>
+          </View>
+          <AppAlertHost />
         </GlassProvider>
       </Palette.Provider>
     </SafeAreaProvider>
