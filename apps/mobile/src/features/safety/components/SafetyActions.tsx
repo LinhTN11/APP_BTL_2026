@@ -19,13 +19,13 @@ import {
   Feedback,
   Field,
   Palette,
-  confirmAction,
   useSemanticColors,
   useTask,
   type Task,
 } from '../../../shared/ui';
 import { endMatch } from '../../matches/matchesApi';
 import { blockUser, submitReport } from '../safetyApi';
+import { SafetyConfirmSheet } from './SafetyActionSheets';
 
 const REPORT_REASONS: ReadonlyArray<[string, string]> = [
   ['spam', 'Tin rác'],
@@ -56,6 +56,13 @@ export function SafetyActions({
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('other');
   const [detail, setDetail] = useState('');
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    kind: 'unmatch' | 'block';
+    targetId: string;
+    targetName: string;
+    matchId?: string;
+    onEnded: () => void;
+  } | null>(null);
   const ownTask = useTask();
   const task = sharedTask ?? ownTask;
 
@@ -64,29 +71,37 @@ export function SafetyActions({
   const mutedFg = isDark ? '#A5AAB8' : p.muted;
 
   const triggerUnmatch = () =>
-    confirmAction(
-      'Hủy ghép đôi?',
-      'Kết nối kết thúc, không tự khôi phục; không gửi/đọc tiếp chat.',
-      () => {
-        void task.run(async () => {
-          if (!matchId) return;
-          await endMatch(api, matchId);
-          onEnded();
-        });
-      },
-    );
+    setPendingConfirm({
+      kind: 'unmatch',
+      targetId,
+      targetName,
+      matchId,
+      onEnded,
+    });
 
   const triggerBlock = () =>
-    confirmAction(
-      'Chặn người này?',
-      'Kết nối kết thúc. Bỏ chặn không khôi phục kết nối cũ.',
-      () => {
-        void task.run(async () => {
-          await blockUser(api, targetId);
-          onEnded();
-        });
-      },
-    );
+    setPendingConfirm({
+      kind: 'block',
+      targetId,
+      targetName,
+      matchId,
+      onEnded,
+    });
+
+  const handleConfirm = () => {
+    const captured = pendingConfirm;
+    if (!captured) return;
+    void task.run(async () => {
+      if (captured.kind === 'unmatch') {
+        if (!captured.matchId) return;
+        await endMatch(api, captured.matchId);
+      } else {
+        await blockUser(api, captured.targetId);
+      }
+      setPendingConfirm(null);
+      captured.onEnded();
+    });
+  };
 
   const submit = () => {
     void task.run(async () => {
@@ -133,6 +148,13 @@ export function SafetyActions({
             onPress={() => setReporting(true)}
           />
         </View>
+        <SafetyConfirmSheet
+          kind={pendingConfirm?.kind ?? null}
+          targetName={pendingConfirm?.targetName ?? targetName}
+          busy={task.busy}
+          onClose={() => setPendingConfirm(null)}
+          onConfirm={handleConfirm}
+        />
       </View>
     );
   }
@@ -269,6 +291,14 @@ export function SafetyActions({
           </Pressable>
         </View>
       )}
+
+      <SafetyConfirmSheet
+        kind={pendingConfirm?.kind ?? null}
+        targetName={pendingConfirm?.targetName ?? targetName}
+        busy={task.busy}
+        onClose={() => setPendingConfirm(null)}
+        onConfirm={handleConfirm}
+      />
     </View>
   );
 }

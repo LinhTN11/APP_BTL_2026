@@ -16,18 +16,17 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { Api, Match, Message } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import {
-  Button,
-  Choice,
   Feedback,
-  Field,
   Palette,
-  Panel,
-  confirmAction,
   useSemanticColors,
   useTask,
   type Task,
 } from '../../../shared/ui';
 import { endMatch } from '../../matches/matchesApi';
+import {
+  SafetyConfirmSheet,
+  SafetyReportSheet,
+} from '../../safety/components/SafetyActionSheets';
 import { blockUser, submitReport } from '../../safety/safetyApi';
 import {
   ArrowLeftIcon,
@@ -270,6 +269,9 @@ export function ChatInfoView({
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('other');
   const [detail, setDetail] = useState('');
+  const [confirmKind, setConfirmKind] = useState<'unmatch' | 'block' | null>(
+    null,
+  );
 
   const { media, links } = useMemo(
     () => extractChatSharedItems(messages),
@@ -428,91 +430,72 @@ export function ChatInfoView({
             Quyền riêng tư & An toàn
           </Text>
           <InfoRow
-            label={reporting ? 'Đóng form báo cáo' : 'Báo cáo người này'}
+            label="Báo cáo người này"
             icon={<FlagIcon size={20} color={p.ink} />}
-            onPress={() => setReporting(current => !current)}
+            onPress={() => setReporting(true)}
           />
-          {reporting && (
-            <Panel style={styles.reportCard}>
-              <Choice
-                label="Lý do báo cáo"
-                value={reason}
-                onChange={setReason}
-                disabled={task.busy}
-                options={[
-                  ['spam', 'Tin rác'],
-                  ['harassment', 'Quấy rối'],
-                  ['unsafe', 'Không an toàn'],
-                  ['other', 'Khác'],
-                ]}
-              />
-              <Field
-                label="Chi tiết báo cáo"
-                multiline
-                value={detail}
-                onChangeText={setDetail}
-              />
-              <Button
-                pill
-                primary
-                label="Gửi báo cáo"
-                disabled={task.busy || !reason.trim()}
-                onPress={() =>
-                  task.run(async () => {
-                    const result = await submitReport(api, {
-                      targetUserId: match.otherUser.id,
-                      reasonCode: reason,
-                      detail,
-                      matchId: match.id,
-                    });
-                    setDetail('');
-                    setReporting(false);
-                    task.setNotice(
-                      `Đã gửi. Mã tiếp nhận: ${result.data.id}. Báo cáo của bạn sẽ được xem xét.`,
-                    );
-                  })
-                }
-              />
-            </Panel>
-          )}
           <InfoRow
             label="Hủy ghép đôi"
             danger
             disabled={task.busy}
             icon={<UnmatchIcon size={20} color={p.error} />}
-            onPress={() =>
-              confirmAction(
-                'Hủy ghép đôi?',
-                'Kết nối kết thúc, không tự khôi phục; không gửi/đọc tiếp chat.',
-                () => {
-                  void task.run(async () => {
-                    await endMatch(api, match.id);
-                    onEnded();
-                  });
-                },
-              )
-            }
+            onPress={() => setConfirmKind('unmatch')}
           />
           <InfoRow
             label="Chặn người này"
             danger
             disabled={task.busy}
             icon={<BanIcon size={20} color={p.error} />}
-            onPress={() =>
-              confirmAction(
-                'Chặn người này?',
-                'Kết nối kết thúc. Bỏ chặn không khôi phục kết nối cũ.',
-                () => {
-                  void task.run(async () => {
-                    await blockUser(api, match.otherUser.id);
-                    onEnded();
-                  });
-                },
-              )
-            }
+            onPress={() => setConfirmKind('block')}
           />
         </View>
       </ScrollView>
+
+      <SafetyReportSheet
+        visible={reporting}
+        targetName={otherName}
+        reason={reason}
+        detail={detail}
+        busy={task.busy}
+        onChangeReason={setReason}
+        onChangeDetail={setDetail}
+        onClose={() => setReporting(false)}
+        onSubmit={() =>
+          task.run(async () => {
+            const result = await submitReport(api, {
+              targetUserId: match.otherUser.id,
+              reasonCode: reason,
+              detail,
+              matchId: match.id,
+            });
+            setDetail('');
+            setReporting(false);
+            task.setNotice(
+              `Đã gửi. Mã tiếp nhận: ${result.data.id}. Báo cáo của bạn sẽ được xem xét.`,
+            );
+          })
+        }
+      />
+
+      <SafetyConfirmSheet
+        kind={confirmKind}
+        targetName={otherName}
+        busy={task.busy}
+        onClose={() => setConfirmKind(null)}
+        onConfirm={() => {
+          const action = confirmKind;
+          if (!action) return;
+          void task.run(async () => {
+            if (action === 'unmatch') {
+              await endMatch(api, match.id);
+            } else {
+              await blockUser(api, match.otherUser.id);
+            }
+            setConfirmKind(null);
+            onEnded();
+          });
+        }}
+      />
 
       <ChatImageViewerModal
         api={api}
@@ -1228,11 +1211,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.strong,
     fontSize: 13,
     paddingHorizontal: 4,
-  },
-  reportCard: {
-    padding: 16,
-    borderRadius: 20,
-    gap: 12,
   },
   filterScroll: {
     flexGrow: 0,

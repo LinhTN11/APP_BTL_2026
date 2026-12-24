@@ -58,6 +58,7 @@ import {
   createDatePlan,
   getCalendarStatus,
   getDatePlans,
+  reversePlace,
   submitDatePlanReview,
   updateDatePlan,
 } from '../datesApi';
@@ -310,26 +311,74 @@ export function DatesScreen({
 
   const buildSosPreview = () =>
     task.run(async () => {
-      let coordsLine = 'Vị trí GPS: chưa lấy hoặc không có quyền.';
+      const sections: string[] = [
+        'Mình đang đi hẹn và gửi trước thông tin để bạn yên tâm nắm được lịch trình của mình nhé.',
+      ];
+
       try {
         const loc = await currentLocation();
-        coordsLine = `Vị trí hiện tại (tham khảo): ${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}`;
+        const latStr = loc.latitude.toFixed(5);
+        const lonStr = loc.longitude.toFixed(5);
+        const place = await reversePlace(
+          api,
+          loc.latitude,
+          loc.longitude,
+        ).catch(() => null);
+        const placeLabel = place?.address || place?.name;
+        const mapsLink = `https://maps.google.com/?q=${latStr},${lonStr}`;
+        sections.push(
+          [
+            placeLabel
+              ? `Vị trí hiện tại của mình:\n${placeLabel}`
+              : 'Vị trí hiện tại của mình:',
+            `Bản đồ: ${mapsLink}`,
+          ].join('\n'),
+        );
       } catch {
-        // Keep fallback message when GPS is unavailable or denied
+        sections.push('Vị trí hiện tại: Hiện chưa lấy được tín hiệu GPS.');
       }
+
       const nextPlan = plans.find(
         item => item.status === 'accepted' || item.status === 'proposed',
       );
-      const preview = [
-        '[XEM TRƯỚC SOS · CHƯA GỬI]',
-        'Tôi đang đi hẹn và muốn chia sẻ thông tin an toàn:',
-        coordsLine,
-        nextPlan
-          ? `Buổi hẹn: ${nextPlan.title} lúc ${new Date(nextPlan.scheduledAt).toLocaleString('vi-VN')}${nextPlan.locationName ? ` tại ${nextPlan.locationName}` : ''}`
-          : 'Chưa chọn kế hoạch hẹn cụ thể.',
-        'Lưu ý: Ứng dụng không tự gửi tin hoặc gọi cứu hộ. Hãy chủ động chia sẻ hoặc gọi 113 khi khẩn cấp.',
-      ].join('\n');
-      setSosPreview(preview);
+      if (nextPlan) {
+        const matchName =
+          matches.find(m => m.id === nextPlan.matchId)?.otherUser.displayName ??
+          'người mới quen trên Gặp';
+        const d = new Date(nextPlan.scheduledAt);
+        const timeText = d.toLocaleTimeString('vi-VN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const dateText = d.toLocaleDateString('vi-VN');
+        const durationText =
+          nextPlan.durationMinutes && nextPlan.durationMinutes > 0
+            ? ` (dự kiến ${nextPlan.durationMinutes} phút)`
+            : '';
+        const planLines: string[] = [
+          `Thông tin buổi hẹn:`,
+          `• Buổi hẹn: ${nextPlan.title}`,
+          `• Đi cùng: ${matchName}`,
+          `• Thời gian: ${timeText} · ${dateText}${durationText}`,
+        ];
+        if (nextPlan.locationName) {
+          planLines.push(`• Địa điểm: ${nextPlan.locationName}`);
+        }
+        if (
+          typeof nextPlan.locationLat === 'number' &&
+          typeof nextPlan.locationLng === 'number'
+        ) {
+          planLines.push(
+            `• Bản đồ quán: https://maps.google.com/?q=${nextPlan.locationLat.toFixed(5)},${nextPlan.locationLng.toFixed(5)}`,
+          );
+        }
+        sections.push(planLines.join('\n'));
+      }
+
+      sections.push(
+        'Nếu quá giờ hẹn mà chưa thấy mình nhắn lại, bạn gọi điện hoặc kiểm tra giúp mình nhé. Cảm ơn bạn!',
+      );
+      setSosPreview(sections.join('\n\n'));
     });
 
   const statusTone = (status: string) => {
