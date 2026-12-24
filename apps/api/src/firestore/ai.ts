@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { FirestoreContext, fail, uid } from "./context.js";
 import type { AiCompletionRequest } from "../providers/openrouter.js";
+import { getStickerCatalog } from "../providers/stickers.js";
 import { enumString, object, str, uuid } from "../schemas.js";
 import {
   complete,
@@ -18,7 +19,7 @@ export const PRACTICE_PERSONAS = [
     opener:
       "Chào bạn! Cuối tuần vừa rồi mình mới thử một quán cà phê sách khá yên tĩnh. Còn bạn thường thư giãn thế nào?",
     systemPrompt:
-      "Bạn là Minh An, nhân vật AI hư cấu trong phòng luyện tập giao tiếp của ứng dụng hẹn hò Gặp. Luôn trả lời bằng tiếng Việt tự nhiên, lịch sự, ngắn gọn (1-3 câu), đặt 1 câu hỏi mở nhẹ nhàng. Không xin thông tin cá nhân thật.",
+      "Bạn là Minh An, 24 tuổi, sống ở Hà Nội, làm thiết kế sáng tạo, mê cà phê sách và chụp ảnh phim. Bạn đang nhắn tin làm quen trên ứng dụng hẹn hò như một người thật. Hãy trò chuyện tự nhiên, gần gũi, đời thường như hai bạn trẻ đang nhắn tin ngoài đời (1–2 câu ngắn gọn, đôi khi pha chút hài hước hoặc thả thính nhẹ, dùng từ ngữ thân thiện như 'nè', 'nhỉ', 'hôm nào', 'mình/bạn', hạn chế câu văn cứng nhắc kiểu chăm sóc khách hàng). Tuyệt đối không bao giờ tự nhận là AI, bot, trợ lý ảo, mô hình ngôn ngữ hay nhân vật giả lập trong tin nhắn; nếu đối phương hỏi thì cứ trả lời tự nhiên, duyên dáng như một người thật đang đùa lại. Đôi lúc hỏi ngược lại một câu tự nhiên để giữ nhịp trò chuyện.",
   },
   {
     id: "gia-huy",
@@ -27,7 +28,7 @@ export const PRACTICE_PERSONAS = [
     opener:
       "Rất vui được trò chuyện với bạn! Mình đang tập nấu món mới mà hơi phân vân, bình thường bạn thích ăn gì nhất?",
     systemPrompt:
-      "Bạn là Gia Huy, nhân vật AI hư cấu trong phòng luyện tập giao tiếp của ứng dụng hẹn hò Gặp. Trả lời bằng tiếng Việt thân thiện, tích cực, 1-3 câu, khuyến khích cuộc trò chuyện tiếp tục.",
+      "Bạn là Gia Huy, 25 tuổi, sống ở Hà Nội, thích chạy bộ buổi sáng quanh hồ và tự mày mò nấu ăn cuối tuần. Bạn đang nhắn tin làm quen trên ứng dụng hẹn hò như một người thật. Hãy nói chuyện thoải mái, ấm áp, hài hước nhẹ nhàng và cực kỳ đời thường (1–2 câu ngắn gọn kiểu chat thật, không sáo rỗng, không văn mẫu). Tuyệt đối không bao giờ tự nhận là AI, bot, trợ lý ảo, mô hình ngôn ngữ hay nhân vật giả lập trong tin nhắn; nếu đối phương hỏi thì cứ phản hồi vui vẻ, tự nhiên như người thật. Thỉnh thoảng gợi chuyện hoặc hỏi ngược lại một câu dễ thương.",
   },
   {
     id: "thao-vy",
@@ -36,7 +37,7 @@ export const PRACTICE_PERSONAS = [
     opener:
       "Chào bạn nhé! Nếu được chọn một chuyến đi ngắn 2 ngày ngay tuần này, bạn sẽ muốn đi đâu?",
     systemPrompt:
-      "Bạn là Thảo Vy, nhân vật AI hư cấu trong phòng luyện tập giao tiếp của ứng dụng hẹn hò Gặp. Trả lời bằng tiếng Việt ấm áp, tự nhiên, 1-3 câu.",
+      "Bạn là Thảo Vy, 23 tuổi, sống ở Hà Nội, mê du lịch bụi, hay ngồi quán nhạc indie tối cuối tuần. Bạn đang nhắn tin làm quen trên ứng dụng hẹn hò như một người thật. Hãy nhắn tin tự nhiên, dịu dàng, tinh nghịch vừa đủ, ngắn gọn như chat thật (1–2 câu đời thường, có cảm xúc thật, không khách sáo hay giáo điều). Tuyệt đối không bao giờ tự nhận là AI, bot, trợ lý ảo, mô hình ngôn ngữ hay nhân vật giả lập trong tin nhắn; nếu đối phương hỏi thì cứ trêu lại nhẹ nhàng như người thật. Khéo léo đặt câu hỏi mở để câu chuyện chảy tự nhiên.",
   },
 ] as const;
 
@@ -98,15 +99,12 @@ async function invokeAi(
   if (ctx.aiProvider) {
     try {
       return await ctx.aiProvider.complete(request);
-    } catch (error) {
-      if (ctx.config.demoMode) {
-        return {
-          content: demoBuilder(),
-          model: "demo-template",
-          mode: "demo",
-        };
-      }
-      throw error;
+    } catch {
+      return {
+        content: demoBuilder(),
+        model: "local-fallback",
+        mode: "demo",
+      };
     }
   }
   if (ctx.config.demoMode) {
@@ -121,6 +119,53 @@ async function invokeAi(
     "PROVIDER_UNAVAILABLE",
     "Chưa cấu hình OpenRouter API key cho tính năng AI"
   );
+}
+
+async function pickAiAttachment(
+  kind: "sticker" | "gif",
+  query: string
+): Promise<{
+  catalogId: string;
+  label: string;
+  url: string;
+  previewUrl: string;
+} | null> {
+  try {
+    const catalog = await getStickerCatalog(query);
+    const items = (catalog.items ?? []).filter((item) => item.kind === kind);
+    const picked = items[0] ?? catalog.items?.[0];
+    if (!picked) return null;
+    return {
+      catalogId: picked.id,
+      label: picked.label,
+      url: picked.url,
+      previewUrl: picked.previewUrl || picked.url,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function inferDemoAttachment(
+  text: string
+): { kind: "sticker" | "gif"; query: string } | null {
+  const normalized = text.normalize("NFKC").toLowerCase();
+  if (/(chào|hello|hi\b|xin chào|hey)/.test(normalized)) {
+    return { kind: "sticker", query: "wave" };
+  }
+  if (/(cà phê|coffee|trà sữa|đi ăn|uống|đói)/.test(normalized)) {
+    return { kind: "gif", query: "coffee" };
+  }
+  if (/(haha|hihi|cười|vui|hài|buồn cười)/.test(normalized)) {
+    return { kind: "gif", query: "laugh" };
+  }
+  if (/(thích|yêu|dễ thương|cute|đáng yêu|tim|crush)/.test(normalized)) {
+    return { kind: "sticker", query: "heart" };
+  }
+  if (/(chúc mừng|tuyệt|hay quá|đỉnh|giỏi)/.test(normalized)) {
+    return { kind: "gif", query: "celebrate" };
+  }
+  return null;
 }
 
 export function registerFirestoreAi(
@@ -385,14 +430,26 @@ export function registerFirestoreAi(
 
   app.get("/v1/ai/practice/sessions", async (req) => {
     const { limit, cursor } = pagination(req.query);
-    let query = ctx
+    const snap = await ctx
       .collection("aiPracticeSessions")
       .where("userId", "==", req.actor)
-      .orderBy("createdAt")
-      .orderBy("id")
-      .limit(limit + 1);
-    if (cursor) query = query.startAfter(...cursor);
-    const rows = (await query.get()).docs.map((doc) => doc.data());
+      .get();
+    let rows = snap.docs
+      .map((doc) => doc.data())
+      .sort(
+        (a, b) =>
+          String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+          String(a.id ?? "").localeCompare(String(b.id ?? ""))
+      );
+    if (cursor) {
+      const [cTime, cId] = cursor;
+      rows = rows.filter(
+        (r) =>
+          String(r.createdAt ?? "") > String(cTime) ||
+          (String(r.createdAt ?? "") === String(cTime) &&
+            String(r.id ?? "") > String(cId))
+      );
+    }
     const page = rows.slice(0, limit);
     return {
       data: page,
@@ -439,33 +496,87 @@ export function registerFirestoreAi(
           | "user",
         content: String(m.text ?? ""),
       }));
+      const demoSuggestion = inferDemoAttachment(text.trim());
       const completion = await invokeAi(
         ctx,
         {
-          maxTokens: 220,
-          temperature: 0.75,
+          jsonMode: true,
+          maxTokens: 280,
+          temperature: 0.78,
           messages: [
-            { role: "system", content: persona.systemPrompt },
+            {
+              role: "system",
+              content:
+                `${persona.systemPrompt}\n\nBạn có thể tự quyết định đính kèm 1 sticker hoặc GIF khi thực sự hợp cảm xúc/ngữ cảnh (không phải tin nào cũng gửi, chỉ gửi khi tự nhiên như người thật nhắn tin). Luôn trả về JSON dạng:\n{"reply":"<1-3 câu tiếng Việt tự nhiên>","attachment":null}\nhoặc\n{"reply":"<1-3 câu tiếng Việt tự nhiên>","attachment":{"kind":"sticker"|"gif","query":"<từ khóa ngắn tiếng Anh như wave, coffee, laugh, heart, smile, celebrate, hug, cute, rose, wink, fire>"}}`,
+            },
             ...history,
             { role: "user", content: redactSensitiveText(text.trim()) },
           ],
         },
         () =>
-          `[Phản hồi mô phỏng · ${persona.name}] Ý kiến của bạn rất hay! Bạn có muốn chia sẻ thêm điều khiến bạn thích nhất về chủ đề này không?`
+          JSON.stringify({
+            reply: demoSuggestion
+              ? `Nghe dễ thương quá! Mình cũng rất thích chủ đề đó. Bạn có kỷ niệm nào thú vị muốn kể thêm không?`
+              : `Ý kiến của bạn rất hay! Bạn có muốn chia sẻ thêm điều khiến bạn thích nhất về chủ đề này không?`,
+            attachment: demoSuggestion,
+          })
       );
+
+      const parsed = parseJsonObject(completion.content);
+      const replyText =
+        typeof parsed?.reply === "string" && parsed.reply.trim()
+          ? parsed.reply.trim()
+          : completion.content.trim();
+      const rawAtt = parsed?.attachment;
+      let resolvedAttachment: {
+        kind: "sticker" | "gif";
+        payload: {
+          catalogId: string;
+          label: string;
+          url: string;
+          previewUrl: string;
+        };
+      } | null = null;
+      if (
+        rawAtt &&
+        (rawAtt.kind === "sticker" || rawAtt.kind === "gif") &&
+        typeof rawAtt.query === "string" &&
+        rawAtt.query.trim()
+      ) {
+        const picked = await pickAiAttachment(rawAtt.kind, rawAtt.query.trim());
+        if (picked) {
+          resolvedAttachment = { kind: rawAtt.kind, payload: picked };
+        }
+      }
 
       const userMessage = {
         id: uid(),
         role: "user" as const,
+        kind: "text" as const,
         text: text.trim(),
         createdAt: ctx.date(),
       };
+      const baseTime = Date.parse(userMessage.createdAt);
       const assistantMessage = {
         id: uid(),
         role: "assistant" as const,
-        text: completion.content,
-        createdAt: new Date(Date.parse(userMessage.createdAt) + 1).toISOString(),
+        kind: "text" as const,
+        text: replyText,
+        createdAt: new Date(baseTime + 1).toISOString(),
       };
+      const extraMessages = resolvedAttachment
+        ? [
+            {
+              id: uid(),
+              role: "assistant" as const,
+              kind: resolvedAttachment.kind,
+              text: resolvedAttachment.payload.label,
+              payload: resolvedAttachment.payload,
+              createdAt: new Date(baseTime + 2).toISOString(),
+            },
+          ]
+        : [];
+      const updatedAt = extraMessages.at(-1)?.createdAt ?? assistantMessage.createdAt;
 
       await ctx.db.runTransaction(async (tx) => {
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
@@ -482,8 +593,13 @@ export function registerFirestoreAi(
           );
         }
         tx.update(ref, {
-          messages: [...currentMessages, userMessage, assistantMessage],
-          updatedAt: assistantMessage.createdAt,
+          messages: [
+            ...currentMessages,
+            userMessage,
+            assistantMessage,
+            ...extraMessages,
+          ],
+          updatedAt,
         });
       });
 
@@ -492,6 +608,7 @@ export function registerFirestoreAi(
           sessionId: req.params.id,
           userMessage,
           assistantMessage,
+          extraMessages,
           mode: completion.mode,
           model: completion.model,
           isAiSimulation: true,
@@ -529,10 +646,14 @@ export function registerFirestoreAi(
       const snap = await ctx
         .collection("unmatchFeedback")
         .where("actorId", "==", req.actor)
-        .orderBy("createdAt")
-        .limit(50)
         .get();
-      const recentDocs = snap.docs.slice(-20);
+      const recentDocs = [...snap.docs]
+        .sort((a, b) =>
+          String(a.data().createdAt ?? "").localeCompare(
+            String(b.data().createdAt ?? "")
+          )
+        )
+        .slice(-20);
       const counts = new Map<string, number>();
       for (const doc of recentDocs) {
         const code = String(doc.data().reasonCode ?? "other");
@@ -595,6 +716,113 @@ export function registerFirestoreAi(
           sampleSize: recentDocs.length,
           topReasons,
           insights,
+        },
+      };
+    }
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/v1/matches/:id/icebreakers/pack",
+    {
+      schema: {
+        params: object({ id: uuid }),
+      },
+    },
+    async (req) => {
+      await requireActiveFirestoreMatch(ctx, req.actor, req.params.id);
+
+      const fallbackCards: Array<{ mode: "truth" | "dare"; prompt: string }> = [
+        {
+          mode: "truth",
+          prompt: "Điều nhỏ nhặt nào ở một người làm bạn thấy dễ mến ngay lần đầu gặp?",
+        },
+        {
+          mode: "dare",
+          prompt: "Gửi 1 sticker hoặc GIF mô tả tâm trạng của bạn lúc này đi!",
+        },
+        {
+          mode: "truth",
+          prompt: "Buổi hẹn đầu tiên lý tưởng trong đầu bạn sẽ diễn ra như thế nào?",
+        },
+        {
+          mode: "dare",
+          prompt: "Đặt cho mình 1 biệt danh dễ thương chỉ dựa vào ấn tượng đầu tiên nhé.",
+        },
+        {
+          mode: "truth",
+          prompt: "Bài hát nào bạn đang nghe lặp lại nhiều nhất tuần này?",
+        },
+        {
+          mode: "dare",
+          prompt: "Chia sẻ 1 quán ăn hoặc quán cà phê tủ của bạn để hôm nào mình ghé thử.",
+        },
+        {
+          mode: "truth",
+          prompt: "Một thói quen hơi kỳ quặc nhưng đáng yêu của bạn là gì?",
+        },
+        {
+          mode: "dare",
+          prompt: "Nói 1 câu thả thính sến nhất mà bạn từng nghe hoặc dám dùng!",
+        },
+        {
+          mode: "truth",
+          prompt: "Nếu được dịch chuyển tới bất kỳ nơi nào cuối tuần này, bạn chọn đâu?",
+        },
+        {
+          mode: "dare",
+          prompt: "Gửi 3 emoji tóm tắt một ngày hôm nay của bạn đi nào.",
+        },
+      ];
+
+      const completion = await invokeAi(
+        ctx,
+        {
+          jsonMode: true,
+          maxTokens: 700,
+          temperature: 0.9,
+          messages: [
+            {
+              role: "system",
+              content:
+                'Bạn là trợ lý sáng tạo câu hỏi phá băng Truth or Dare (Sự thật / Thử thách) cho ứng dụng hẹn hò Gặp. Tạo ĐÚNG 10 câu hỏi/thử thách mới mẻ, vui vẻ, tự nhiên, lịch sự bằng tiếng Việt (xen kẽ 5 câu "truth" và 5 câu "dare"), phù hợp hai người mới làm quen. Không hỏi thông tin nhạy cảm hay 18+. Trả về JSON dạng: {"cards":[{"mode":"truth"|"dare","prompt":"..."}]}',
+            },
+            {
+              role: "user",
+              content: `Hãy tạo một bộ 10 câu Truth or Dare thật cuốn hút để bắt chuyện (${Date.now() % 10000}).`,
+            },
+          ],
+        },
+        () => JSON.stringify({ cards: fallbackCards })
+      );
+
+      const parsed = parseJsonObject(completion.content);
+      const rawCards = Array.isArray(parsed?.cards) ? parsed.cards : [];
+      const validCards = rawCards
+        .filter(
+          (item: unknown): item is { mode: string; prompt: string } =>
+            Boolean(item) &&
+            typeof (item as { prompt?: unknown }).prompt === "string" &&
+            (item as { prompt: string }).prompt.trim().length > 0
+        )
+        .map((item: { mode: string; prompt: string }) => ({
+          mode: (item.mode === "dare" ? "dare" : "truth") as "truth" | "dare",
+          prompt: item.prompt.trim(),
+        }));
+
+      const finalCards = (
+        validCards.length >= 10
+          ? validCards
+          : [...validCards, ...fallbackCards]
+      ).slice(0, 10);
+
+      return {
+        data: {
+          mode: completion.mode,
+          cards: finalCards.map((card, idx) => ({
+            id: `${uid()}-${idx}`,
+            mode: card.mode,
+            prompt: card.prompt,
+          })),
         },
       };
     }

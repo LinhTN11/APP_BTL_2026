@@ -373,6 +373,7 @@ export function registerFirestoreChat(
           readAt: ctx.date(),
         });
       });
+      ctx.cache.invalidatePrefix("matches:");
       return { data: { read: true } };
     }
   );
@@ -498,6 +499,26 @@ export function configureFirestoreSocket(ctx: FirestoreContext) {
       } else {
         onlineSocketCounts.set(connectedUserId, remaining);
       }
+    });
+    socket.on("match:typing", (body: any) => {
+      if (
+        closed ||
+        !socket.connected ||
+        !body ||
+        typeof body.matchId !== "string" ||
+        !/^[\da-f-]{36}$/i.test(body.matchId)
+      ) {
+        return;
+      }
+      const room = `match:${body.matchId}`;
+      if (!socket.rooms.has(room)) {
+        return;
+      }
+      socket.to(room).emit("match:typing", {
+        matchId: body.matchId,
+        userId: socket.data.userId,
+        typing: Boolean(body.typing),
+      });
     });
     socket.on("match:subscribe", (body: any, ack: any) => {
       if (typeof ack !== "function") return;

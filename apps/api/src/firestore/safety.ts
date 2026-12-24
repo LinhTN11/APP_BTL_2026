@@ -1,5 +1,8 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
 import { FirestoreContext, fail, hash, uid } from "./context.js";
+import { mediaPath } from "./media.js";
 import { object, uuid, str } from "../schemas.js";
 import {
   pairDocumentId,
@@ -143,6 +146,11 @@ export function registerFirestoreSafety(
         }
         return false;
       });
+      ctx.cache.invalidatePrefix(`media:${actor}:`);
+      ctx.cache.invalidatePrefix(`media:${targetUserId}:`);
+      ctx.cache.invalidatePrefix(`discovery:${actor}:`);
+      ctx.cache.invalidatePrefix(`matches:${actor}`);
+      ctx.cache.invalidatePrefix(`matches:${targetUserId}`);
       if (ended) endFirestoreMatchRooms(ctx, matchId, "blocked");
       return { data: { blocked: true } };
     }
@@ -150,11 +158,35 @@ export function registerFirestoreSafety(
   app.delete<{ Params: { userId: string } }>(
     "/v1/blocks/:userId",
     async (req) => {
-      await ctx.db.runTransaction(async (tx) => {
+      const matchId = pairDocumentId(req.actor, req.params.userId);
+      const restored = await ctx.db.runTransaction(async (tx) => {
+        const [reverseBlock, match] = await tx.getAll(
+          ctx.ref("blocks", `${req.params.userId}_${req.actor}`),
+          ctx.ref("matches", matchId)
+        );
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
         tx.delete(ctx.ref("blocks", `${req.actor}_${req.params.userId}`));
+        const matchData = match.data();
+        if (
+          !reverseBlock.exists &&
+          matchData?.status === "ended" &&
+          matchData?.endedReason === "blocked"
+        ) {
+          tx.update(ctx.ref("matches", matchId), {
+            status: "active",
+            endedAt: null,
+            endedReason: null,
+          });
+          return true;
+        }
+        return false;
       });
-      return { data: { blocked: false } };
+      ctx.cache.invalidatePrefix(`media:${req.actor}:`);
+      ctx.cache.invalidatePrefix(`media:${req.params.userId}:`);
+      ctx.cache.invalidatePrefix(`discovery:${req.actor}:`);
+      ctx.cache.invalidatePrefix(`matches:${req.actor}`);
+      ctx.cache.invalidatePrefix(`matches:${req.params.userId}`);
+      return { data: { blocked: false, matchRestored: restored } };
     }
   );
   app.get("/v1/blocks", async (req) => {
@@ -168,11 +200,31 @@ export function registerFirestoreSafety(
     if (cursor) query = query.startAfter(...cursor);
     const rows = (await query.get()).docs.map((document) => document.data()),
       page = rows.slice(0, limit);
+    const profileById = new Map<string, Record<string, any>>();
+    if (page.length > 0) {
+      const snaps = await ctx.db.getAll(
+        ...page.map((row) => ctx.ref("profiles", row.targetUserId))
+      );
+      for (const snap of snaps) {
+        if (snap.exists) {
+          profileById.set(snap.id, snap.data()!);
+        }
+      }
+    }
     return {
-      data: page.map((row) => ({
-        targetUserId: row.targetUserId,
-        createdAt: row.createdAt,
-      })),
+      data: page.map((row) => {
+        const profile = profileById.get(row.targetUserId);
+        const mediaIds = (profile?.mediaIds as string[] | undefined) ?? [];
+        const hasAvatar = mediaIds.length > 0;
+        return {
+          targetUserId: row.targetUserId,
+          createdAt: row.createdAt,
+          displayName: profile?.displayName?.trim() || "Người dùng",
+          avatarUrl: hasAvatar
+            ? `/v1/blocks/${encodeURIComponent(row.targetUserId)}/avatar`
+            : null,
+        };
+      }),
       meta: {
         nextCursor:
           rows.length > limit && page.length
@@ -181,6 +233,41 @@ export function registerFirestoreSafety(
       },
     };
   });
+  app.get(
+    "/v1/blocks/:userId/avatar",
+    { schema: { params: object({ userId: uuid }) } },
+    async (req: any, reply) => {
+      const blockSnap = await ctx
+        .ref("blocks", `${req.actor}_${req.params.userId}`)
+        .get();
+      if (!blockSnap.exists) {
+        return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+      }
+      const profileSnap = await ctx
+        .ref("profiles", req.params.userId)
+        .get();
+      const firstMediaId = (
+        profileSnap.data()?.mediaIds as string[] | undefined
+      )?.[0];
+      if (!firstMediaId) {
+        return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+      }
+      const mediaSnap = await ctx.ref("media", firstMediaId).get();
+      const media = mediaSnap.data();
+      if (!media || media.userId !== req.params.userId) {
+        return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+      }
+      const path = mediaPath(ctx, media.storageKey);
+      try {
+        await stat(path);
+      } catch {
+        return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+      }
+      reply.header("Cache-Control", "private, no-store");
+      reply.type(media.mime || "image/jpeg");
+      return reply.send(createReadStream(path));
+    }
+  );
   app.post(
     "/v1/reports",
     {
@@ -228,14 +315,26 @@ export function registerFirestoreSafety(
   );
   app.get("/v1/reports", async (req) => {
     const { limit, cursor } = pagination(req.query);
-    let query = ctx
+    const snap = await ctx
       .collection("reports")
       .where("reporterId", "==", req.actor)
-      .orderBy("createdAt")
-      .orderBy("id")
-      .limit(limit + 1);
-    if (cursor) query = query.startAfter(...cursor);
-    const rows = (await query.get()).docs.map((doc) => doc.data());
+      .get();
+    let rows = snap.docs
+      .map((doc) => doc.data())
+      .sort(
+        (a, b) =>
+          String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+          String(a.id ?? "").localeCompare(String(b.id ?? ""))
+      );
+    if (cursor) {
+      const [cTime, cId] = cursor;
+      rows = rows.filter(
+        (r) =>
+          String(r.createdAt ?? "") > String(cTime) ||
+          (String(r.createdAt ?? "") === String(cTime) &&
+            String(r.id ?? "") > String(cId))
+      );
+    }
     const page = rows.slice(0, limit);
     return {
       data: page.map((row) => ({
@@ -351,14 +450,26 @@ export function registerFirestoreSafety(
   );
   app.get("/v1/me/contact-blocks", async (req) => {
     const { limit, cursor } = pagination(req.query);
-    let query = ctx
+    const snap = await ctx
       .collection("contactBlocks")
       .where("actorId", "==", req.actor)
-      .orderBy("createdAt")
-      .orderBy("id")
-      .limit(limit + 1);
-    if (cursor) query = query.startAfter(...cursor);
-    const rows = (await query.get()).docs.map((doc) => doc.data());
+      .get();
+    let rows = snap.docs
+      .map((doc) => doc.data())
+      .sort(
+        (a, b) =>
+          String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+          String(a.id ?? "").localeCompare(String(b.id ?? ""))
+      );
+    if (cursor) {
+      const [cTime, cId] = cursor;
+      rows = rows.filter(
+        (r) =>
+          String(r.createdAt ?? "") > String(cTime) ||
+          (String(r.createdAt ?? "") === String(cTime) &&
+            String(r.id ?? "") > String(cId))
+      );
+    }
     const page = rows.slice(0, limit);
     return {
       data: page.map((row) => ({
@@ -485,19 +596,21 @@ export function registerFirestoreSafety(
     const snap = await ctx
       .collection("safetyKeywords")
       .where("actorId", "==", req.actor)
-      .orderBy("createdAt")
-      .orderBy("id")
-      .limit(50)
       .get();
+    const sorted = snap.docs
+      .map((doc) => doc.data())
+      .sort(
+        (a, b) =>
+          String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+          String(a.id ?? "").localeCompare(String(b.id ?? ""))
+      )
+      .slice(0, 50);
     return {
-      data: snap.docs.map((doc) => {
-        const d = doc.data();
-        return {
-          id: d.id,
-          keyword: d.keyword,
-          createdAt: d.createdAt,
-        };
-      }),
+      data: sorted.map((d) => ({
+        id: d.id,
+        keyword: d.keyword,
+        createdAt: d.createdAt,
+      })),
     };
   });
 
@@ -578,9 +691,6 @@ export function registerFirestoreSafety(
       ctx
         .collection("appeals")
         .where("userId", "==", req.actor)
-        .orderBy("createdAt")
-        .orderBy("id")
-        .limit(20)
         .get(),
     ]);
     const user = userDoc.data();
@@ -591,7 +701,14 @@ export function registerFirestoreSafety(
         restricted: accountStatus !== "active",
         reason: user?.restrictionReason ?? null,
         canAppeal: accountStatus !== "active",
-        appeals: appealsSnap.docs.map((d) => d.data()),
+        appeals: appealsSnap.docs
+          .map((d) => d.data())
+          .sort(
+            (a, b) =>
+              String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
+              String(a.id ?? "").localeCompare(String(b.id ?? ""))
+          )
+          .slice(0, 20),
       },
     };
   });
