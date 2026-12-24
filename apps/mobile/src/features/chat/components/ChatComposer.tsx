@@ -31,6 +31,7 @@ export function ChatComposer({
   onCloseCatalog,
   onPickImage,
   onSend,
+  bottomInset = 0,
 }: {
   draft: string;
   catalogOpen: boolean;
@@ -45,6 +46,7 @@ export function ChatComposer({
   onCloseCatalog?: () => void;
   onPickImage?: () => void;
   onSend: () => void;
+  bottomInset?: number;
 }) {
   const p = React.useContext(Palette);
   const { isDark } = useSemanticColors();
@@ -90,7 +92,12 @@ export function ChatComposer({
       : p.soft;
 
   return (
-    <View style={[styles.wrap, { backgroundColor: p.bg }]}>
+    <View
+      style={[
+        styles.wrap,
+        { backgroundColor: p.bg, paddingBottom: 7 + bottomInset },
+      ]}
+    >
       {showChevron ? (
         <Pressable
           accessibilityRole="button"

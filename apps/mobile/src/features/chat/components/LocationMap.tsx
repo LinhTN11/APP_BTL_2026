@@ -33,8 +33,8 @@ import {
   type PlaceAddress,
 } from '../utils/geocoding';
 
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
-const MAPLIBRE_VERSION = '5.6.2';
+export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+export const MAPLIBRE_VERSION = '5.6.2';
 const SNAPSHOTS = new Map<string, string>();
 let activePreviewId: string | null = null;
 const previewQueue: string[] = [];
@@ -45,7 +45,7 @@ const placeKey = (lat: number, lon: number) =>
 const previewSnapshotKey = (lat: number, lon: number, isDark: boolean) =>
   `flat-v3:${isDark ? 'dark' : 'light'}:${placeKey(lat, lon)}`;
 
-const DARK_LIBERTY_PAINTS: readonly [readonly string[], string, unknown][] = [
+export const DARK_LIBERTY_PAINTS: readonly [readonly string[], string, unknown][] = [
   [['background'], 'background-color', '#21262D'],
   [['natural_earth'], 'raster-opacity', 0.12],
   [['natural_earth'], 'raster-brightness-max', 0.28],
@@ -98,7 +98,7 @@ const DARK_LIBERTY_PAINTS: readonly [readonly string[], string, unknown][] = [
   [['label_other', 'label_village', 'label_town', 'label_state', 'label_city', 'label_city_capital', 'label_country_3', 'label_country_2', 'label_country_1'], 'text-halo-width', 1.8],
 ];
 
-function getMapPalette(isDark: boolean) {
+export function getMapPalette(isDark: boolean) {
   if (isDark) {
     return {
       screenBg: '#0C0D0A',

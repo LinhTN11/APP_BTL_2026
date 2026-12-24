@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Api, type Match, type Message } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import {
@@ -83,6 +84,12 @@ export default function Chat({
   setFailed: (value: PendingMessage | null) => void;
 }) {
   const p = React.useContext(Palette);
+  const insets = React.useContext(SafeAreaInsetsContext) ?? {
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+  };
   const [panel, setPanel] = useState<'chat' | 'info' | 'media' | 'search'>(
     'chat',
   );
@@ -658,6 +665,7 @@ export default function Chat({
         }}
         onPickImage={thread.sendImage}
         onSend={thread.sendTextDraft}
+        bottomInset={keyboardHeight > 0 || catalogOpen ? 0 : insets.bottom}
       />
 
       {catalogOpen && (

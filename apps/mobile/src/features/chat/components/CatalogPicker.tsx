@@ -137,14 +137,23 @@ function normalizeItems(
 const MediaTile = React.memo(function MediaTileImpl({
   item,
   disabled,
+  tileSize,
+  tileBg,
+  animate,
   accentColor,
   onPress,
 }: {
   item: CatalogItem;
   disabled: boolean;
+  tileSize: number;
+  tileBg: string;
+  animate: boolean;
   accentColor: string;
   onPress: (item: CatalogItem) => void;
 }) {
+  const imageUri = animate
+    ? item.previewUrl || item.staticPreviewUrl || ''
+    : item.staticPreviewUrl || item.previewUrl || '';
   return (
     <Pressable
       accessibilityRole="button"
@@ -153,24 +162,34 @@ const MediaTile = React.memo(function MediaTileImpl({
       onPress={() => onPress(item)}
       style={({ pressed }) => [
         styles.mediaCell,
+        { width: tileSize, height: tileSize },
         (pressed || disabled) && styles.pressed,
       ]}
     >
-      {item.previewUrl ? (
-        <Image
-          source={{ uri: item.previewUrl }}
-          fadeDuration={0}
-          style={item.kind === 'gif' ? styles.gifPreviewImg : styles.mediaImg}
-          resizeMode={item.kind === 'gif' ? 'cover' : 'contain'}
-        />
-      ) : (
-        <Text
-          numberOfLines={2}
-          style={[styles.mediaFallbackText, { color: accentColor }]}
-        >
-          {item.label || item.id}
-        </Text>
-      )}
+      <View
+        style={
+          item.kind === 'gif'
+            ? [styles.gifTileFrame, { backgroundColor: tileBg }]
+            : styles.stickerTileFrame
+        }
+      >
+        {imageUri ? (
+          <Image
+            source={{ uri: imageUri }}
+            fadeDuration={0}
+            resizeMethod="resize"
+            style={item.kind === 'gif' ? styles.gifPreviewImg : styles.mediaImg}
+            resizeMode={item.kind === 'gif' ? 'cover' : 'contain'}
+          />
+        ) : (
+          <Text
+            numberOfLines={2}
+            style={[styles.mediaFallbackText, { color: accentColor }]}
+          >
+            {item.label || item.id}
+          </Text>
+        )}
+      </View>
       {item.kind === 'gif' && (
         <View style={styles.gifCornerTag}>
           <Text style={styles.gifCornerTagText}>GIF</Text>
@@ -209,11 +228,47 @@ const MediaGridPage = React.memo(function MediaGridPageImpl({
   onRetry: () => void;
   onPick: (item: CatalogItem) => void;
 }) {
+  const { isDark } = useSemanticColors();
   const [ready, setReady] = useState(isActive);
+  const [isScrolling, setIsScrolling] = useState(false);
+  const [viewableIds, setViewableIds] = useState<Set<string>>(() => new Set());
+  const scrollIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const viewabilityConfig = useRef({
+    itemVisiblePercentThreshold: 20,
+    minimumViewTime: 60,
+  }).current;
+
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: Array<{ item?: CatalogItem }> }) => {
+      const next = new Set<string>();
+      for (const token of viewableItems) {
+        if (token.item) {
+          next.add(`${token.item.kind}-${token.item.id}`);
+        }
+      }
+      setViewableIds(prev => {
+        if (prev.size === next.size) {
+          let same = true;
+          for (const k of next) {
+            if (!prev.has(k)) {
+              same = false;
+              break;
+            }
+          }
+          if (same) {
+            return prev;
+          }
+        }
+        return next;
+      });
+    },
+  ).current;
 
   useEffect(() => {
     if (!isActive) {
       setReady(false);
+      setIsScrolling(false);
       return;
     }
     const frame = requestAnimationFrame(() => {
@@ -222,10 +277,38 @@ const MediaGridPage = React.memo(function MediaGridPageImpl({
     return () => cancelAnimationFrame(frame);
   }, [isActive]);
 
-  const rowHeight = useMemo(
+  useEffect(
+    () => () => {
+      if (scrollIdleTimerRef.current) {
+        clearTimeout(scrollIdleTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const handleScrollBegin = useCallback(() => {
+    if (scrollIdleTimerRef.current) {
+      clearTimeout(scrollIdleTimerRef.current);
+      scrollIdleTimerRef.current = null;
+    }
+    setIsScrolling(true);
+  }, []);
+
+  const handleScrollEnd = useCallback(() => {
+    if (scrollIdleTimerRef.current) {
+      clearTimeout(scrollIdleTimerRef.current);
+    }
+    scrollIdleTimerRef.current = setTimeout(() => {
+      setIsScrolling(false);
+      scrollIdleTimerRef.current = null;
+    }, 120);
+  }, []);
+
+  const tileSize = useMemo(
     () => Math.max(72, Math.floor((windowWidth - 16) / 4)),
     [windowWidth],
   );
+  const tileBg = isDark ? '#181A22' : '#F1F3F8';
 
   const keyExtractor = useCallback(
     (item: CatalogItem) => `${item.kind}-${item.id}`,
@@ -233,24 +316,32 @@ const MediaGridPage = React.memo(function MediaGridPageImpl({
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: CatalogItem }) => (
-      <MediaTile
-        item={item}
-        disabled={disabled}
-        accentColor={accentColor}
-        onPress={onPick}
-      />
-    ),
-    [accentColor, disabled, onPick],
+    ({ item, index }: { item: CatalogItem; index: number }) => {
+      const key = `${item.kind}-${item.id}`;
+      const isViewable =
+        viewableIds.size === 0 ? index < 8 : viewableIds.has(key);
+      return (
+        <MediaTile
+          item={item}
+          disabled={disabled}
+          tileSize={tileSize}
+          tileBg={tileBg}
+          animate={isActive && isViewable && !isScrolling}
+          accentColor={accentColor}
+          onPress={onPick}
+        />
+      );
+    },
+    [accentColor, disabled, isActive, isScrolling, onPick, tileBg, tileSize, viewableIds],
   );
 
   const getItemLayout = useCallback(
     (_: unknown, index: number) => ({
-      length: rowHeight,
-      offset: rowHeight * Math.floor(index / 4),
+      length: tileSize,
+      offset: tileSize * Math.floor(index / 4),
       index,
     }),
-    [rowHeight],
+    [tileSize],
   );
 
   if (!isActive) {
@@ -288,9 +379,14 @@ const MediaGridPage = React.memo(function MediaGridPageImpl({
           showsVerticalScrollIndicator={false}
           initialNumToRender={8}
           maxToRenderPerBatch={4}
-          updateCellsBatchingPeriod={50}
+          updateCellsBatchingPeriod={40}
           windowSize={2}
           removeClippedSubviews
+          viewabilityConfig={viewabilityConfig}
+          onViewableItemsChanged={onViewableItemsChanged}
+          onScrollBeginDrag={handleScrollBegin}
+          onScrollEndDrag={handleScrollEnd}
+          onMomentumScrollEnd={handleScrollEnd}
           contentContainerStyle={[
             styles.mediaGridList,
             { paddingBottom: scrollBottomPad },
@@ -1175,11 +1271,24 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   mediaCell: {
-    width: '25%',
-    aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
+    padding: 5,
+  },
+  stickerTileFrame: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gifTileFrame: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 10,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mediaImg: {
     width: 60,
@@ -1188,7 +1297,6 @@ const styles = StyleSheet.create({
   gifPreviewImg: {
     width: '100%',
     height: '100%',
-    borderRadius: 10,
   },
   mediaFallbackText: {
     fontFamily: fonts.strong,

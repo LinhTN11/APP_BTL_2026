@@ -250,6 +250,34 @@ export function useRealtimeMatches({
         void sync();
       }, 120);
     });
+    socket.on(
+      'presence:update',
+      (event: {
+        userId: string;
+        online: boolean;
+        lastSeenAt?: string | null;
+      }) => {
+        if (!alive.current || !event?.userId) {
+          return;
+        }
+        setMatches(previous =>
+          previous.map(match =>
+            match.otherUser.id === event.userId
+              ? {
+                  ...match,
+                  otherUser: {
+                    ...match.otherUser,
+                    online: event.online,
+                    ...(event.lastSeenAt !== undefined
+                      ? { lastSeenAt: event.lastSeenAt }
+                      : {}),
+                  },
+                }
+              : match,
+          ),
+        );
+      },
+    );
     const appState = AppState.addEventListener('change', state => {
       if (state === 'active') {
         void sync();

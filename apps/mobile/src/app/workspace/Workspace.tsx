@@ -16,8 +16,9 @@ import Matches from '../../features/matches/Matches';
 import PersonalizationScreen from '../../features/personalization/screens/PersonalizationScreen';
 import PremiumScreen from '../../features/premium/screens/PremiumScreen';
 import MyProfile from '../../features/profile/MyProfile';
-import ProfileDetailScreen from '../../features/profile/screens/ProfileDetailScreen';
-import Safety from '../../features/safety/Safety';
+import { ProfilePreviewModal } from '../../features/profile/components/ProfilePreviewModal';
+import { getPublicProfile } from '../../features/profile/profileApi';
+import Safety, { SafetyActions } from '../../features/safety/Safety';
 import { Api, type Match, type Profile } from '../../shared/api';
 import SceneTransition, {
   ArrivalGreeting,
@@ -33,7 +34,6 @@ import {
 } from '../../shared/ui';
 import { useRealtimeMatches } from '../hooks/useRealtimeMatches';
 import { MatchCelebrationModal } from './MatchCelebrationModal';
-import { WorkspaceHeader } from './WorkspaceHeader';
 
 type Screen =
   | WorkspaceScreen
@@ -71,14 +71,18 @@ export function Workspace({
   const userId = saved.session.user.id;
   const [screen, setScreen] = useState<Screen>('discover');
   const [returnTab, setReturnTab] = useState<WorkspaceScreen>('profile');
+  const [personalizationTab, setPersonalizationTab] = useState<
+    'mbti' | 'music' | 'gate' | 'mood'
+  >('mbti');
   const [featureId, setFeatureId] = useState<ScreenId>('S01');
   const [featureOrigin, setFeatureOrigin] = useState<'features' | 'dates'>(
     'features',
   );
   const [active, setActive] = useState<Match | null>(null);
   const [viewingProfileId, setViewingProfileId] = useState<string | null>(null);
+  const [viewingProfile, setViewingProfile] = useState<Profile | null>(null);
+  const [viewingProfileLoading, setViewingProfileLoading] = useState(false);
   const [discoverDetailOpen, setDiscoverDetailOpen] = useState(false);
-  const [displayName, setDisplayName] = useState(saved.session.user.displayName);
   const profileDirty = useRef(false);
   const [version, setVersion] = useState(0);
   const task = useTask();
@@ -97,10 +101,7 @@ export function Workspace({
     onClearActive: clearActive,
   });
 
-  const profileSaved = useCallback((profile?: Profile) => {
-    if (profile) {
-      setDisplayName(profile.displayName);
-    }
+  const profileSaved = useCallback((_profile?: Profile) => {
     setVersion(value => value + 1);
   }, []);
 
@@ -189,16 +190,40 @@ export function Workspace({
 
   const isRealtimeReady = realtime.socketState.startsWith('Đã kết nối');
 
-  const isFullscreenDetail = !!viewingProfileId || discoverDetailOpen;
+  useEffect(() => {
+    if (!viewingProfileId) {
+      setViewingProfile(null);
+      setViewingProfileLoading(false);
+      return;
+    }
+    let alive = true;
+    setViewingProfile(null);
+    setViewingProfileLoading(true);
+    void getPublicProfile(api, viewingProfileId)
+      .then(res => {
+        if (alive) {
+          setViewingProfile(res.data);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setViewingProfileId(null);
+        }
+      })
+      .finally(() => {
+        if (alive) {
+          setViewingProfileLoading(false);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [api, viewingProfileId]);
+
+  const isFullscreenDetail = discoverDetailOpen;
 
   return (
     <View style={s.root}>
-      {!active && !isFullscreenDetail && (
-        <WorkspaceHeader
-          displayName={displayName}
-          isRealtimeReady={isRealtimeReady}
-        />
-      )}
       <Feedback task={task} />
       {screen === 'matches' && !active && !isRealtimeReady && (
         <View style={s.horizontalInset}>
@@ -208,29 +233,10 @@ export function Workspace({
         </View>
       )}
       <SceneTransition
-        sceneKey={
-          viewingProfileId
-            ? `profile:${viewingProfileId}`
-            : active
-              ? `chat:${active.id}`
-              : screen
-        }
+        sceneKey={active ? `chat:${active.id}` : screen}
         style={s.root}
       >
-        {viewingProfileId ? (
-          <ProfileDetailScreen
-            api={api}
-            userId={viewingProfileId}
-            matchId={active?.id}
-            onBack={() => setViewingProfileId(null)}
-            onEnded={() => {
-              if (active) {
-                realtime.ended(active.id);
-              }
-              setViewingProfileId(null);
-            }}
-          />
-        ) : active ? (
+        {active ? (
           <Chat
             key={active.id}
             api={api}
@@ -275,6 +281,7 @@ export function Workspace({
         ) : screen === 'matches' ? (
           <Matches
             api={api}
+            userId={userId}
             matches={realtime.matches}
             messagesByMatch={realtime.chat.messages}
             loaded={realtime.matchesLoaded}
@@ -313,11 +320,16 @@ export function Workspace({
             onOpenFeatures={__DEV__ ? () => changeScreen('features') : undefined}
             onOpenSafety={() => changeScreen('safety')}
             onOpenPremium={() => changeScreen('premium')}
-            onOpenPersonalization={() => changeScreen('personalization')}
+            onOpenAiPractice={() => changeScreen('ai-practice')}
+            onOpenPersonalization={tab => {
+              setPersonalizationTab(tab ?? 'mbti');
+              changeScreen('personalization');
+            }}
           />
         ) : screen === 'personalization' ? (
           <PersonalizationScreen
             api={api}
+            initialTab={personalizationTab}
             onBack={() => changeScreen(returnTab)}
             onSaved={() => profileSaved()}
           />
@@ -351,6 +363,32 @@ export function Workspace({
           <Safety api={api} onBack={() => changeScreen(returnTab)} />
         )}
       </SceneTransition>
+      <ProfilePreviewModal
+        visible={Boolean(viewingProfileId)}
+        api={api}
+        profile={viewingProfile}
+        loading={viewingProfileLoading}
+        initialExpanded
+        headerTitle={viewingProfile?.displayName || 'Hồ sơ'}
+        onClose={() => setViewingProfileId(null)}
+        footerExtra={
+          viewingProfile ? (
+            <SafetyActions
+              api={api}
+              task={task}
+              targetId={viewingProfile.userId}
+              targetName={viewingProfile.displayName}
+              matchId={active?.id}
+              onEnded={() => {
+                if (active) {
+                  realtime.ended(active.id);
+                }
+                setViewingProfileId(null);
+              }}
+            />
+          ) : undefined
+        }
+      />
       <MatchCelebrationModal
         match={realtime.celebratedMatch}
         onClose={() => realtime.setCelebratedMatch(null)}

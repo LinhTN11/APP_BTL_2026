@@ -1,7 +1,13 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { Api, Match } from '../../../shared/api';
-import { SparkleIcon } from '../../../shared/icons';
 import { fonts } from '../../../shared/theme/typography';
 import { Palette, useSemanticColors } from '../../../shared/ui';
 
@@ -15,16 +21,22 @@ export function NewMatchesRail({
   onOpen: (match: Match) => void;
 }) {
   const p = React.useContext(Palette);
-  const semantic = useSemanticColors();
+  const { isDark } = useSemanticColors();
+  const cardBg = isDark ? '#1A1C24' : '#EAECEF';
 
   return (
     <View style={styles.railSection}>
-      <View style={styles.railTitleRow}>
-        <SparkleIcon size={14} color={p.accent} />
-        <Text style={[styles.eyebrow, { color: p.accent }]}>
-          TƯƠNG HỢP MỚI
+      <View style={styles.railHeaderRow}>
+        <Text style={[styles.sectionTitle, { color: p.ink }]}>
+          Tương hợp mới
         </Text>
+        <View style={[styles.countBadge, { backgroundColor: p.primary }]}>
+          <Text style={[styles.countText, { color: p.onPrimary }]}>
+            {`${matches.length}`}
+          </Text>
+        </View>
       </View>
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -34,6 +46,8 @@ export function NewMatchesRail({
           const initial =
             match.otherUser.displayName.trim().slice(0, 1).toUpperCase() || '?';
           const avatarUrl = match.otherUser.avatarUrl;
+          const isOnline = match.otherUser.online === true;
+
           return (
             <Pressable
               key={`rail-${match.id}`}
@@ -45,28 +59,24 @@ export function NewMatchesRail({
                 pressed && styles.pressedItem,
               ]}
             >
-              <View
-                style={[
-                  styles.railRing,
-                  { borderColor: p.accent, backgroundColor: p.surface },
-                ]}
-              >
-                {api && avatarUrl ? (
-                  <Image
-                    source={api.mediaSource(avatarUrl)}
-                    style={styles.railAvatarImg}
-                  />
-                ) : (
-                  <View
-                    style={[
-                      styles.railAvatar,
-                      { backgroundColor: semantic.accentSoft },
-                    ]}
-                  >
-                    <Text style={[styles.railInitial, { color: p.accent }]}>
-                      {initial}
-                    </Text>
-                  </View>
+              <View style={styles.cardWrap}>
+                <View style={[styles.portraitCard, { backgroundColor: cardBg }]}>
+                  {api && avatarUrl ? (
+                    <Image
+                      source={api.mediaSource(avatarUrl)}
+                      style={styles.portraitImg}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.portraitFallback}>
+                      <Text style={[styles.railInitial, { color: p.primary }]}>
+                        {initial}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                {isOnline && (
+                  <View style={[styles.onlineDot, { borderColor: p.bg }]} />
                 )}
               </View>
               <Text
@@ -84,31 +94,81 @@ export function NewMatchesRail({
 }
 
 const styles = StyleSheet.create({
-  railSection: { gap: 10 },
-  railTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  eyebrow: { fontFamily: fonts.strong, fontSize: 11, letterSpacing: 1 },
-  railScroll: { gap: 14, paddingVertical: 4 },
-  railItem: { width: 72, alignItems: 'center', gap: 6 },
-  railRing: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
-    padding: 3,
-    position: 'relative',
+  railSection: { gap: 12 },
+  railHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  railAvatar: {
-    flex: 1,
-    borderRadius: 28,
+  sectionTitle: {
+    fontFamily: fonts.strong,
+    fontSize: 16.5,
+    includeFontPadding: false,
+  },
+  countBadge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 7,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  railAvatarImg: {
+  countText: {
+    fontFamily: fonts.strong,
+    fontSize: 11.5,
+    includeFontPadding: false,
+  },
+  railScroll: {
+    gap: 12,
+    paddingVertical: 2,
+  },
+  railItem: {
+    width: 86,
+    alignItems: 'center',
+    gap: 7,
+  },
+  cardWrap: {
+    position: 'relative',
+    width: 86,
+    height: 112,
+  },
+  portraitCard: {
+    width: 86,
+    height: 112,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  portraitImg: {
     width: '100%',
     height: '100%',
-    borderRadius: 28,
   },
-  railInitial: { fontFamily: fonts.display, fontSize: 22 },
-  railName: { fontFamily: fonts.strong, fontSize: 12.5, textAlign: 'center' },
-  pressedItem: { opacity: 0.72 },
+  portraitFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  railInitial: {
+    fontFamily: fonts.display,
+    fontSize: 30,
+  },
+  onlineDot: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2.5,
+    backgroundColor: '#22C55E',
+  },
+  railName: {
+    fontFamily: fonts.strong,
+    fontSize: 13,
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
+  pressedItem: {
+    opacity: 0.76,
+    transform: [{ scale: 0.96 }],
+  },
 });

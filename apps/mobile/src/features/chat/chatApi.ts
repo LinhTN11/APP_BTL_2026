@@ -14,6 +14,7 @@ export interface CatalogItem {
   kind: 'gif' | 'sticker';
   url: string;
   previewUrl: string;
+  staticPreviewUrl?: string;
   lottieUrl: string;
   tags?: string[];
 }
