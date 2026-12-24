@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const specificationDirectory = resolve(import.meta.dirname, "../../../docs/api");
@@ -14,6 +15,10 @@ declare module "fastify" {
 // Use the checked-in contract. Swagger assets and schema are served locally;
 // neither an external CDN nor the online Swagger validator receives requests.
 export async function registerApiDocs(app: FastifyInstance) {
+  const specPath = join(specificationDirectory, "openapi.yaml");
+  if (!existsSync(specPath)) {
+    return;
+  }
   await app.register(async (documentation) => {
     documentation.addHook("onRoute", (route) => {
       route.config = { ...route.config, publicDocumentation: true };
