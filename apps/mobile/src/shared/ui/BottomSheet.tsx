@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import {
   Animated,
   Easing,
+  KeyboardAvoidingView,
+  Modal,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +29,8 @@ export function BottomSheet({
   title,
   headerIcon,
   headerRight,
+  footer,
+  useModal = false,
   expandable = true,
   initialHeightRatio = 0.66,
   expandedHeightRatio = 0.88,
@@ -37,6 +42,8 @@ export function BottomSheet({
   title?: string;
   headerIcon?: React.ReactNode;
   headerRight?: React.ReactNode;
+  footer?: React.ReactNode;
+  useModal?: boolean;
   expandable?: boolean;
   initialHeightRatio?: number;
   expandedHeightRatio?: number;
@@ -237,11 +244,11 @@ export function BottomSheet({
     return null;
   }
 
-  const sheetBg = isDark ? '#000000' : p.bg;
+  const sheetBg = isDark ? '#111217' : p.bg;
   const handleBg = isDark ? '#4E5360' : p.border;
-  const closeBg = isDark ? '#1A1C22' : p.soft;
+  const closeBg = isDark ? '#222530' : p.soft;
   const closeFg = isDark ? '#FFFFFF' : p.ink;
-  const iconBadgeBg = isDark ? 'rgba(255, 64, 129, 0.16)' : p.soft;
+  const iconBadgeBg = isDark ? 'rgba(255, 75, 127, 0.16)' : p.soft;
 
   const backdropOpacity = translateYAnim.interpolate({
     inputRange: [0, Math.max(1, dockedOffset), Math.max(dockedOffset + 1, dismissTargetY)],
@@ -249,17 +256,21 @@ export function BottomSheet({
     extrapolate: 'clamp',
   });
 
-  const scrollBottomPad = (expanded ? 24 : dockedOffset + 24) + bottomInset;
+  const scrollBottomPad = footer
+    ? 24
+    : (expanded ? 32 : dockedOffset + 48) + bottomInset;
 
-  return (
+  const content = (
     <View
       pointerEvents="box-none"
       style={[
         styles.overlay,
-        {
-          top: -topInset,
-          bottom: -bottomInset,
-        },
+        useModal
+          ? styles.modalOverlay
+          : {
+              top: -topInset,
+              bottom: -bottomInset,
+            },
       ]}
     >
       <Animated.View
@@ -340,26 +351,70 @@ export function BottomSheet({
           )}
         </View>
 
-        {scrollable ? (
-          <ScrollView
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.scrollBody,
-              { paddingBottom: scrollBottomPad },
-            ]}
-          >
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={[styles.fillBody, { paddingBottom: bottomInset }]}>
-            {children}
-          </View>
-        )}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.kav}
+        >
+          {scrollable ? (
+            <ScrollView
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              scrollEnabled
+              style={styles.scrollView}
+              contentContainerStyle={[
+                styles.scrollBody,
+                { paddingBottom: scrollBottomPad },
+              ]}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View
+              style={[
+                styles.fillBody,
+                { paddingBottom: footer ? 0 : bottomInset },
+              ]}
+            >
+              {children}
+            </View>
+          )}
+
+          {footer && (
+            <View
+              style={[
+                styles.footer,
+                {
+                  borderTopColor: p.border,
+                  backgroundColor: sheetBg,
+                  paddingBottom: Math.max(14, bottomInset),
+                },
+              ]}
+            >
+              {footer}
+            </View>
+          )}
+        </KeyboardAvoidingView>
       </Animated.View>
     </View>
   );
+
+  if (useModal) {
+    return (
+      <Modal
+        visible={mounted}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={requestClose}
+      >
+        {content}
+      </Modal>
+    );
+  }
+
+  return content;
 }
 
 const styles = StyleSheet.create({
@@ -370,6 +425,18 @@ const styles = StyleSheet.create({
     zIndex: 40,
     overflow: 'hidden',
     justifyContent: 'flex-end',
+  },
+  modalOverlay: {
+    top: 0,
+    bottom: 0,
+  },
+  kav: {
+    flex: 1,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   backdrop: {
     position: 'absolute',
@@ -449,6 +516,9 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  scrollView: {
+    flex: 1,
   },
   scrollBody: {
     paddingHorizontal: 16,

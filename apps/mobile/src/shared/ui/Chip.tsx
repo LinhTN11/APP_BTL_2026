@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Palette, useSemanticColors } from '../theme/palette';
+import { fonts } from '../theme/typography';
 import { s } from './styles';
 
 export function Chip({
@@ -17,23 +18,26 @@ export function Chip({
   icon?: React.ReactNode;
 }) {
   const p = React.useContext(Palette);
-  const semantic = useSemanticColors();
+  const { isDark } = useSemanticColors();
   const content = (
     <View
       style={[
-        s.chip,
+        styles.chip,
         {
-          backgroundColor: selected ? semantic.accentSoft : p.soft,
-          borderColor: selected ? p.accent : p.border,
+          backgroundColor: selected
+            ? p.primary
+            : isDark
+              ? '#242733'
+              : '#F1F3F8',
         },
       ]}
     >
       {icon}
       <Text
         style={[
-          s.chipLabel,
-          selected && s.chipLabelSelected,
-          { color: selected ? p.accent : p.ink },
+          styles.chipLabel,
+          selected && styles.chipLabelSelected,
+          { color: selected ? p.onPrimary : p.ink },
         ]}
       >
         {label}
@@ -49,9 +53,32 @@ export function Chip({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [pressed && s.pressedChip, disabled && s.disabledButtonFrame]}
+      style={({ pressed }) => [
+        pressed && s.pressedChip,
+        disabled && s.disabledButtonFrame,
+      ]}
     >
       {content}
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  chipLabel: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 17,
+    includeFontPadding: false,
+  },
+  chipLabelSelected: {
+    fontFamily: fonts.strong,
+  },
+});

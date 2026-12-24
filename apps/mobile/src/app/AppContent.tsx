@@ -103,7 +103,10 @@ export function AppContent() {
     <SafeAreaProvider>
       <Palette.Provider value={p}>
         <GlassProvider>
-          <SafeAreaView style={[s.root, { backgroundColor: p.bg }]}>
+          <SafeAreaView
+            edges={['top', 'left', 'right']}
+            style={[s.root, { backgroundColor: p.bg }]}
+          >
             <SceneBackdrop active={!session.restoring} />
             <StatusBar
               barStyle={p === dark ? 'light-content' : 'dark-content'}

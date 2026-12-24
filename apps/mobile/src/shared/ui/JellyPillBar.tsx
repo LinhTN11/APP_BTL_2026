@@ -211,6 +211,10 @@ export function JellyPillBar({
   );
   const slotWidth = trackLayout.width > 0 ? trackLayout.width / count : 0;
   const resolvedPillHeight = pillHeight ?? trackLayout.height;
+  const pillTop =
+    trackLayout.height > resolvedPillHeight && resolvedPillHeight > 0
+      ? (trackLayout.height - resolvedPillHeight) / 2
+      : 0;
 
   const restLeftForIndex = useCallback(
     (index: number) => {
@@ -575,7 +579,7 @@ export function JellyPillBar({
               : { width, height },
           );
         }}
-        style={styles.innerTrack}
+        style={[styles.innerTrack, { minHeight: resolvedPillHeight || 36 }]}
         {...panResponder.panHandlers}
       >
         {slotWidth > 0 && (
@@ -587,6 +591,7 @@ export function JellyPillBar({
                 backgroundColor: pillColor,
                 borderRadius: pillRadius,
                 height: resolvedPillHeight,
+                top: pillTop,
                 width: slotWidth,
                 transform: [
                   { translateX: animX },
@@ -618,7 +623,7 @@ export function JellyPillBar({
                 accessibilityRole="tab"
                 accessibilityLabel={tab.accessibilityLabel ?? tab.label}
                 accessibilityState={{ selected: active }}
-                style={styles.tabSlot}
+                style={[styles.tabSlot, { height: resolvedPillHeight || 36 }]}
                 // Allows direct accessibility/test invocation alongside PanResponder scrubbing.
                 {...({
                   onPress: () => onSelect(tab.key),
@@ -651,7 +656,6 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   innerTrack: {
-    minHeight: 34,
     position: 'relative',
     width: '100%',
   },
@@ -675,12 +679,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     justifyContent: 'center',
-    minHeight: 34,
     paddingHorizontal: 4,
   },
   defaultLabel: {
     fontFamily: fonts.strong,
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
 });

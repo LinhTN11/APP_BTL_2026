@@ -8,6 +8,7 @@ export interface Media {
   kind: 'image' | 'video';
   url: string;
   position: number;
+  caption?: string | null;
 }
 export interface AdvancedProfile {
   children?: string | null;
@@ -63,7 +64,14 @@ export interface MatchLastMessage {
 }
 export interface Match {
   id: string;
-  otherUser: { id: string; displayName: string; avatarUrl?: string | null };
+  otherUser: {
+    id: string;
+    displayName: string;
+    avatarUrl?: string | null;
+    online?: boolean;
+    lastSeenAt?: string | null;
+    verified?: boolean;
+  };
   status: 'active' | 'ended';
   createdAt: string;
   lastMessage?: MatchLastMessage | null;
@@ -193,6 +201,9 @@ export interface DatePlan {
   durationMinutes: number;
   timezone: string;
   locationName: string | null;
+  locationLat?: number | null;
+  locationLng?: number | null;
+  locationImageUrl?: string | null;
   notes: string | null;
   status: DatePlanStatus;
   createdAt: string;
@@ -206,6 +217,9 @@ export interface DatePlanCreateInput {
   durationMinutes?: number;
   timezone: string;
   locationName?: string;
+  locationLat?: number;
+  locationLng?: number;
+  locationImageUrl?: string;
   notes?: string;
   clientRequestId?: string;
 }
@@ -217,6 +231,9 @@ export interface DatePlanPatchInput {
   durationMinutes?: number;
   timezone?: string;
   locationName?: string;
+  locationLat?: number;
+  locationLng?: number;
+  locationImageUrl?: string;
   notes?: string;
 }
 
@@ -383,10 +400,26 @@ export interface MoodStatus {
   updatedAt: string;
 }
 
+export interface ItunesTrackItem {
+  id: string;
+  trackName: string;
+  artistName: string;
+  collectionName?: string | null;
+  genre?: string | null;
+  artworkUrl?: string | null;
+  previewUrl?: string | null;
+}
+
+export interface ItunesSearchResponse {
+  mode: 'real';
+  items: ItunesTrackItem[];
+}
+
 export interface MusicProfile {
   artists: string[];
   genres: string[];
-  provider: 'manual' | 'demo_spotify';
+  tracks?: ItunesTrackItem[];
+  provider: 'manual' | 'demo_spotify' | 'itunes';
   updatedAt: string;
 }
 
@@ -395,6 +428,7 @@ export interface MusicStatusResponse {
   oauthProviders: {
     spotify: { mode: 'real' | 'demo' | 'unavailable'; reason: string };
     appleMusic: { mode: 'unavailable'; reason: string };
+    itunes?: { mode: 'real'; reason: string };
   };
 }
 
@@ -457,12 +491,24 @@ export interface VenueItem {
   address: string;
   latitude?: number;
   longitude?: number;
+  imageUrl?: string | null;
   distanceKm?: number | null;
   source: string;
   safetyNotes: string[];
   voucher: VenueVoucher | null;
   reviewCount: number;
   avgRating: number | null;
+}
+
+export interface PlaceSuggestion {
+  id: string;
+  name: string;
+  category: string;
+  district: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  imageUrl?: string | null;
 }
 
 export interface VenueReview {
