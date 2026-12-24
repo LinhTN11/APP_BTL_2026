@@ -113,7 +113,7 @@ export class Api {
       const timeoutMs =
         path.startsWith('/v1/ai/') || path.includes('/icebreakers/')
           ? 65_000
-          : 25_000;
+          : 55_000;
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
       const multipart =
         typeof FormData !== 'undefined' && body instanceof FormData;

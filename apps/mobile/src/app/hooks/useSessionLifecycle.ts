@@ -14,7 +14,7 @@ export function useSessionLifecycle() {
   const [restoring, setRestoring] = useState(true);
   const [welcome, setWelcome] = useState(false);
   const [initialUrl, setInitialUrl] = useState(
-    __DEV__ ? 'http://127.0.0.1:3000' : '',
+    __DEV__ ? 'http://127.0.0.1:3000' : 'https://app-btl-2026.onrender.com',
   );
   const [rootError, setRootError] = useState('');
   const current = useRef<SavedSession | null>(null);
