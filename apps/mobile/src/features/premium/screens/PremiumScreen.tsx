@@ -1,5 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { Check, Flame, X } from 'phosphor-react-native';
 import {
   Api,
   ApiError,
@@ -7,26 +16,25 @@ import {
   type CuratedPick,
   type EntitlementSummary,
   type Match,
+  type PlanDefinition,
   type PlansCatalogResponse,
+  type Profile,
   type SentLikeItem,
 } from '../../../shared/api';
-import { EmptyState } from '../../../shared/brand';
+import { useReducedMotion } from '../../../shared/motion/motion';
 import { fonts } from '../../../shared/theme/typography';
 import {
-  Button,
   Chip,
   Feedback,
-  Label,
-  Page,
   Palette,
-  Panel,
-  SectionHeader,
-  Title,
   confirmAction,
+  useSemanticColors,
   useTask,
 } from '../../../shared/ui';
-import { ProfileCard } from '../../discovery/components/ProfileCard';
 import { submitSwipe } from '../../discovery/discoveryApi';
+import { ProfilePreviewModal } from '../../profile/components/ProfilePreviewModal';
+import { PremiumPicksDeck } from '../components/PremiumPicksDeck';
+import { SentLikesDeck } from '../components/SentLikesDeck';
 import {
   activateBoost,
   getBoostStatus,
@@ -47,12 +55,70 @@ const planLabels: Record<string, string> = {
   gold: 'Gặp Gold',
 };
 
+const GOLD_COLOR = '#EAB308';
+const PLUS_COLOR = '#FF4B7F';
+
+interface BenefitRow {
+  title: string;
+  detail?: string;
+}
+
+function getPlanBenefits(plan: PlanDefinition): BenefitRow[] {
+  const rows: BenefitRow[] = [];
+  if (plan.features.advancedFilters) {
+    rows.push({
+      title: 'Bộ lọc nâng cao',
+      detail: 'Lọc theo mục đích hẹn hò, chiều cao, học vấn, con cái, tôn giáo và quê quán.',
+    });
+  }
+  if (plan.features.curatedPicks) {
+    rows.push({
+      title: 'Lựa chọn gợi ý (Curated Picks)',
+      detail: 'Xem danh sách hồ sơ có điểm tương hợp cao nhất mỗi ngày.',
+    });
+  }
+  if (plan.features.sentLikes) {
+    rows.push({
+      title: 'Xem danh sách Like đã gửi',
+      detail: 'Theo dõi lại các hồ sơ bạn đã Thích và Super Like.',
+    });
+  }
+  if (plan.features.superLikeDailyQuota > 0) {
+    rows.push({
+      title: `${plan.features.superLikeDailyQuota} lượt Super Like mỗi ngày`,
+      detail:
+        plan.id === 'gold'
+          ? 'Nổi bật hơn khi muốn gây ấn tượng ngay.'
+          : 'Tạo ấn tượng nổi bật với người bạn thích.',
+    });
+  }
+  rows.push(
+    {
+      title: 'Hoàn tác lượt bỏ qua (Rewind)',
+      detail: 'Quay lại hồ sơ vừa lỡ tay bỏ qua.',
+    },
+    {
+      title: 'Kích hoạt Boost (30 phút)',
+      detail: 'Đẩy hồ sơ lên đầu danh sách Khám phá.',
+    },
+    {
+      title: 'Chế độ ẩn danh (Incognito)',
+      detail: 'Chỉ hiển thị hồ sơ với người bạn đã Thích.',
+    },
+  );
+  return rows;
+}
+
 function newPurchaseId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
     const r = Math.floor(Math.random() * 16);
     const v = char === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
+}
+
+function formatVnd(amount: number) {
+  return `${Math.round(amount).toLocaleString('vi-VN')} đ`;
 }
 
 export default function PremiumScreen({
@@ -67,17 +133,27 @@ export default function PremiumScreen({
   onMatch?: (match: Match) => void;
 }) {
   const p = React.useContext(Palette);
+  const { isDark } = useSemanticColors();
+  const reducedMotion = useReducedMotion();
+  const { width: windowWidth } = useWindowDimensions();
   const task = useTask();
+
   const [tab, setTab] = useState<PremiumTab>(initialTab);
   const [catalog, setCatalog] = useState<PlansCatalogResponse | null>(null);
   const [entitlement, setEntitlement] = useState<EntitlementSummary | null>(
     null,
   );
+  const [selectedPlanId, setSelectedPlanId] = useState<'gold' | 'plus'>('gold');
+  const [isCompactBar, setIsCompactBar] = useState(false);
   const [picks, setPicks] = useState<CuratedPick[]>([]);
   const [picksLocked, setPicksLocked] = useState<string | null>(null);
   const [sentLikes, setSentLikes] = useState<SentLikeItem[]>([]);
   const [sentLocked, setSentLocked] = useState<string | null>(null);
   const [boost, setBoost] = useState<BoostStatus | null>(null);
+  const [previewProfile, setPreviewProfile] = useState<Profile | null>(null);
+
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const compactThresholdRef = useRef(false);
 
   const loadBase = useCallback(async () => {
     const [plansData, entData, boostData] = await Promise.all([
@@ -134,7 +210,9 @@ export default function PremiumScreen({
 
   const handleDemoPurchase = (plan: 'plus' | 'gold', priceVnd = 0) => {
     const priceLabel = priceVnd.toLocaleString('vi-VN');
-    const balanceLabel = (entitlement?.walletBalanceVnd ?? 500_000).toLocaleString('vi-VN');
+    const balanceLabel = (entitlement?.walletBalanceVnd ?? 500_000).toLocaleString(
+      'vi-VN',
+    );
     confirmAction(
       `Mua ${plan === 'gold' ? 'Gặp Gold' : 'Gặp Plus'} (${priceLabel}đ)?`,
       `Trừ ${priceLabel}đ từ ví trên app (số dư hiện tại: ${balanceLabel}đ). Không thu tiền thật.`,
@@ -163,10 +241,6 @@ export default function PremiumScreen({
         await loadBase();
         if (res.match && onMatch) {
           onMatch(res.match);
-        } else {
-          task.setNotice(
-            `Đã gửi Super Like. Còn ${res.superLikesRemaining} lượt hôm nay.`,
-          );
         }
         return;
       }
@@ -176,367 +250,872 @@ export default function PremiumScreen({
       );
       if (res.data.match && onMatch) {
         onMatch(res.data.match);
-      } else {
-        task.setNotice(
-          action === 'like' ? 'Đã thích hồ sơ gợi ý.' : 'Đã bỏ qua hồ sơ.',
-        );
       }
     });
 
+  const paidPlans = (catalog?.plans ?? []).filter(
+    (pl): pl is PlanDefinition & { id: 'gold' | 'plus' } =>
+      pl.id === 'gold' || pl.id === 'plus',
+  );
+  // Put Gold first by default to match screenshot prominence.
+  const orderedPaidPlans = [...paidPlans].sort((a, b) =>
+    a.id === 'gold' ? -1 : b.id === 'gold' ? 1 : 0,
+  );
+  const selectedPlan =
+    orderedPaidPlans.find(pl => pl.id === selectedPlanId) ??
+    orderedPaidPlans[0] ??
+    null;
+
+  const isGold = (selectedPlan?.id ?? selectedPlanId) === 'gold';
+  const tierColor = isGold ? GOLD_COLOR : PLUS_COLOR;
+  const screenBg = isDark ? '#0B0C0F' : p.bg;
+  const cardBg = isDark ? '#14161D' : '#FFFFFF';
+  const cardBorder = isDark ? 'rgba(255,255,255,0.14)' : p.border;
+  const mutedFg = isDark ? '#A5AAB8' : p.muted;
+  const ctaBg = isDark ? '#FFFFFF' : '#141519';
+  const ctaFg = isDark ? '#111216' : '#FFFFFF';
+  const chipTrackBg = isDark ? '#1A1C24' : p.soft;
+
+  const cardWidth = Math.min(280, Math.max(220, windowWidth - 76));
+
+  const fullCtaOpacity = reducedMotion
+    ? isCompactBar
+      ? 0
+      : 1
+    : scrollY.interpolate({
+        inputRange: [110, 200],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+      });
+  const fullCtaTranslateY = reducedMotion
+    ? 0
+    : scrollY.interpolate({
+        inputRange: [110, 200],
+        outputRange: [0, -8],
+        extrapolate: 'clamp',
+      });
+  const compactCtaOpacity = reducedMotion
+    ? isCompactBar
+      ? 1
+      : 0
+    : scrollY.interpolate({
+        inputRange: [110, 200],
+        outputRange: [0, 1],
+        extrapolate: 'clamp',
+      });
+  const compactCtaTranslateY = reducedMotion
+    ? 0
+    : scrollY.interpolate({
+        inputRange: [110, 200],
+        outputRange: [8, 0],
+        extrapolate: 'clamp',
+      });
+
+  const handleScroll = Animated.event(
+    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+    {
+      useNativeDriver: true,
+      listener: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+        const y = event.nativeEvent.contentOffset.y;
+        const nextCompact = y > 155;
+        if (nextCompact !== compactThresholdRef.current) {
+          compactThresholdRef.current = nextCompact;
+          setIsCompactBar(nextCompact);
+        }
+      },
+    },
+  );
+
+  const selectedPrice = selectedPlan?.priceVnd ?? 0;
+  const isSelectedCurrent =
+    Boolean(selectedPlan) && entitlement?.plan === selectedPlan?.id;
+
   return (
-    <Page>
-      <View style={styles.header}>
-        {onBack && <Button compact label="Quay lại" onPress={onBack} />}
-        <Title>Gặp Plus & Gold</Title>
-        <Label muted>
-          Quyền lợi nâng cao, Lựa chọn gợi ý và Super Like được kiểm soát trực
-          tiếp từ máy chủ.
-        </Label>
-      </View>
+    <View style={[styles.root, { backgroundColor: screenBg }]}>
+      <View style={styles.topHeader}>
+        {onBack ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đóng"
+            hitSlop={8}
+            onPress={onBack}
+            style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+          >
+            <X size={24} weight="bold" color={p.ink} />
+          </Pressable>
+        ) : (
+          <View style={styles.closeSpacer} />
+        )}
 
-      <View style={styles.tabRow}>
-        <Button
-          compact
-          pill
-          primary={tab === 'plans'}
-          secondary={tab !== 'plans'}
-          label="Gói & Quyền lợi"
-          onPress={() => setTab('plans')}
-        />
-        <Button
-          compact
-          pill
-          primary={tab === 'picks'}
-          secondary={tab !== 'picks'}
-          label="Lựa chọn gợi ý"
-          onPress={() => setTab('picks')}
-        />
-        <Button
-          compact
-          pill
-          primary={tab === 'sent'}
-          secondary={tab !== 'sent'}
-          label="Like đã gửi"
-          onPress={() => setTab('sent')}
-        />
-      </View>
-
-      <Feedback task={task} />
-
-      {entitlement && (
-        <Panel style={styles.summaryCard}>
-          <View style={styles.rowBetween}>
-            <Text style={[styles.cardTitle, { color: p.ink }]}>
-              Gói hiện tại: {planLabels[entitlement.plan] ?? entitlement.plan}
+        <View style={styles.brandCenter}>
+          <Text style={[styles.brandWord, { color: p.ink }]}>GẶP</Text>
+          <View style={[styles.brandBadge, { backgroundColor: tierColor }]}>
+            <Text style={styles.brandBadgeText}>
+              {isGold ? 'GOLD' : 'PLUS'}
             </Text>
-            <Chip
-              label={entitlement.mode === 'demo' ? 'Chế độ demo' : 'Server'}
-              selected={entitlement.plan !== 'free'}
-            />
           </View>
-          <Label muted>
-            {entitlement.expiresAt
-              ? `Hết hạn: ${new Date(entitlement.expiresAt).toLocaleDateString('vi-VN')}`
-              : 'Gói cơ bản miễn phí'}
-          </Label>
-          <Label muted>
-            Super Like hôm nay: còn {entitlement.superLikesRemaining}/
-            {entitlement.features.superLikeDailyQuota} lượt
-          </Label>
-          <View style={styles.boostRow}>
-            <Label>
-              Số dư ví trên app:{' '}
-              {(entitlement.walletBalanceVnd ?? 500_000).toLocaleString(
-                'vi-VN',
-              )}
-              đ
-            </Label>
-            <Label muted>
-              Mỗi tài khoản mặc định có 500.000đ trên app để mua gói (mô phỏng,
-              không thu tiền thật).
-            </Label>
-            {(entitlement.walletBalanceVnd ?? 500_000) < 500_000 && (
-              <Button
-                compact
-                pill
-                secondary
-                disabled={task.busy}
-                label="Nạp lại 500.000đ"
-                onPress={() =>
-                  task.run(async () => {
-                    await resetDemoWallet(api);
-                    await loadBase();
-                    task.setNotice('Đã đặt lại số dư ví trên app về 500.000đ.');
-                  })
-                }
-              />
+        </View>
+
+        <View style={styles.closeSpacer} />
+      </View>
+
+      <View style={[styles.modeSwitchWrap, { backgroundColor: chipTrackBg }]}>
+        {(
+          [
+            ['plans', 'Gói & Quyền lợi'],
+            ['picks', 'Lựa chọn gợi ý'],
+            ['sent', 'Like đã gửi'],
+          ] as ReadonlyArray<[PremiumTab, string]>
+        ).map(([key, label]) => {
+          const active = tab === key;
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: active }}
+              onPress={() => setTab(key)}
+              style={({ pressed }) => [
+                styles.modePill,
+                active && { backgroundColor: isDark ? '#2A2D38' : '#FFFFFF' },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.modePillText,
+                  { color: active ? p.ink : mutedFg },
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {tab === 'plans' ? (
+        <View style={styles.flex1}>
+          <Animated.ScrollView
+            showsVerticalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onScroll={handleScroll}
+            contentContainerStyle={styles.plansScrollContent}
+          >
+            <Text style={[styles.screenSubtitle, { color: mutedFg }]}>
+              Gặp Plus &amp; Gold
+            </Text>
+            <Text style={[styles.heroHeadline, { color: p.ink }]}>
+              {isGold
+                ? 'Xem ai thích bạn và tương hợp ngay lập tức với Gặp Gold.'
+                : 'Mở khóa bộ lọc nâng cao và kết nối chủ động hơn với Gặp Plus.'}
+            </Text>
+
+            <Feedback task={task} />
+
+            {entitlement && (
+              <View
+                style={[
+                  styles.walletStrip,
+                  { backgroundColor: cardBg },
+                ]}
+              >
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.walletTitle, { color: p.ink }]}>
+                    Gói hiện tại:{' '}
+                    {planLabels[entitlement.plan] ?? entitlement.plan}
+                  </Text>
+                  <Text style={[styles.walletBalance, { color: tierColor }]}>
+                    Số dư: {(entitlement.walletBalanceVnd ?? 500_000).toLocaleString('vi-VN')}đ
+                  </Text>
+                </View>
+                <Text style={[styles.walletMeta, { color: mutedFg }]}>
+                  {entitlement.expiresAt
+                    ? `Hết hạn: ${new Date(entitlement.expiresAt).toLocaleDateString('vi-VN')} · `
+                    : ''}
+                  Super Like hôm nay: {entitlement.superLikesRemaining}/
+                  {entitlement.features.superLikeDailyQuota}
+                </Text>
+                <View style={styles.walletActionRow}>
+                  {(entitlement.walletBalanceVnd ?? 500_000) < 500_000 && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Nạp lại 500.000đ"
+                      disabled={task.busy}
+                      onPress={() =>
+                        task.run(async () => {
+                          await resetDemoWallet(api);
+                          await loadBase();
+                          task.setNotice(
+                            'Đã đặt lại số dư ví trên app về 500.000đ.',
+                          );
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.solidActionPill,
+                        { backgroundColor: p.primary },
+                        task.busy && styles.disabled,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.solidActionPillText}>
+                        Nạp lại 500.000đ
+                      </Text>
+                    </Pressable>
+                  )}
+                  {boost && !boost.active && boost.mode !== 'unavailable' && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Kích hoạt Boost (30 phút)"
+                      disabled={task.busy}
+                      onPress={() =>
+                        task.run(async () => {
+                          const next = await activateBoost(api, 'boost');
+                          setBoost(next);
+                          task.setNotice('Đã kích hoạt Boost tăng hiển thị.');
+                        })
+                      }
+                      style={({ pressed }) => [
+                        styles.solidActionPill,
+                        { backgroundColor: p.primary },
+                        task.busy && styles.disabled,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.solidActionPillText}>
+                        Kích hoạt Boost (30 phút)
+                      </Text>
+                    </Pressable>
+                  )}
+                  {boost?.active && boost.expiresAt && (
+                    <Chip
+                      selected
+                      label={`Boost đang bật đến ${new Date(boost.expiresAt).toLocaleTimeString('vi-VN')}`}
+                    />
+                  )}
+                </View>
+              </View>
             )}
-          </View>
-          {boost && (
-            <View style={styles.boostRow}>
-              <Label muted>
-                Boost:{' '}
-                {boost.active && boost.expiresAt
-                  ? `Đang bật (${boost.tier}) đến ${new Date(boost.expiresAt).toLocaleTimeString('vi-VN')}`
-                  : boost.mode === 'unavailable'
-                    ? 'Yêu cầu gói Plus / Gold'
-                    : 'Chưa kích hoạt'}
-              </Label>
-              {!boost.active && boost.mode !== 'unavailable' && (
-                <Button
-                  compact
-                  pill
-                  secondary
-                  disabled={task.busy}
-                  label="Kích hoạt Boost (30 phút)"
-                  onPress={() =>
-                    task.run(async () => {
-                      const next = await activateBoost(api, 'boost');
-                      setBoost(next);
-                      task.setNotice('Đã kích hoạt Boost tăng hiển thị.');
-                    })
-                  }
-                />
-              )}
+
+            <View style={styles.carouselSection}>
+              <Text style={[styles.sectionLabel, { color: p.ink }]}>
+                Chọn một Gói
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={cardWidth + 12}
+                decelerationRate="fast"
+                contentContainerStyle={styles.carouselContent}
+              >
+                {orderedPaidPlans.map(plan => {
+                  const active = selectedPlan?.id === plan.id;
+                  const isCurrent = entitlement?.plan === plan.id;
+                  const accent = plan.id === 'gold' ? GOLD_COLOR : PLUS_COLOR;
+                  const weeks = Math.max(1, (plan.durationDays ?? 30) / 7);
+                  const perWeek = Math.round((plan.priceVnd ?? 0) / weeks);
+                  return (
+                    <Pressable
+                      key={plan.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={plan.name}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setSelectedPlanId(plan.id)}
+                      style={({ pressed }) => [
+                        styles.tierCard,
+                        {
+                          width: cardWidth,
+                          backgroundColor: cardBg,
+                          borderColor: active ? accent : cardBorder,
+                        },
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <View style={styles.rowBetween}>
+                        <Text
+                          style={[
+                            styles.tierBadgeText,
+                            { color: active ? accent : mutedFg },
+                          ]}
+                        >
+                          {plan.id === 'gold' ? 'Phổ biến nhất' : 'Tiết kiệm'}
+                        </Text>
+                        {active && (
+                          <Check size={18} weight="bold" color={accent} />
+                        )}
+                      </View>
+
+                      <Text style={[styles.tierName, { color: p.ink }]}>
+                        {plan.name} · 1 Tháng
+                      </Text>
+
+                      <View style={styles.tierPriceRow}>
+                        <Text style={[styles.tierPerWeek, { color: p.ink }]}>
+                          ~{perWeek.toLocaleString('vi-VN')} đ/tuần
+                        </Text>
+                        <View
+                          style={[
+                            styles.tierChip,
+                            { backgroundColor: chipTrackBg },
+                          ]}
+                        >
+                          <Text style={[styles.tierChipText, { color: p.ink }]}>
+                            {isCurrent ? 'Đang dùng' : formatVnd(plan.priceVnd ?? 0)}
+                          </Text>
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={styles.paginationRow}>
+                {orderedPaidPlans.map(plan => {
+                  const active = selectedPlan?.id === plan.id;
+                  return (
+                    <View
+                      key={plan.id}
+                      style={[
+                        styles.paginationDot,
+                        active
+                          ? [styles.paginationDotActive, { backgroundColor: tierColor }]
+                          : [styles.paginationDotInactive, { backgroundColor: mutedFg }],
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+
+            {selectedPlan && (
+              <View style={styles.benefitsOuter}>
+                <View
+                  style={[
+                    styles.benefitsBox,
+                    { backgroundColor: cardBg, borderColor: cardBorder },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.benefitsTitlePill,
+                      { backgroundColor: screenBg, borderColor: cardBorder },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.benefitsTitleText, { color: p.ink }]}
+                    >
+                      {`Đã bao gồm trong ${selectedPlan.name}`}
+                    </Text>
+                  </View>
+
+                  <View style={styles.benefitsList}>
+                    {getPlanBenefits(selectedPlan).map(item => (
+                      <View key={item.title} style={styles.benefitRow}>
+                        <View style={styles.benefitCheck}>
+                          <Check size={17} weight="bold" color={tierColor} />
+                        </View>
+                        <View style={styles.benefitCopy}>
+                          <Text
+                            style={[styles.benefitTitle, { color: p.ink }]}
+                          >
+                            {item.title}
+                          </Text>
+                          {!!item.detail && (
+                            <Text
+                              style={[styles.benefitDetail, { color: mutedFg }]}
+                            >
+                              {item.detail}
+                            </Text>
+                          )}
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </View>
+            )}
+          </Animated.ScrollView>
+
+          {selectedPlan && (
+            <View
+              style={[
+                styles.checkoutFooter,
+                { backgroundColor: screenBg, borderTopColor: cardBorder },
+              ]}
+            >
+              <Text style={[styles.disclaimerText, { color: mutedFg }]}>
+                Khi nhấn Tiếp tục, gói đăng ký sẽ được kích hoạt ngay bằng số
+                dư trên ứng dụng và bạn đồng ý với Điều khoản sử dụng của Gặp.
+              </Text>
+
+              <View style={styles.ctaStage}>
+                <Animated.View
+                  pointerEvents={isCompactBar ? 'none' : 'auto'}
+                  style={[
+                    styles.ctaLayer,
+                    {
+                      opacity: fullCtaOpacity,
+                      transform: [{ translateY: fullCtaTranslateY }],
+                    },
+                  ]}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isSelectedCurrent
+                        ? 'Đang sử dụng gói này'
+                        : `Tiếp tục với giá tổng ${formatVnd(selectedPrice)}`
+                    }
+                    disabled={task.busy || isSelectedCurrent}
+                    onPress={() =>
+                      handleDemoPurchase(selectedPlan.id, selectedPrice)
+                    }
+                    style={({ pressed }) => [
+                      styles.fullCtaBtn,
+                      { backgroundColor: ctaBg },
+                      (task.busy || isSelectedCurrent) && styles.disabled,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.fullCtaText, { color: ctaFg }]}>
+                      {isSelectedCurrent
+                        ? 'Đang sử dụng gói này'
+                        : `Tiếp tục với giá tổng ${formatVnd(selectedPrice)}`}
+                    </Text>
+                  </Pressable>
+                </Animated.View>
+
+                <Animated.View
+                  pointerEvents={isCompactBar ? 'auto' : 'none'}
+                  style={[
+                    styles.ctaLayer,
+                    styles.compactRow,
+                    {
+                      opacity: compactCtaOpacity,
+                      transform: [{ translateY: compactCtaTranslateY }],
+                    },
+                  ]}
+                >
+                  <View style={styles.compactInfo}>
+                    <Flame size={24} weight="fill" color={tierColor} />
+                    <View style={styles.compactTextCol}>
+                      <Text style={[styles.compactPlanName, { color: p.ink }]}>
+                        {selectedPlan.name} · 1 Tháng
+                      </Text>
+                      <Text style={[styles.compactPrice, { color: mutedFg }]}>
+                        {`Tổng ${formatVnd(selectedPrice)}`}
+                      </Text>
+                    </View>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isSelectedCurrent ? 'Đang dùng' : 'Tiếp tục'
+                    }
+                    disabled={task.busy || isSelectedCurrent}
+                    onPress={() =>
+                      handleDemoPurchase(selectedPlan.id, selectedPrice)
+                    }
+                    style={({ pressed }) => [
+                      styles.compactCtaBtn,
+                      { backgroundColor: ctaBg },
+                      (task.busy || isSelectedCurrent) && styles.disabled,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.compactCtaText, { color: ctaFg }]}>
+                      {isSelectedCurrent ? 'Đang dùng' : 'Tiếp tục'}
+                    </Text>
+                  </Pressable>
+                </Animated.View>
+              </View>
             </View>
           )}
-        </Panel>
-      )}
-
-      {tab === 'plans' && catalog && (
-        <View style={styles.sectionList}>
-          <Panel style={styles.noticeCard}>
-            <Label muted>{catalog.notice}</Label>
-          </Panel>
-          {catalog.plans.map(plan => {
-            const isCurrent = entitlement?.plan === plan.id;
-            return (
-              <Panel key={plan.id} style={styles.planCard}>
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.planName, { color: p.ink }]}>
-                    {plan.name}
-                  </Text>
-                  <View style={styles.priceBadgeRow}>
-                    <Chip
-                      label={
-                        plan.priceVnd
-                          ? `${plan.priceVnd.toLocaleString('vi-VN')}đ / ${plan.durationDays ?? 30} ngày`
-                          : '0đ'
-                      }
-                    />
-                    {isCurrent && <Chip label="Đang dùng" selected />}
-                  </View>
-                </View>
-                <Label muted>{plan.description}</Label>
-                <View style={styles.featureList}>
-                  <Label>
-                    • Bộ lọc nâng cao:{' '}
-                    {plan.features.advancedFilters ? 'Có' : 'Không'}
-                  </Label>
-                  <Label>
-                    • Lựa chọn gợi ý (Curated Picks):{' '}
-                    {plan.features.curatedPicks ? 'Có' : 'Không'}
-                  </Label>
-                  <Label>
-                    • Xem Like đã gửi:{' '}
-                    {plan.features.sentLikes ? 'Có' : 'Không'}
-                  </Label>
-                  <Label>
-                    • Super Like mỗi ngày: {plan.features.superLikeDailyQuota}{' '}
-                    lượt
-                  </Label>
-                </View>
-                {plan.id !== 'free' && !isCurrent && (
-                  <Button
-                    pill
-                    primary={plan.id === 'gold'}
-                    secondary={plan.id === 'plus'}
-                    disabled={task.busy}
-                    label={`Mua ${plan.name} (${(plan.priceVnd ?? 0).toLocaleString('vi-VN')}đ)`}
-                    onPress={() =>
-                      handleDemoPurchase(
-                        plan.id as 'plus' | 'gold',
-                        plan.priceVnd ?? 0,
-                      )
-                    }
-                  />
-                )}
-              </Panel>
-            );
-          })}
         </View>
-      )}
-
-      {tab === 'picks' && (
-        <View style={styles.sectionList}>
-          <SectionHeader
-            title="Lựa chọn gợi ý"
-            subtitle="Xếp hạng theo sở thích chung, mục đích & lối sống"
-            action={
-              <Button
-                compact
-                pill
-                label="Tải lại"
-                disabled={task.busy}
-                onPress={() => task.run(loadPicks)}
-              />
-            }
+      ) : tab === 'picks' ? (
+        <View style={styles.flex1}>
+          <View style={styles.tabFeedbackWrap}>
+            <Feedback task={task} />
+          </View>
+          <PremiumPicksDeck
+            api={api}
+            picks={picks}
+            picksLocked={picksLocked}
+            busy={task.busy}
+            entitlement={entitlement}
+            onRefresh={() => {
+              void task.run(loadPicks);
+            }}
+            onAction={handlePickAction}
+            onGoToPlans={() => {
+              setSelectedPlanId('gold');
+              setTab('plans');
+            }}
+            onOpenProfile={prof => setPreviewProfile(prof)}
           />
-          {picksLocked ? (
-            <Panel style={styles.planCard}>
-              <Text style={[styles.cardTitle, { color: p.ink }]}>
-                Yêu cầu gói Gặp Gold
-              </Text>
-              <Label muted>{picksLocked}</Label>
-              <Button
-                pill
-                primary
-                label="Xem gói Gặp Gold"
-                onPress={() => setTab('plans')}
-              />
-            </Panel>
-          ) : !picks.length && !task.busy ? (
-            <EmptyState
-              title="Chưa có gợi ý mới"
-              detail="Hiện chưa có hồ sơ công khai mới phù hợp để gợi ý."
-            />
-          ) : (
-            picks.map(pick => (
-              <Panel key={pick.profile.userId} style={styles.pickWrapper}>
-                <View style={styles.reasonRow}>
-                  <Chip label={`Điểm phù hợp: ${pick.score}`} selected />
-                  {pick.reasons.map(reason => (
-                    <Chip key={reason} label={reason} />
-                  ))}
-                </View>
-                <ProfileCard profile={pick.profile} api={api} />
-                <View style={styles.pickActions}>
-                  <View style={styles.flex1}>
-                    <Button
-                      pill
-                      secondary
-                      label="Bỏ qua"
-                      disabled={task.busy}
-                      onPress={() =>
-                        handlePickAction(pick.profile.userId, 'pass')
-                      }
-                    />
-                  </View>
-                  <View style={styles.flex1}>
-                    <Button
-                      pill
-                      primary
-                      label="Thích"
-                      disabled={task.busy}
-                      onPress={() =>
-                        handlePickAction(pick.profile.userId, 'like')
-                      }
-                    />
-                  </View>
-                </View>
-                <Button
-                  compact
-                  pill
-                  secondary
-                  label="Super Like"
-                  disabled={task.busy}
-                  onPress={() =>
-                    handlePickAction(pick.profile.userId, 'super_like')
-                  }
-                />
-              </Panel>
-            ))
-          )}
+        </View>
+      ) : (
+        <View style={styles.flex1}>
+          <View style={styles.tabFeedbackWrap}>
+            <Feedback task={task} />
+          </View>
+          <SentLikesDeck
+            api={api}
+            items={sentLikes}
+            locked={sentLocked}
+            busy={task.busy}
+            onRefresh={() => {
+              void task.run(loadSentLikes);
+            }}
+            onGoToPlans={() => {
+              setSelectedPlanId('gold');
+              setTab('plans');
+            }}
+            onOpenProfile={prof => setPreviewProfile(prof)}
+          />
         </View>
       )}
 
-      {tab === 'sent' && (
-        <View style={styles.sectionList}>
-          <SectionHeader
-            title="Lượt thích đã gửi"
-            subtitle="Chỉ hiển thị hồ sơ còn khả dụng và không bị chặn"
-            action={
-              <Button
-                compact
-                pill
-                label="Tải lại"
-                disabled={task.busy}
-                onPress={() => task.run(loadSentLikes)}
-              />
-            }
-          />
-          {sentLocked ? (
-            <Panel style={styles.planCard}>
-              <Text style={[styles.cardTitle, { color: p.ink }]}>
-                Yêu cầu gói Gặp Gold
-              </Text>
-              <Label muted>{sentLocked}</Label>
-              <Button
-                pill
-                primary
-                label="Xem gói Gặp Gold"
-                onPress={() => setTab('plans')}
-              />
-            </Panel>
-          ) : !sentLikes.length && !task.busy ? (
-            <EmptyState
-              title="Chưa có lượt thích nào"
-              detail="Khi bạn Thích hoặc Super Like ai đó, danh sách sẽ hiển thị ở đây."
-            />
-          ) : (
-            sentLikes.map(item => (
-              <Panel key={item.targetProfile.userId} style={styles.sentCard}>
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.cardTitle, { color: p.ink }]}>
-                    {item.targetProfile.displayName}, {item.targetProfile.age}
-                  </Text>
-                  <Chip
-                    label={
-                      item.action === 'super_like' ? 'Super Like' : 'Đã thích'
-                    }
-                    selected={item.action === 'super_like'}
-                  />
-                </View>
-                <Text
-                  style={[styles.previewText, { color: p.muted }]}
-                  numberOfLines={2}
-                >
-                  {item.targetProfile.bio || 'Chưa có giới thiệu.'}
-                </Text>
-                <Label muted>
-                  Gửi lúc: {new Date(item.createdAt).toLocaleString('vi-VN')}
-                </Label>
-              </Panel>
-            ))
-          )}
-        </View>
-      )}
-    </Page>
+      <ProfilePreviewModal
+        visible={Boolean(previewProfile)}
+        api={api}
+        profile={previewProfile}
+        initialExpanded
+        headerTitle={previewProfile?.displayName || 'Hồ sơ'}
+        onClose={() => setPreviewProfile(null)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 8 },
-  tabRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  summaryCard: { padding: 16, borderRadius: 20, gap: 6 },
-  priceBadgeRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  boostRow: { gap: 6, paddingTop: 6 },
-  noticeCard: { padding: 14, borderRadius: 16 },
-  sectionList: { gap: 14 },
-  planCard: { padding: 18, borderRadius: 22, gap: 10 },
-  planName: { fontFamily: fonts.display, fontSize: 19 },
-  cardTitle: { fontFamily: fonts.strong, fontSize: 15 },
+  root: {
+    flex: 1,
+  },
+  flex1: {
+    flex: 1,
+  },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  closeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeSpacer: {
+    width: 40,
+  },
+  brandCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  brandWord: {
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 28,
+    letterSpacing: 0.4,
+  },
+  brandBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  brandBadgeText: {
+    color: '#141519',
+    fontFamily: fonts.strong,
+    fontSize: 11.5,
+    includeFontPadding: false,
+  },
+  modeSwitchWrap: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 4,
+    borderRadius: 999,
+    gap: 4,
+  },
+  modePill: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modePillText: {
+    fontFamily: fonts.strong,
+    fontSize: 12,
+    includeFontPadding: false,
+  },
+  plansScrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 32,
+    gap: 18,
+  },
+  screenSubtitle: {
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+    letterSpacing: 0.3,
+  },
+  heroHeadline: {
+    fontFamily: fonts.display,
+    fontSize: 27,
+    lineHeight: 33,
+    letterSpacing: -0.3,
+    marginTop: -10,
+  },
+  walletStrip: {
+    borderRadius: 18,
+    borderWidth: 0,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  walletTitle: {
+    fontFamily: fonts.strong,
+    fontSize: 14.5,
+  },
+  walletBalance: {
+    fontFamily: fonts.strong,
+    fontSize: 14,
+  },
+  walletMeta: {
+    fontFamily: fonts.body,
+    fontSize: 12.5,
+  },
+  walletActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 4,
+  },
+  solidActionPill: {
+    borderRadius: 999,
+    borderWidth: 0,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  solidActionPillText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.strong,
+    fontSize: 13.5,
+    includeFontPadding: false,
+  },
+  carouselSection: {
+    gap: 12,
+  },
+  sectionLabel: {
+    fontFamily: fonts.strong,
+    fontSize: 16,
+  },
+  carouselContent: {
+    gap: 12,
+    paddingRight: 18,
+  },
+  tierCard: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 18,
+    gap: 14,
+    justifyContent: 'space-between',
+    minHeight: 132,
+  },
+  tierBadgeText: {
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+  },
+  tierName: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  tierPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  tierPerWeek: {
+    fontFamily: fonts.strong,
+    fontSize: 14.5,
+  },
+  tierChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  tierChipText: {
+    fontFamily: fonts.strong,
+    fontSize: 11.5,
+    includeFontPadding: false,
+  },
+  paginationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  paginationDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  paginationDotActive: {
+    width: 16,
+  },
+  paginationDotInactive: {
+    opacity: 0.35,
+  },
+  benefitsOuter: {
+    paddingTop: 12,
+  },
+  benefitsBox: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 26,
+    paddingBottom: 20,
+    position: 'relative',
+  },
+  benefitsTitlePill: {
+    position: 'absolute',
+    top: -13,
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  benefitsTitleText: {
+    fontFamily: fonts.strong,
+    fontSize: 12.5,
+    includeFontPadding: false,
+  },
+  benefitsList: {
+    gap: 16,
+  },
+  benefitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  benefitCheck: {
+    paddingTop: 2,
+  },
+  benefitCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  benefitTitle: {
+    fontFamily: fonts.strong,
+    fontSize: 15.5,
+    lineHeight: 21,
+  },
+  benefitDetail: {
+    fontFamily: fonts.body,
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  checkoutFooter: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  disclaimerText: {
+    fontFamily: fonts.body,
+    fontSize: 11.5,
+    lineHeight: 16,
+    textAlign: 'center',
+  },
+  ctaStage: {
+    height: 54,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  ctaLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  fullCtaBtn: {
+    height: 52,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  fullCtaText: {
+    fontFamily: fonts.strong,
+    fontSize: 16,
+  },
+  compactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  compactInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  compactTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  compactPlanName: {
+    fontFamily: fonts.strong,
+    fontSize: 14,
+  },
+  compactPrice: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+  },
+  compactCtaBtn: {
+    height: 48,
+    minWidth: 132,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  compactCtaText: {
+    fontFamily: fonts.strong,
+    fontSize: 15.5,
+  },
+  tabFeedbackWrap: {
+    paddingHorizontal: 14,
+  },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
   },
-  featureList: { gap: 4 },
-  pickWrapper: { padding: 14, borderRadius: 22, gap: 12 },
-  reasonRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  pickActions: { flexDirection: 'row', gap: 10 },
-  flex1: { flex: 1 },
-  sentCard: { padding: 16, borderRadius: 18, gap: 6 },
-  previewText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
+  disabled: {
+    opacity: 0.45,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
 });
