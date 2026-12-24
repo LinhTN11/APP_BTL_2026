@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SealCheck } from 'phosphor-react-native';
-import type { Api, Match, Message } from '../../../shared/api';
+import { SealCheck, Sparkle } from 'phosphor-react-native';
+import type { AiPracticeSession, Api, Match, Message } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import { Palette, useSemanticColors } from '../../../shared/ui';
 
@@ -40,6 +40,8 @@ export function ConversationList({
   onlineCount = 0,
   messagesByMatch,
   onOpen,
+  practiceSessions = [],
+  onOpenPracticeSession,
 }: {
   api?: Api;
   userId?: string;
@@ -47,6 +49,8 @@ export function ConversationList({
   onlineCount?: number;
   messagesByMatch?: Record<string, Message[]>;
   onOpen: (match: Match) => void;
+  practiceSessions?: AiPracticeSession[];
+  onOpenPracticeSession?: (session: AiPracticeSession) => void;
 }) {
   const p = React.useContext(Palette);
   const { isDark } = useSemanticColors();
@@ -54,6 +58,36 @@ export function ConversationList({
   const avatarFallbackBg = isDark ? '#242733' : '#EAECEF';
   const mutedFg = isDark ? '#8E94A3' : p.muted;
   const activeGreen = '#22C55E';
+
+  const entries: Array<
+    | { type: 'match'; key: string; sortTime: string; match: Match }
+    | { type: 'ai'; key: string; sortTime: string; session: AiPracticeSession }
+  > = [
+    ...matches.map(match => {
+      const thread = messagesByMatch?.[match.id] ?? [];
+      const latestLocal = thread.length ? thread[thread.length - 1] : undefined;
+      const last = latestLocal ?? match.lastMessage ?? undefined;
+      return {
+        type: 'match' as const,
+        key: match.id,
+        sortTime: last?.createdAt ?? match.createdAt,
+        match,
+      };
+    }),
+    ...practiceSessions.map(session => {
+      const last = session.messages.at(-1);
+      return {
+        type: 'ai' as const,
+        key: `ai:${session.id}`,
+        sortTime: last?.createdAt ?? session.updatedAt ?? session.createdAt,
+        session,
+      };
+    }),
+  ].sort((a, b) => {
+    const ta = Date.parse(a.sortTime) || 0;
+    const tb = Date.parse(b.sortTime) || 0;
+    return tb - ta;
+  });
 
   return (
     <View style={styles.section}>
@@ -78,7 +112,94 @@ export function ConversationList({
       </View>
 
       <View style={styles.listStack}>
-        {matches.map(match => {
+        {entries.map(entry => {
+          if (entry.type === 'ai') {
+            const { session } = entry;
+            const last = session.messages.at(-1);
+            const rawPreview = last
+              ? last.kind === 'sticker'
+                ? 'Đã gửi một sticker'
+                : last.kind === 'gif'
+                  ? 'Đã gửi một GIF'
+                  : last.text
+              : 'Gửi lời chào để bắt đầu trò chuyện';
+            const preview =
+              last && last.role === 'user' ? `Bạn: ${rawPreview}` : rawPreview;
+            const timeLabel = formatRelativeTime(entry.sortTime);
+            const accent =
+              session.personaId === 'gia-huy'
+                ? '#4A90E2'
+                : session.personaId === 'thao-vy'
+                  ? '#A770EF'
+                  : '#FF5A7E';
+            const initial =
+              session.personaName.trim().slice(0, 1).toUpperCase() || 'A';
+
+            return (
+              <Pressable
+                key={entry.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Trò chuyện AI với ${session.personaName}`}
+                onPress={() => onOpenPracticeSession?.(session)}
+                style={({ pressed }) => [
+                  styles.rowCard,
+                  { backgroundColor: cardBg },
+                  pressed && styles.pressedItem,
+                ]}
+              >
+                <View style={styles.avatarWrap}>
+                  <View
+                    style={[styles.avatarFallback, { backgroundColor: accent }]}
+                  >
+                    <Text style={[styles.initial, { color: '#FFFFFF' }]}>
+                      {initial}
+                    </Text>
+                  </View>
+                  <View style={[styles.onlineDot, { borderColor: cardBg }]} />
+                </View>
+
+                <View style={styles.info}>
+                  <View style={styles.nameTimeRow}>
+                    <View style={styles.nameRow}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.name, { color: p.ink }]}
+                      >
+                        {session.personaName}
+                      </Text>
+                      <View
+                        style={[
+                          styles.aiChip,
+                          { backgroundColor: avatarFallbackBg },
+                        ]}
+                      >
+                        <Sparkle size={10} weight="fill" color={p.primary} />
+                        <Text style={[styles.aiChipText, { color: p.primary }]}>
+                          AI
+                        </Text>
+                      </View>
+                    </View>
+                    {!!timeLabel && (
+                      <Text style={[styles.timeText, { color: mutedFg }]}>
+                        {timeLabel}
+                      </Text>
+                    )}
+                  </View>
+
+                  <View style={styles.previewRow}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.previewText, { color: mutedFg }]}
+                    >
+                      {preview}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+            );
+          }
+
+          const { match } = entry;
           const thread = messagesByMatch?.[match.id] ?? [];
           const latestLocal = thread.length
             ? thread[thread.length - 1]
@@ -327,5 +448,18 @@ const styles = StyleSheet.create({
   pressedItem: {
     opacity: 0.76,
     transform: [{ scale: 0.985 }],
+  },
+  aiChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  aiChipText: {
+    fontFamily: fonts.strong,
+    fontSize: 10,
+    includeFontPadding: false,
   },
 });

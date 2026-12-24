@@ -9,6 +9,7 @@ import type {
   ScreenId,
   WorkspaceDestination,
 } from '../../features/catalog/screenCatalog';
+import { getPracticeSessions } from '../../features/ai/aiApi';
 import AiPracticeScreen from '../../features/ai/screens/AiPracticeScreen';
 import Chat from '../../features/chat/Chat';
 import Discover from '../../features/discovery/Discover';
@@ -19,7 +20,12 @@ import MyProfile from '../../features/profile/MyProfile';
 import { ProfilePreviewModal } from '../../features/profile/components/ProfilePreviewModal';
 import { getPublicProfile } from '../../features/profile/profileApi';
 import Safety, { SafetyActions } from '../../features/safety/Safety';
-import { Api, type Match, type Profile } from '../../shared/api';
+import {
+  Api,
+  type AiPracticeSession,
+  type Match,
+  type Profile,
+} from '../../shared/api';
 import SceneTransition, {
   ArrivalGreeting,
 } from '../../shared/brand/SceneTransition';
@@ -83,9 +89,24 @@ export function Workspace({
   const [viewingProfile, setViewingProfile] = useState<Profile | null>(null);
   const [viewingProfileLoading, setViewingProfileLoading] = useState(false);
   const [discoverDetailOpen, setDiscoverDetailOpen] = useState(false);
+  const [practiceSessions, setPracticeSessions] = useState<AiPracticeSession[]>(
+    [],
+  );
+  const [activePracticeSession, setActivePracticeSession] =
+    useState<AiPracticeSession | null>(null);
   const profileDirty = useRef(false);
   const [version, setVersion] = useState(0);
   const task = useTask();
+
+  const refreshPracticeSessions = useCallback(() => {
+    void getPracticeSessions(api)
+      .then(setPracticeSessions)
+      .catch(() => {});
+  }, [api]);
+
+  useEffect(() => {
+    refreshPracticeSessions();
+  }, [refreshPracticeSessions]);
 
   const clearActive = useCallback(() => {
     setViewingProfileId(null);
@@ -221,6 +242,13 @@ export function Workspace({
   }, [api, viewingProfileId]);
 
   const showDiscover = !active && screen === 'discover';
+  const showProfile = !active && screen === 'profile';
+  const [profileMounted, setProfileMounted] = useState(showProfile);
+  useEffect(() => {
+    if (showProfile) {
+      setProfileMounted(true);
+    }
+  }, [showProfile]);
   const isFullscreenDetail = showDiscover && discoverDetailOpen;
 
   return (
@@ -247,7 +275,38 @@ export function Workspace({
           }}
         />
       </View>
-      {!showDiscover && (
+      {(profileMounted || showProfile) && (
+        <View style={showProfile ? s.root : styles.hiddenTab}>
+          <MyProfile
+            onDirty={value => {
+              profileDirty.current = value;
+            }}
+            api={api}
+            onSaved={profileSaved}
+            onUnblocked={() => {
+              void realtime.loadMatches();
+            }}
+            onLogout={() =>
+              confirmAction(
+                'Đăng xuất?',
+                'Bạn có thể đăng nhập lại bằng email hoặc Google.',
+                () => {
+                  void logout();
+                },
+              )
+            }
+            onOpenFeatures={__DEV__ ? () => changeScreen('features') : undefined}
+            onOpenSafety={() => changeScreen('safety')}
+            onOpenPremium={() => changeScreen('premium')}
+            onOpenAiPractice={() => changeScreen('ai-practice')}
+            onOpenPersonalization={tab => {
+              setPersonalizationTab(tab ?? 'mbti');
+              changeScreen('personalization');
+            }}
+          />
+        </View>
+      )}
+      {!showDiscover && !showProfile && (
         <SceneTransition
           sceneKey={active ? `chat:${active.id}` : screen}
           style={s.root}
@@ -281,6 +340,8 @@ export function Workspace({
               onEnded={() => realtime.ended(active.id)}
               onBack={() => setActive(null)}
               onOpenProfile={targetUserId => setViewingProfileId(targetUserId)}
+              peerTyping={Boolean(realtime.typingByMatch[active.id])}
+              onTyping={typing => realtime.sendTyping(active.id, typing)}
             />
           ) : screen === 'matches' ? (
             <Matches
@@ -292,43 +353,27 @@ export function Workspace({
               error={realtime.matchesError}
               busy={task.busy}
               reload={() => {
+                refreshPracticeSessions();
                 void task.run(async () => {
                   await realtime.loadMatches();
                 });
               }}
               open={open}
-              onOpenAiPractice={() => changeScreen('ai-practice')}
+              practiceSessions={practiceSessions}
+              onOpenPracticeSession={session => {
+                setActivePracticeSession(session);
+                changeScreen('ai-practice');
+              }}
+              onOpenAiPractice={() => {
+                setActivePracticeSession(null);
+                changeScreen('ai-practice');
+              }}
             />
           ) : screen === 'dates' ? (
             <DatesScreen
               api={api}
               userId={userId}
               onOpenScreen={id => openFeature(id, 'dates')}
-            />
-          ) : screen === 'profile' ? (
-            <MyProfile
-              onDirty={value => {
-                profileDirty.current = value;
-              }}
-              api={api}
-              onSaved={profileSaved}
-              onLogout={() =>
-                confirmAction(
-                  'Đăng xuất?',
-                  'Bạn có thể đăng nhập lại bằng email hoặc Google.',
-                  () => {
-                    void logout();
-                  },
-                )
-              }
-              onOpenFeatures={__DEV__ ? () => changeScreen('features') : undefined}
-              onOpenSafety={() => changeScreen('safety')}
-              onOpenPremium={() => changeScreen('premium')}
-              onOpenAiPractice={() => changeScreen('ai-practice')}
-              onOpenPersonalization={tab => {
-                setPersonalizationTab(tab ?? 'mbti');
-                changeScreen('personalization');
-              }}
             />
           ) : screen === 'personalization' ? (
             <PersonalizationScreen
@@ -349,7 +394,12 @@ export function Workspace({
           ) : screen === 'ai-practice' ? (
             <AiPracticeScreen
               api={api}
-              onBack={() => changeScreen(returnTab)}
+              initialSession={activePracticeSession}
+              onSessionChange={setPracticeSessions}
+              onBack={() => {
+                setActivePracticeSession(null);
+                changeScreen(returnTab);
+              }}
             />
           ) : screen === 'features' ? (
             <FeatureDirectory
@@ -408,7 +458,9 @@ export function Workspace({
           selected={screen}
           onSelect={changeScreen}
           matchCount={
-            realtime.matches.filter(item => item.status === 'active').length
+            realtime.matches.filter(
+              item => item.status === 'active' && Boolean(item.hasUnread),
+            ).length
           }
         />
       )}

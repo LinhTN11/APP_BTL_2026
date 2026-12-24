@@ -161,6 +161,23 @@ export async function getChatGame(
   return res.data;
 }
 
+export interface IcebreakerCard {
+  id: string;
+  mode: 'truth' | 'dare';
+  prompt: string;
+}
+
+export async function generateIcebreakerPack(
+  api: Api,
+  matchId: string,
+): Promise<{ cards: IcebreakerCard[]; mode: 'real' | 'demo' }> {
+  const res = await api.request<{
+    cards: IcebreakerCard[];
+    mode: 'real' | 'demo';
+  }>(`/v1/matches/${encodeURIComponent(matchId)}/icebreakers/pack`, 'POST');
+  return res.data;
+}
+
 export async function postChatGameAction(
   api: Api,
   matchId: string,

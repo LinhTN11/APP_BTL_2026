@@ -13,10 +13,10 @@ import {
   Sparkle,
   XCircle,
 } from 'phosphor-react-native';
-import type { Api, Match, Message } from '../../../shared/api';
+import type { AiPracticeSession, Api, Match, Message } from '../../../shared/api';
 import { EmptyState } from '../../../shared/brand';
 import { fonts } from '../../../shared/theme/typography';
-import { Palette, useSemanticColors } from '../../../shared/ui';
+import { Palette, SkeletonBox, useSemanticColors } from '../../../shared/ui';
 import { ConversationList } from '../components/ConversationList';
 import { NewMatchesRail } from '../components/NewMatchesRail';
 
@@ -31,6 +31,8 @@ export default function Matches({
   reload,
   open,
   onOpenAiPractice,
+  practiceSessions = [],
+  onOpenPracticeSession,
 }: {
   api?: Api;
   userId?: string;
@@ -42,6 +44,8 @@ export default function Matches({
   reload: () => void;
   open: (match: Match) => void;
   onOpenAiPractice?: () => void;
+  practiceSessions?: AiPracticeSession[];
+  onOpenPracticeSession?: (session: AiPracticeSession) => void;
 }) {
   const p = React.useContext(Palette);
   const { isDark } = useSemanticColors();
@@ -78,6 +82,18 @@ export default function Matches({
     (messagesByMatch?.[match.id]?.length ?? 0) > 0 || !!match.lastMessage;
   const newMatches = filteredActive.filter(match => !hasMessages(match));
   const conversations = filteredActive.filter(hasMessages);
+  const filteredPractice = useMemo(() => {
+    if (!normalizedQuery) {
+      return practiceSessions;
+    }
+    return practiceSessions.filter(session => {
+      const nameHit = session.personaName
+        .toLowerCase()
+        .includes(normalizedQuery);
+      const lastText = session.messages.at(-1)?.text ?? '';
+      return nameHit || lastText.toLowerCase().includes(normalizedQuery);
+    });
+  }, [normalizedQuery, practiceSessions]);
 
   const cardBg = isDark ? '#1A1C24' : '#FFFFFF';
   const mutedFg = isDark ? '#8E94A3' : p.muted;
@@ -136,24 +152,54 @@ export default function Matches({
         )}
       </View>
 
-      {!active.length && loaded && !busy && !error && (
-        <View style={styles.emptyWrap}>
-          <EmptyState
-            title="Lời chào đầu tiên đang chờ"
-            detail="Khi cả hai cùng thích nhau, kết nối sẽ xuất hiện ở đây. Ghé Khám phá để tìm người cùng nhịp nhé."
-          />
+      {!loaded && !active.length && !practiceSessions.length && !error && (
+        <View style={styles.skeletonWrap}>
+          <View style={styles.skeletonRail}>
+            {[0, 1, 2, 3, 4].map(idx => (
+              <View key={idx} style={styles.skeletonAvatarCol}>
+                <SkeletonBox width={62} height={62} borderRadius={31} />
+                <SkeletonBox width={46} height={11} borderRadius={6} />
+              </View>
+            ))}
+          </View>
+          <View style={styles.skeletonList}>
+            {[0, 1, 2, 3, 4].map(idx => (
+              <View key={idx} style={styles.skeletonRow}>
+                <SkeletonBox width={54} height={54} borderRadius={27} />
+                <View style={styles.skeletonTextCol}>
+                  <SkeletonBox width="44%" height={15} borderRadius={8} />
+                  <SkeletonBox width="72%" height={12} borderRadius={7} />
+                </View>
+              </View>
+            ))}
+          </View>
         </View>
       )}
 
-      {active.length > 0 && filteredActive.length === 0 && (
-        <View style={[styles.noMatchCard, { backgroundColor: cardBg }]}>
-          <Text style={[styles.noMatchText, { color: mutedFg }]}>
-            Không tìm thấy kết nối phù hợp.
-          </Text>
-        </View>
-      )}
+      {!active.length &&
+        !practiceSessions.length &&
+        loaded &&
+        !busy &&
+        !error && (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              title="Lời chào đầu tiên đang chờ"
+              detail="Khi cả hai cùng thích nhau, kết nối sẽ xuất hiện ở đây. Ghé Khám phá để tìm người cùng nhịp nhé."
+            />
+          </View>
+        )}
 
-      {filteredActive.length > 0 && (
+      {(active.length > 0 || practiceSessions.length > 0) &&
+        filteredActive.length === 0 &&
+        filteredPractice.length === 0 && (
+          <View style={[styles.noMatchCard, { backgroundColor: cardBg }]}>
+            <Text style={[styles.noMatchText, { color: mutedFg }]}>
+              Không tìm thấy kết nối phù hợp.
+            </Text>
+          </View>
+        )}
+
+      {(filteredActive.length > 0 || filteredPractice.length > 0) && (
         <>
           {newMatches.length > 0 && (
             <NewMatchesRail api={api} matches={newMatches} onOpen={open} />
@@ -165,6 +211,8 @@ export default function Matches({
             onlineCount={onlineCount}
             messagesByMatch={messagesByMatch}
             onOpen={open}
+            practiceSessions={filteredPractice}
+            onOpenPracticeSession={onOpenPracticeSession}
           />
         </>
       )}
@@ -217,6 +265,29 @@ const styles = StyleSheet.create({
   noMatchText: {
     fontFamily: fonts.body,
     fontSize: 14,
+  },
+  skeletonWrap: {
+    gap: 22,
+  },
+  skeletonRail: {
+    flexDirection: 'row',
+    gap: 14,
+  },
+  skeletonAvatarCol: {
+    alignItems: 'center',
+    gap: 7,
+  },
+  skeletonList: {
+    gap: 16,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  skeletonTextCol: {
+    flex: 1,
+    gap: 8,
   },
   pressed: { opacity: 0.72, transform: [{ scale: 0.96 }] },
 });

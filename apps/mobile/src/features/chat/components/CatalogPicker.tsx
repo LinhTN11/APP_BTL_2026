@@ -731,6 +731,20 @@ export function CatalogPicker({
     [trimmedQuery],
   );
 
+  const trendingItems = useMemo(() => {
+    const maxLen = Math.max(gifs.length, stickers.length);
+    const mixed: CatalogItem[] = [];
+    for (let i = 0; i < maxLen; i += 1) {
+      if (gifs[i]) {
+        mixed.push(gifs[i]);
+      }
+      if (stickers[i]) {
+        mixed.push(stickers[i]);
+      }
+    }
+    return mixed;
+  }, [gifs, stickers]);
+
   const recentItems = useMemo(() => {
     const picked = recentKeys
       .map(key => allItems.find(item => `${item.kind}:${item.id}` === key))
@@ -738,9 +752,9 @@ export function CatalogPicker({
     const seen = new Set(picked.map(i => `${i.kind}:${i.id}`));
     return filterList([
       ...picked,
-      ...allItems.filter(i => !seen.has(`${i.kind}:${i.id}`)),
+      ...trendingItems.filter(i => !seen.has(`${i.kind}:${i.id}`)),
     ]);
-  }, [allItems, filterList, recentKeys]);
+  }, [allItems, filterList, recentKeys, trendingItems]);
 
   const stickerItems = useMemo(() => filterList(stickers), [filterList, stickers]);
   const gifItems = useMemo(() => filterList(gifs), [filterList, gifs]);

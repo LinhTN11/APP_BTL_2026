@@ -1,5 +1,7 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import type { Api, Match } from '../../../shared/api';
 import { fonts } from '../../../shared/theme/typography';
 import { Button, Palette, useSemanticColors } from '../../../shared/ui';
@@ -9,6 +11,9 @@ export function ChatHeader({
   api,
   match,
   menuOpen,
+  subtitle,
+  rightIcon,
+  rightLabel,
   onBack,
   onOpenProfile,
   onToggleMenu,
@@ -17,6 +22,9 @@ export function ChatHeader({
   match: Match;
   busy?: boolean;
   menuOpen: boolean;
+  subtitle?: string;
+  rightIcon?: React.ReactNode;
+  rightLabel?: string;
   aiOpen?: boolean;
   dateOpen?: boolean;
   gameOpen?: boolean;
@@ -30,6 +38,7 @@ export function ChatHeader({
 }) {
   const p = React.useContext(Palette);
   const semantic = useSemanticColors();
+  const topInset = React.useContext(SafeAreaInsetsContext)?.top ?? 0;
   const name = match.otherUser.displayName;
   const avatarUrl = match.otherUser.avatarUrl;
   const glassBg = semantic.isDark
@@ -38,8 +47,43 @@ export function ChatHeader({
   const avatarFallbackBg = semantic.isDark ? '#2B2F3A' : semantic.accentSoft;
 
   return (
-    <View style={styles.header} pointerEvents="box-none">
-      <View style={[styles.backPill, { backgroundColor: glassBg }]}>
+    <View
+      style={[styles.header, { paddingTop: topInset + 10 }]}
+      pointerEvents="box-none"
+    >
+      <View
+        pointerEvents="none"
+        style={[
+          styles.topScrim,
+          { top: 0, height: topInset + 144 },
+        ]}
+      >
+        <Svg width="100%" height="100%" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="chatHeaderScrim" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor={p.bg} stopOpacity="0.94" />
+              <Stop offset="28%" stopColor={p.bg} stopOpacity="0.86" />
+              <Stop offset="56%" stopColor={p.bg} stopOpacity="0.56" />
+              <Stop offset="80%" stopColor={p.bg} stopOpacity="0.22" />
+              <Stop offset="100%" stopColor={p.bg} stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+          <Rect
+            x="0"
+            y="0"
+            width="100%"
+            height="100%"
+            fill="url(#chatHeaderScrim)"
+          />
+        </Svg>
+      </View>
+
+      <View
+        style={[
+          styles.backPill,
+          { top: topInset + 10, backgroundColor: glassBg },
+        ]}
+      >
         <Button
           iconOnly
           ghost
@@ -81,26 +125,36 @@ export function ChatHeader({
             >
               {name}
             </Text>
-            <ChevronRightIcon size={14} color={p.muted} />
+            {onOpenProfile && <ChevronRightIcon size={14} color={p.muted} />}
           </View>
           <Text
             style={[styles.subtitle, { color: p.muted }]}
             numberOfLines={1}
           >
-            {onOpenProfile ? 'Nhấn để xem hồ sơ' : 'Đã tương hợp'}
+            {subtitle ?? (onOpenProfile ? 'Nhấn để xem hồ sơ' : 'Đã tương hợp')}
           </Text>
         </View>
       </Pressable>
 
-      <View style={[styles.menuPill, { backgroundColor: glassBg }]}>
+      <View
+        style={[
+          styles.menuPill,
+          { top: topInset + 10, backgroundColor: glassBg },
+        ]}
+      >
         <Button
           iconOnly
           ghost={!menuOpen}
           secondary={menuOpen}
           circleSize={44}
-          label={menuOpen ? 'Đóng menu an toàn' : 'Menu an toàn / chia sẻ'}
+          label={
+            rightLabel ??
+            (menuOpen ? 'Đóng menu an toàn' : 'Menu an toàn / chia sẻ')
+          }
           icon={
-            <EllipsisIcon size={20} color={menuOpen ? p.accent : p.ink} />
+            rightIcon ?? (
+              <EllipsisIcon size={20} color={menuOpen ? p.accent : p.ink} />
+            )
           }
           onPress={onToggleMenu}
         />
@@ -119,6 +173,11 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 4,
     alignItems: 'center',
+  },
+  topScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
   },
   backPill: {
     position: 'absolute',

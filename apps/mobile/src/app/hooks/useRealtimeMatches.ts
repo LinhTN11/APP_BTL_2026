@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
 import { io } from 'socket.io-client';
 import { getMatchMessages } from '../../features/chat/chatApi';
 import { chatReducer, freshChatState } from '../../features/chat/state/chatReducer';
@@ -27,13 +27,21 @@ export function useRealtimeMatches({
   const [matchesError, setMatchesError] = useState('');
   const [celebratedMatch, setCelebratedMatch] = useState<Match | null>(null);
   const [socketState, setSocketState] = useState('Đang kết nối…');
+  const [typingByMatch, setTypingByMatch] = useState<Record<string, boolean>>(
+    {},
+  );
+  const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
   const [chat, dispatch] = useReducer(chatReducer, userId, freshChatState);
 
   const socketRef = useRef<ReturnType<typeof io> | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
   const alive = useRef(true);
+  const lifecycleEpoch = useRef(0);
   const endedMatchIds = useRef(new Set<string>());
+  const endedAtEpoch = useRef(new Map<string, number>());
   const subscribedMatchIds = useRef(new Set<string>());
 
   const subscribeMatch = useCallback(
@@ -71,12 +79,23 @@ export function useRealtimeMatches({
   );
 
   const loadMatches = useCallback(async () => {
+    const startEpoch = lifecycleEpoch.current;
     try {
       const result = await getActiveMatches(api);
-      // An older REST snapshot must not undo a lifecycle event already received.
-      const available = result.filter(
-        match => !endedMatchIds.current.has(match.id),
-      );
+      // An older REST snapshot must not undo a lifecycle event already received,
+      // while a fresh fetch after unblocking may restore an ended match.
+      const available = result.filter(match => {
+        const endEpoch = endedAtEpoch.current.get(match.id);
+        if (endEpoch === undefined) {
+          return true;
+        }
+        if (startEpoch < endEpoch) {
+          return false;
+        }
+        endedAtEpoch.current.delete(match.id);
+        endedMatchIds.current.delete(match.id);
+        return true;
+      });
       if (alive.current) {
         setMatches(available);
         setMatchesLoaded(true);
@@ -132,7 +151,9 @@ export function useRealtimeMatches({
       if (!alive.current) {
         return;
       }
+      lifecycleEpoch.current += 1;
       endedMatchIds.current.add(matchId);
+      endedAtEpoch.current.set(matchId, lifecycleEpoch.current);
       subscribedMatchIds.current.delete(matchId);
       dispatch({ type: 'ended', sessionKey: userId, matchId });
       setMatches(previous => previous.filter(match => match.id !== matchId));
@@ -143,10 +164,6 @@ export function useRealtimeMatches({
         // The socket callback and Firestore listener can report the same end before React renders.
         activeRef.current = null;
         onClearActive();
-        Alert.alert(
-          'Kết nối đã kết thúc',
-          'Quyền đọc/gửi chat đã bị thu hồi.',
-        );
       }
     },
     [onClearActive, userId],
@@ -238,8 +255,43 @@ export function useRealtimeMatches({
     socket.on('connect_error', () =>
       setSocketState('Chưa có realtime; có thể Tải lại REST.'),
     );
-    socket.on('message:created', (message: Message) =>
-      onMessages(message.matchId, [message]),
+    socket.on('message:created', (message: Message) => {
+      const existingTimer = typingTimersRef.current.get(message.matchId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        typingTimersRef.current.delete(message.matchId);
+      }
+      setTypingByMatch(prev =>
+        prev[message.matchId] ? { ...prev, [message.matchId]: false } : prev,
+      );
+      onMessages(message.matchId, [message]);
+    });
+    socket.on(
+      'match:typing',
+      (event: { matchId: string; userId: string; typing: boolean }) => {
+        if (!alive.current || !event?.matchId || event.userId === userId) {
+          return;
+        }
+        const prevTimer = typingTimersRef.current.get(event.matchId);
+        if (prevTimer) {
+          clearTimeout(prevTimer);
+          typingTimersRef.current.delete(event.matchId);
+        }
+        setTypingByMatch(prev =>
+          Boolean(prev[event.matchId]) === Boolean(event.typing)
+            ? prev
+            : { ...prev, [event.matchId]: Boolean(event.typing) },
+        );
+        if (event.typing) {
+          const timer = setTimeout(() => {
+            typingTimersRef.current.delete(event.matchId);
+            if (alive.current) {
+              setTypingByMatch(prev => ({ ...prev, [event.matchId]: false }));
+            }
+          }, 4000);
+          typingTimersRef.current.set(event.matchId, timer);
+        }
+      },
     );
     socket.on('match:ended', (event: { matchId: string }) =>
       ended(event.matchId),
@@ -287,11 +339,15 @@ export function useRealtimeMatches({
       disposed = true;
       subscribed.clear();
       clearTimeout(matchRefresh);
+      for (const timer of typingTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      typingTimersRef.current.clear();
       appState.remove();
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [api, ended, onMessages, saved, loadMatches, subscribeMatch]);
+  }, [api, ended, onMessages, saved, loadMatches, subscribeMatch, userId]);
 
   useEffect(() => {
     const socket = socketRef.current;
@@ -329,6 +385,14 @@ export function useRealtimeMatches({
     );
   }, [active, subscribeMatch]);
 
+  const sendTyping = useCallback((matchId: string, typing: boolean) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) {
+      return;
+    }
+    socket.emit('match:typing', { matchId, typing });
+  }, []);
+
   const isEnded = (matchId: string) => endedMatchIds.current.has(matchId);
 
   return {
@@ -338,6 +402,8 @@ export function useRealtimeMatches({
     celebratedMatch,
     setCelebratedMatch,
     socketState,
+    typingByMatch,
+    sendTyping,
     chat,
     dispatch,
     loadMatches,

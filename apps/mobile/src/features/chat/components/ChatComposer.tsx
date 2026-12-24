@@ -19,8 +19,8 @@ import {
 
 export function ChatComposer({
   draft,
-  catalogOpen,
-  catalogBusy,
+  catalogOpen = false,
+  catalogBusy = false,
   taskBusy,
   locationBusy = false,
   hasFailed,
@@ -34,15 +34,15 @@ export function ChatComposer({
   bottomInset = 0,
 }: {
   draft: string;
-  catalogOpen: boolean;
-  catalogBusy: boolean;
+  catalogOpen?: boolean;
+  catalogBusy?: boolean;
   taskBusy: boolean;
   locationBusy?: boolean;
   hasFailed: boolean;
   plusOpen?: boolean;
   onTogglePlus?: () => void;
   onChangeDraft: (value: string) => void;
-  onToggleCatalog: () => void;
+  onToggleCatalog?: () => void;
   onCloseCatalog?: () => void;
   onPickImage?: () => void;
   onSend: () => void;
@@ -56,8 +56,9 @@ export function ChatComposer({
   const plusRotate = useRef(new Animated.Value(0)).current;
   const canSend =
     !taskBusy && !hasFailed && !!draft.trim() && draft.length <= 2000;
+  const hasLeadingTools = Boolean(onTogglePlus || onPickImage);
   const showChevron =
-    focused && !toolsExpanded && !plusOpen && !catalogOpen;
+    hasLeadingTools && focused && !toolsExpanded && !plusOpen && !catalogOpen;
 
   useEffect(() => {
     const target = plusOpen ? 1 : 0;
@@ -98,62 +99,64 @@ export function ChatComposer({
         { backgroundColor: p.bg, paddingBottom: 7 + bottomInset },
       ]}
     >
-      {showChevron ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Mở rộng công cụ"
-          hitSlop={6}
-          onPress={() => setToolsExpanded(true)}
-          style={({ pressed }) => [
-            styles.chevronBtn,
-            pressed && styles.pressed,
-          ]}
-        >
-          <ChevronRightIcon size={22} color={p.accent} />
-        </Pressable>
-      ) : (
-        <View style={styles.leadingRow}>
-          {onTogglePlus && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                locationBusy ? 'Đang lấy vị trí' : 'Thêm tiện ích'
-              }
-              accessibilityState={{
-                busy: locationBusy,
-                disabled: taskBusy || hasFailed || locationBusy,
-                expanded: plusOpen,
-              }}
-              disabled={taskBusy || hasFailed || locationBusy}
-              hitSlop={4}
-              onPress={onTogglePlus}
-              style={({ pressed }) => [
-                styles.plusBtn,
-                (pressed || taskBusy || hasFailed) && styles.pressed,
-              ]}
-            >
-              {locationBusy ? (
-                <ActivityIndicator size="small" color={p.accent} />
-              ) : (
-                <Animated.View style={{ transform: [{ rotate: plusRotation }] }}>
-                  <PlusCircleIcon size={24} color={p.accent} />
-                </Animated.View>
-              )}
-            </Pressable>
-          )}
-          {onPickImage && (
-            <Button
-              iconOnly
-              ghost
-              circleSize={36}
-              label="Gửi ảnh"
-              disabled={taskBusy || hasFailed}
-              icon={<PhotoIcon size={22} color={p.accent} />}
-              onPress={onPickImage}
-            />
-          )}
-        </View>
-      )}
+      {hasLeadingTools ? (
+        showChevron ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mở rộng công cụ"
+            hitSlop={6}
+            onPress={() => setToolsExpanded(true)}
+            style={({ pressed }) => [
+              styles.chevronBtn,
+              pressed && styles.pressed,
+            ]}
+          >
+            <ChevronRightIcon size={22} color={p.accent} />
+          </Pressable>
+        ) : (
+          <View style={styles.leadingRow}>
+            {onTogglePlus && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  locationBusy ? 'Đang lấy vị trí' : 'Thêm tiện ích'
+                }
+                accessibilityState={{
+                  busy: locationBusy,
+                  disabled: taskBusy || hasFailed || locationBusy,
+                  expanded: plusOpen,
+                }}
+                disabled={taskBusy || hasFailed || locationBusy}
+                hitSlop={4}
+                onPress={onTogglePlus}
+                style={({ pressed }) => [
+                  styles.plusBtn,
+                  (pressed || taskBusy || hasFailed) && styles.pressed,
+                ]}
+              >
+                {locationBusy ? (
+                  <ActivityIndicator size="small" color={p.accent} />
+                ) : (
+                  <Animated.View style={{ transform: [{ rotate: plusRotation }] }}>
+                    <PlusCircleIcon size={24} color={p.accent} />
+                  </Animated.View>
+                )}
+              </Pressable>
+            )}
+            {onPickImage && (
+              <Button
+                iconOnly
+                ghost
+                circleSize={36}
+                label="Gửi ảnh"
+                disabled={taskBusy || hasFailed}
+                icon={<PhotoIcon size={22} color={p.accent} />}
+                onPress={onPickImage}
+              />
+            )}
+          </View>
+        )
+      ) : null}
 
       <View style={styles.inputSlot}>
         <Field
@@ -168,27 +171,29 @@ export function ChatComposer({
           placeholder="Nhắn tin"
           backgroundColor={inputBg}
           rightAction={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={catalogOpen ? 'Đóng GIF' : 'GIF / sticker'}
-              accessibilityState={{
-                disabled: taskBusy || catalogBusy || hasFailed,
-                selected: catalogOpen,
-              }}
-              disabled={taskBusy || catalogBusy || hasFailed}
-              hitSlop={6}
-              onPress={onToggleCatalog}
-              style={({ pressed }) => [
-                styles.inlineStickerBtn,
-                (pressed || taskBusy || catalogBusy || hasFailed) &&
-                  styles.pressed,
-              ]}
-            >
-              <StickerIcon
-                size={22}
-                color={catalogOpen ? p.primary : p.accent}
-              />
-            </Pressable>
+            onToggleCatalog ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={catalogOpen ? 'Đóng GIF' : 'GIF / sticker'}
+                accessibilityState={{
+                  disabled: taskBusy || catalogBusy || hasFailed,
+                  selected: catalogOpen,
+                }}
+                disabled={taskBusy || catalogBusy || hasFailed}
+                hitSlop={6}
+                onPress={onToggleCatalog}
+                style={({ pressed }) => [
+                  styles.inlineStickerBtn,
+                  (pressed || taskBusy || catalogBusy || hasFailed) &&
+                    styles.pressed,
+                ]}
+              >
+                <StickerIcon
+                  size={22}
+                  color={catalogOpen ? p.primary : p.accent}
+                />
+              </Pressable>
+            ) : undefined
           }
           onFocus={() => {
             setFocused(true);

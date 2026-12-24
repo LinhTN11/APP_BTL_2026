@@ -38,6 +38,7 @@ import { ComposerPlusMenu } from '../components/ComposerPlusMenu';
 import { FailedMessageBanner } from '../components/FailedMessageBanner';
 import { LocationMapScreen } from '../components/LocationMap';
 import { MessageBubble } from '../components/MessageBubble';
+import { TypingIndicatorBubble } from '../components/TypingIndicatorBubble';
 import { useChatThread } from '../hooks/useChatThread';
 import { newClientMessageId, type PendingMessage } from '../state/chatReducer';
 import { formatChatMilestone, resolveMessageImageUrl } from '../utils/chatMedia';
@@ -69,6 +70,8 @@ export default function Chat({
   onOpenProfile,
   failed,
   setFailed,
+  peerTyping = false,
+  onTyping,
 }: {
   api: Api;
   match: Match;
@@ -82,8 +85,23 @@ export default function Chat({
   onOpenProfile?: (userId: string) => void;
   failed: PendingMessage | null;
   setFailed: (value: PendingMessage | null) => void;
+  peerTyping?: boolean;
+  onTyping?: (typing: boolean) => void;
 }) {
   const p = React.useContext(Palette);
+  const lastTypingEmitRef = useRef(0);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      onTyping?.(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const insets = React.useContext(SafeAreaInsetsContext) ?? {
     top: 0,
     bottom: 0,
@@ -381,7 +399,7 @@ export default function Chat({
   }
 
   return (
-    <View style={[s.root, { backgroundColor: p.bg }]}>
+    <View style={[s.root, { backgroundColor: p.bg, marginTop: -insets.top }]}>
       <ChatHeader
         api={api}
         match={match}
@@ -411,7 +429,10 @@ export default function Chat({
             scrollRef.current?.scrollToEnd({ animated: false });
           }
         }}
-        contentContainerStyle={styles.threadContent}
+        contentContainerStyle={[
+          styles.threadContent,
+          { paddingTop: 122 + insets.top },
+        ]}
       >
         <Feedback task={task} />
 
@@ -548,6 +569,14 @@ export default function Chat({
           );
         })}
 
+        {peerTyping && (
+          <View style={styles.typingRow}>
+            <TypingIndicatorBubble
+              accessibilityLabel={`${match.otherUser.displayName} đang nhập tin nhắn`}
+            />
+          </View>
+        )}
+
         {failed && !thread.sending && (
           <FailedMessageBanner
             failed={failed}
@@ -601,6 +630,14 @@ export default function Chat({
             api={api}
             match={match}
             disabled={task.busy || !!failed}
+            onSendToChat={async text => {
+              await thread.send({
+                clientMessageId: newClientMessageId(),
+                kind: 'text',
+                text,
+              });
+              setActiveTool('none');
+            }}
           />
         )}
 
@@ -647,7 +684,32 @@ export default function Chat({
           closeCatalog();
           setPlusOpen(value => !value);
         }}
-        onChangeDraft={thread.updateDraft}
+        onChangeDraft={value => {
+          thread.updateDraft(value);
+          if (!onTyping) {
+            return;
+          }
+          if (!value.trim()) {
+            if (typingStopTimerRef.current) {
+              clearTimeout(typingStopTimerRef.current);
+              typingStopTimerRef.current = null;
+            }
+            onTyping(false);
+            return;
+          }
+          const now = Date.now();
+          if (now - lastTypingEmitRef.current > 1500) {
+            lastTypingEmitRef.current = now;
+            onTyping(true);
+          }
+          if (typingStopTimerRef.current) {
+            clearTimeout(typingStopTimerRef.current);
+          }
+          typingStopTimerRef.current = setTimeout(() => {
+            typingStopTimerRef.current = null;
+            onTyping(false);
+          }, 2500);
+        }}
         onCloseCatalog={closeCatalog}
         onToggleCatalog={() => {
           if (catalogOpen) {
@@ -664,7 +726,14 @@ export default function Chat({
           }
         }}
         onPickImage={thread.sendImage}
-        onSend={thread.sendTextDraft}
+        onSend={() => {
+          if (typingStopTimerRef.current) {
+            clearTimeout(typingStopTimerRef.current);
+            typingStopTimerRef.current = null;
+          }
+          onTyping?.(false);
+          thread.sendTextDraft();
+        }}
         bottomInset={keyboardHeight > 0 || catalogOpen ? 0 : insets.bottom}
       />
 
@@ -721,6 +790,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 122,
     paddingBottom: 14,
+  },
+  typingRow: {
+    marginTop: 6,
   },
   datePill: {
     alignSelf: 'center',

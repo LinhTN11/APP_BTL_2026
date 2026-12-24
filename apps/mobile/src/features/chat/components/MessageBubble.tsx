@@ -3,20 +3,196 @@ import {
   ActivityIndicator,
   Animated,
   Image,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { ArrowUpRight, Globe } from 'phosphor-react-native';
 import LottieView from 'lottie-react-native';
 import type { Api, Message } from '../../../shared/api';
 import { useReducedMotion } from '../../../shared/motion/motion';
 import { fonts } from '../../../shared/theme/typography';
 import { Palette, useSemanticColors } from '../../../shared/ui';
+import {
+  LINK_IMAGE_HEADERS,
+  extractUrls,
+  fetchLinkMetadata,
+  getCachedLinkMetadata,
+  splitTextWithUrls,
+  type LinkMetadata,
+} from '../services/linkPreview';
 import { getMessengerImageSize, resolveMessageImageUrl } from '../utils/chatMedia';
 import { EyeOffIcon, PhotoIcon } from './ChatIcons';
 import { LocationPreview } from './LocationMap';
+
+function openExternalUrl(url: string) {
+  Linking.openURL(url).catch(() => {});
+}
+
+function useLinkMetadata(url?: string): LinkMetadata | undefined {
+  const [meta, setMeta] = useState<LinkMetadata | undefined>(() =>
+    url ? getCachedLinkMetadata(url) : undefined,
+  );
+
+  useEffect(() => {
+    if (!url) {
+      setMeta(undefined);
+      return;
+    }
+    let active = true;
+    const cached = getCachedLinkMetadata(url);
+    if (cached) {
+      setMeta(cached);
+      return;
+    }
+    setMeta(undefined);
+    fetchLinkMetadata(url)
+      .then(result => {
+        if (active) {
+          setMeta(result);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [url]);
+
+  return meta;
+}
+
+function LinkedText({ text, color }: { text: string; color: string }) {
+  const segments = splitTextWithUrls(text);
+  return (
+    <Text style={[styles.messageContent, { color }]}>
+      {segments.map((segment, index) =>
+        segment.url ? (
+          <Text
+            key={index}
+            accessibilityRole="link"
+            onPress={() => openExternalUrl(segment.url!)}
+            style={[styles.linkText, { color }]}
+          >
+            {segment.text}
+          </Text>
+        ) : (
+          <React.Fragment key={index}>{segment.text}</React.Fragment>
+        ),
+      )}
+    </Text>
+  );
+}
+
+function LinkPreviewCard({
+  url,
+  meta,
+  onToggleTime,
+}: {
+  url: string;
+  meta: LinkMetadata;
+  onToggleTime?: () => void;
+}) {
+  const p = React.useContext(Palette);
+  const semantic = useSemanticColors();
+  const [imageFailed, setImageFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+    setLogoFailed(false);
+  }, [meta.image, url]);
+
+  const cardBg = semantic.isDark ? '#1D202A' : p.surface;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        meta.title
+          ? `Xem trước liên kết ${meta.title}`
+          : `Xem trước liên kết ${meta.domain}`
+      }
+      onPress={onToggleTime ?? (() => openExternalUrl(url))}
+      style={({ pressed }) => [
+        styles.linkCard,
+        { backgroundColor: cardBg },
+        !semantic.isDark && {
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: p.border,
+        },
+        pressed && styles.bubblePressed,
+      ]}
+    >
+      {meta.image && !imageFailed ? (
+        <Image
+          source={{ uri: meta.image, headers: LINK_IMAGE_HEADERS }}
+          style={[styles.linkImage, { backgroundColor: p.soft }]}
+          resizeMode="cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : null}
+      <View style={styles.linkBody}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={
+            meta.title
+              ? `Mở liên kết ${meta.title}`
+              : `Mở liên kết ${meta.domain}`
+          }
+          hitSlop={8}
+          onPress={() => openExternalUrl(url)}
+          style={({ pressed }) => [
+            styles.linkDomainRow,
+            pressed && styles.bubblePressed,
+          ]}
+        >
+          {meta.logo && !logoFailed ? (
+            <Image
+              source={{ uri: meta.logo }}
+              style={styles.linkLogo}
+              resizeMode="cover"
+              onError={() => setLogoFailed(true)}
+            />
+          ) : (
+            <Globe size={12} color={p.muted} />
+          )}
+          <Text
+            numberOfLines={1}
+            style={[styles.linkDomain, { color: p.muted }]}
+          >
+            {meta.domain}
+          </Text>
+          <ArrowUpRight size={14} color={p.muted} />
+        </Pressable>
+        {meta.title ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Mở liên kết ${meta.title}`}
+            onPress={() => openExternalUrl(url)}
+          >
+            <Text
+              numberOfLines={2}
+              style={[styles.linkTitle, { color: p.ink }]}
+            >
+              {meta.title}
+            </Text>
+          </Pressable>
+        ) : null}
+        {meta.description ? (
+          <Text
+            numberOfLines={2}
+            style={[styles.linkDescription, { color: p.muted }]}
+          >
+            {meta.description}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
 
 export const MessageBubble = React.memo(function MessageBubbleImpl({
   api,
@@ -126,6 +302,24 @@ export const MessageBubble = React.memo(function MessageBubbleImpl({
             .includes(kw.normalize('NFKC').toLowerCase()),
         )
       : undefined;
+
+  const firstUrl =
+    message.kind === 'text' &&
+    typeof message.text === 'string' &&
+    !(matchedKeyword && !revealed)
+      ? extractUrls(message.text)[0]
+      : undefined;
+  const linkMeta = useLinkMetadata(firstUrl);
+
+  const textWithoutFirstUrl =
+    firstUrl && linkMeta && typeof message.text === 'string'
+      ? splitTextWithUrls(message.text)
+          .filter(seg => seg.url !== firstUrl)
+          .map(seg => seg.text)
+          .join('')
+          .replace(/\s{2,}/g, ' ')
+          .trim()
+      : '';
 
   const exactTimeText = new Date(message.createdAt).toLocaleTimeString('vi-VN', {
     hour: '2-digit',
@@ -399,16 +593,47 @@ export const MessageBubble = React.memo(function MessageBubbleImpl({
 
     return (
       <View style={styles.textWrap}>
-        <Text
-          style={[
-            styles.messageContent,
-            { color: isMe ? myTextColor : p.ink },
-          ]}
-        >
-          {message.kind === 'text'
-            ? message.text
-            : 'Nội dung này chưa được hỗ trợ trong phiên bản hiện tại.'}
-        </Text>
+        {firstUrl && linkMeta ? (
+          <LinkedText
+            text={textWithoutFirstUrl}
+            color={isMe ? myTextColor : p.ink}
+          />
+        ) : firstUrl ? (
+          <>
+            <LinkedText
+              text={typeof message.text === 'string' ? message.text : ''}
+              color={isMe ? myTextColor : p.ink}
+            />
+            <View style={styles.linkLoadingRow}>
+              <ActivityIndicator
+                size="small"
+                color={isMe ? myTextColor : p.muted}
+              />
+              <Text
+                style={[
+                  styles.linkLoadingText,
+                  {
+                    color: isMe ? myTextColor : p.muted,
+                    opacity: isMe ? 0.8 : 1,
+                  },
+                ]}
+              >
+                Đang tải xem trước…
+              </Text>
+            </View>
+          </>
+        ) : (
+          <Text
+            style={[
+              styles.messageContent,
+              { color: isMe ? myTextColor : p.ink },
+            ]}
+          >
+            {message.kind === 'text'
+              ? message.text
+              : 'Nội dung này chưa được hỗ trợ trong phiên bản hiện tại.'}
+          </Text>
+        )}
         {matchedKeyword && revealed && (
           <Pressable onPress={() => setRevealed(false)}>
             <Text style={[styles.hideAgainText, { color: p.muted }]}>
@@ -526,7 +751,17 @@ export const MessageBubble = React.memo(function MessageBubbleImpl({
           </View>
         )}
         <View style={isMe ? styles.myColumn : styles.themColumn}>
-          {bubbleNode}
+          {!(firstUrl && linkMeta && textWithoutFirstUrl.length === 0) &&
+            bubbleNode}
+          {firstUrl && linkMeta && (
+            <LinkPreviewCard
+              url={firstUrl}
+              meta={linkMeta}
+              onToggleTime={
+                onToggleTime ? () => onToggleTime(message.id) : undefined
+              }
+            />
+          )}
         </View>
       </View>
       {isMe && showStatus && (
@@ -581,8 +816,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   peerAvatarInitial: { fontFamily: fonts.strong, fontSize: 13.5 },
-  myColumn: { maxWidth: '82%', alignItems: 'flex-end' },
-  themColumn: { maxWidth: '82%', alignItems: 'flex-start' },
+  myColumn: { maxWidth: '82%', alignItems: 'flex-end', gap: 4 },
+  themColumn: { maxWidth: '82%', alignItems: 'flex-start', gap: 4 },
   messageBubble: {
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -737,4 +972,58 @@ const styles = StyleSheet.create({
   },
   revealBtnText: { fontFamily: fonts.strong, fontSize: 12 },
   hideAgainText: { fontFamily: fonts.body, fontSize: 11 },
+  linkText: {
+    textDecorationLine: 'underline',
+    fontFamily: fonts.strong,
+  },
+  linkLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  linkLoadingText: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+  },
+  linkCard: {
+    width: 256,
+    maxWidth: '100%',
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  linkImage: {
+    width: '100%',
+    height: 144,
+  },
+  linkBody: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  linkDomainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  linkLogo: {
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+  },
+  linkDomain: {
+    fontFamily: fonts.body,
+    fontSize: 11.5,
+    flex: 1,
+  },
+  linkTitle: {
+    fontFamily: fonts.strong,
+    fontSize: 14.5,
+    lineHeight: 20,
+  },
+  linkDescription: {
+    fontFamily: fonts.body,
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
 });
