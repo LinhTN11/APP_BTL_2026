@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text } from 'react-native';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { io } from 'socket.io-client';
 import App from '../App';
@@ -151,7 +151,13 @@ test('Profile save triggers workspace refresh and changing session resets the au
   expect(io).toHaveBeenCalledWith(saved.baseUrl, expect.objectContaining({ auth: { token: saved.session.token } }));
   const alert = jest.spyOn(Alert, 'alert');
   act(() => tree.root.findByType(MyProfile).props.onLogout());
-  await act(async () => { alert.mock.calls[0][2]![1].onPress!(); });
+  expect(alert).not.toHaveBeenCalled();
+  const confirmLogout = tree.root.find(
+    node =>
+      node.props?.accessibilityLabel === 'Xác nhận' &&
+      typeof node.props?.onPress === 'function',
+  );
+  await act(async () => { confirmLogout.props.onPress(); });
   const next: SavedSession = { ...saved, session: { ...saved.session, token: 'second-session', user: { id: 'C', displayName: 'Other account' } } };
   await act(async () => { await tree.root.findByType(Login).props.onLogin(next); });
   expect(tree.root.findAllByType(MyProfile)).toHaveLength(0);
@@ -219,7 +225,18 @@ test('changing appearance preserves the authenticated API and unsaved profile ed
     expect(pressByLabel('Lưu hồ sơ').props.disabled).toBe(false);
     const alert = jest.spyOn(Alert, 'alert');
     select('matches');
-    expect(alert).toHaveBeenCalledWith('Bỏ thay đổi hồ sơ?', expect.any(String), expect.any(Array));
+    expect(alert).not.toHaveBeenCalled();
+    const alertCopy = tree.root
+      .findAllByType(Text)
+      .map(node =>
+        Array.isArray(node.props.children)
+          ? node.props.children.join('')
+          : String(node.props.children),
+      )
+      .join(' ');
+    expect(alertCopy).toContain('Bỏ thay đổi hồ sơ?');
+    expect(alertCopy).toContain('Hủy');
+    expect(alertCopy).toContain('Xác nhận');
     expect(tree.root.findByType(MyProfile)).toBeDefined();
   } finally {
     jest.mocked(MyProfile).mockImplementation(() => <></>);
