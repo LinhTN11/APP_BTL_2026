@@ -186,6 +186,7 @@ export function registerFirestoreProfiles(
         };
         if (Object.keys(changes).length) tx.update(ref, changes);
       });
+      ctx.cache.invalidatePrefix("discovery:");
       return { data: await firestoreProfile(ctx, req.actor, true) };
     }
   );
@@ -252,6 +253,7 @@ export function registerFirestoreProfiles(
         tx.set(ref, p);
         return p;
       });
+      ctx.cache.invalidatePrefix(`discovery:${req.actor}:`);
       return { data };
     }
   );
@@ -292,6 +294,7 @@ export function registerFirestoreProfiles(
           updatedAt,
         });
       });
+      ctx.cache.invalidatePrefix("discovery:");
       return { data: { consent: true, updatedAt } };
     }
   );
@@ -300,6 +303,7 @@ export function registerFirestoreProfiles(
       await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
       tx.delete(ctx.ref("locations", req.actor));
     });
+    ctx.cache.invalidatePrefix("discovery:");
     return { data: { consent: false } };
   });
 }

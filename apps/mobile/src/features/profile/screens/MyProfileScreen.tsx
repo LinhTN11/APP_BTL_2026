@@ -368,6 +368,7 @@ export default function MyProfile({
         onRevokeLocation={editor.revokeLocation}
         onToggleBiometric={toggleBiometric}
         onLogout={onLogout}
+        onOpenSafety={onOpenSafety}
         onOpenAiPractice={onOpenAiPractice}
         onOpenFeatures={onOpenFeatures}
         onUnblocked={onUnblocked}

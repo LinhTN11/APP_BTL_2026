@@ -173,6 +173,9 @@ function resolveKlipyApiKey(): string {
   if (fromEnv) {
     return fromEnv;
   }
+  if (process.env.FIRESTORE_EMULATOR_HOST) {
+    return "";
+  }
   if (cachedKlipyApiKey !== null) {
     return cachedKlipyApiKey;
   }
@@ -197,6 +200,10 @@ function resolveKlipyApiKey(): string {
   }
   cachedKlipyApiKey = "";
   return "";
+}
+
+export function isKlipyConfigured(): boolean {
+  return Boolean(resolveKlipyApiKey());
 }
 
 const klipyItemCache = new Map<string, StickerCatalogItem>();

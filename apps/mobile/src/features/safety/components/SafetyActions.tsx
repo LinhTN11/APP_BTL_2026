@@ -282,9 +282,14 @@ export function SafetyActions({
             ]}
           >
             {task.busy ? (
-              <ActivityIndicator size="small" color={p.onPrimary} />
+              <ActivityIndicator size="small" color={p.muted} />
             ) : (
-              <Text style={[styles.submitText, { color: p.onPrimary }]}>
+              <Text
+                style={[
+                  styles.submitText,
+                  { color: !reason.trim() ? p.muted : p.onPrimary },
+                ]}
+              >
                 Gửi báo cáo
               </Text>
             )}

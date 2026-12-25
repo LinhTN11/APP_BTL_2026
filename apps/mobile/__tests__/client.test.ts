@@ -252,3 +252,24 @@ test('release endpoint validation rejects cleartext and accepts explicit HTTPS',
     Object.defineProperty(globalThis, '__DEV__', { value: previous, configurable: true });
   }
 });
+
+test('GET cache and invalidateCache work for /v1/me/curated-picks and /v1/me/sent-likes', async () => {
+  const api = new Api('http://localhost', 'session-token');
+  fetchMock.mockResolvedValue(response({ data: [{ id: '1' }] }));
+
+  await api.request('/v1/me/curated-picks?limit=10');
+  await api.request('/v1/me/curated-picks?limit=10');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+
+  api.invalidateCache('/v1/me/curated-picks');
+  await api.request('/v1/me/curated-picks?limit=10');
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+
+  await api.request('/v1/me/sent-likes?limit=50');
+  await api.request('/v1/me/sent-likes?limit=50');
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+
+  api.invalidateCache('/v1/me/sent-likes');
+  await api.request('/v1/me/sent-likes?limit=50');
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+});

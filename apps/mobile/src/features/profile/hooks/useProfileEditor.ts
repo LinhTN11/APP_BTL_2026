@@ -334,7 +334,9 @@ export function useProfileEditor({
                 {
                   text: 'Mở Cài đặt',
                   style: 'default',
-                  onPress: () => void openAppSettings(),
+                  onPress: () => {
+                    openAppSettings().catch(() => {});
+                  },
                 },
               ],
               cancelable: true,
@@ -350,7 +352,9 @@ export function useProfileEditor({
               {
                 text: 'Bật Vị trí',
                 style: 'default',
-                onPress: () => void openLocationSettings(),
+                onPress: () => {
+                  openLocationSettings().catch(() => {});
+                },
               },
             ],
             cancelable: true,

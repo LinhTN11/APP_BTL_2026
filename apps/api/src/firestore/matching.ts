@@ -243,7 +243,8 @@ export function registerFirestoreMatching(
 ) {
   app.get("/v1/discovery", async (req) => {
     const queryCacheKey = `discovery:${req.actor}:${req.url}`;
-    return ctx.cache.getOrLoad(queryCacheKey, 45_000, async () => {
+    const ttlMs = ctx.database.mode === "emulator" ? 0 : 15_000;
+    return ctx.cache.getOrLoad(queryCacheKey, ttlMs, async () => {
     const { limit, cursor } = pagination(req.query);
     const queryObj = (req.query ?? {}) as Record<string, unknown>;
     const topicId =
@@ -695,6 +696,7 @@ export function registerFirestoreMatching(
         return { swipeId: savedSwipe.id, match: savedMatch, created: !match && !!savedMatch };
       });
       ctx.cache.invalidatePrefix(`discovery:${actor}:`);
+      ctx.cache.invalidatePrefix(`discovery:${targetUserId}:`);
       if (result.created && result.match) {
         for (const memberId of result.match.memberIds) {
           ctx.cache.invalidatePrefix(`matches:${memberId}:`);
@@ -774,11 +776,14 @@ export function registerFirestoreMatching(
           (typeof body.reasonCode !== "string" || body.reasonCode.length > 80)))
     )
       fail(400, "VALIDATION_ERROR", "reasonCode không hợp lệ");
-    const ended = await ctx.db.runTransaction(async (tx) => {
+    const unmatchResult = await ctx.db.runTransaction(async (tx) => {
       const match = (await tx.get(ctx.ref("matches", req.params.id))).data();
       await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
       assertMatchMember(match, req.actor);
-      if (match.status !== "active") return false;
+      const memberIds: string[] = Array.isArray(match.memberIds)
+        ? match.memberIds
+        : [req.actor];
+      if (match.status !== "active") return { ended: false, memberIds };
       tx.update(ctx.ref("matches", req.params.id), {
         status: "ended",
         endedAt: ctx.date(),
@@ -791,11 +796,13 @@ export function registerFirestoreMatching(
           reasonCode: body.reasonCode,
           createdAt: ctx.date(),
         });
-      return true;
+      return { ended: true, memberIds };
     });
-    ctx.cache.invalidatePrefix(`matches:${req.actor}:`);
-    ctx.cache.invalidatePrefix(`media:${req.actor}:`);
-    if (ended) endFirestoreMatchRooms(ctx, req.params.id, "unmatched");
+    for (const memberId of unmatchResult.memberIds) {
+      ctx.cache.invalidatePrefix(`matches:${memberId}:`);
+      ctx.cache.invalidatePrefix(`media:${memberId}:`);
+    }
+    if (unmatchResult.ended) endFirestoreMatchRooms(ctx, req.params.id, "unmatched");
     return { data: { ended: true } };
   });
 }

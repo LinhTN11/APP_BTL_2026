@@ -483,6 +483,29 @@ test(
         404
       );
 
+      // Editing location coordinates & image persists to Firestore and resets proposal to proposer.
+      const edited = await f.call(
+        "PATCH",
+        `/v1/date-plans/${planId}`,
+        a.token,
+        {
+          locationName: "Cà phê Hồ Tây",
+          locationLat: 21.0583,
+          locationLng: 105.8231,
+          locationImageUrl: "https://example.com/ho-tay.jpg",
+        }
+      );
+      assert.equal(edited.statusCode, 200);
+      const reloadedPlan = (
+        await f.call("GET", `/v1/date-plans/${planId}`, a.token)
+      ).json().data;
+      assert.equal(reloadedPlan.locationLat, 21.0583);
+      assert.equal(reloadedPlan.locationLng, 105.8231);
+      assert.equal(
+        reloadedPlan.locationImageUrl,
+        "https://example.com/ho-tay.jpg"
+      );
+
       // Proposer A cannot accept own proposal.
       assert.equal(
         (

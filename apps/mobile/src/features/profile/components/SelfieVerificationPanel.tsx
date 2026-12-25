@@ -106,7 +106,11 @@ export function SelfieVerificationPanel({
 
         {verification && !isPending && (
           <Text style={[styles.statusNote, { color: p.ink }]}>
-            Chưa gửi ảnh selfie.
+            {(verification.status as string) === 'verified'
+              ? 'Ảnh selfie đã được xác minh.'
+              : (verification.status as string) === 'rejected'
+                ? 'Ảnh selfie chưa đạt yêu cầu. Vui lòng thử lại.'
+                : 'Chưa gửi ảnh selfie.'}
           </Text>
         )}
 

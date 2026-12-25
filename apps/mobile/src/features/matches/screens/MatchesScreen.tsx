@@ -60,21 +60,29 @@ export default function Matches({
     [active],
   );
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const foldText = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
+      .toLowerCase();
+
+  const normalizedQuery = foldText(query.trim());
   const filteredActive = useMemo(() => {
     if (!normalizedQuery) {
       return active;
     }
     return active.filter(match => {
-      const nameHit = match.otherUser.displayName
-        .toLowerCase()
-        .includes(normalizedQuery);
+      const nameHit = foldText(match.otherUser.displayName).includes(
+        normalizedQuery,
+      );
       const localThread = messagesByMatch?.[match.id] ?? [];
       const latestText =
         localThread[localThread.length - 1]?.text ??
         match.lastMessage?.text ??
         '';
-      return nameHit || latestText.toLowerCase().includes(normalizedQuery);
+      return nameHit || foldText(latestText).includes(normalizedQuery);
     });
   }, [active, messagesByMatch, normalizedQuery]);
 
@@ -87,11 +95,9 @@ export default function Matches({
       return practiceSessions;
     }
     return practiceSessions.filter(session => {
-      const nameHit = session.personaName
-        .toLowerCase()
-        .includes(normalizedQuery);
+      const nameHit = foldText(session.personaName).includes(normalizedQuery);
       const lastText = session.messages.at(-1)?.text ?? '';
-      return nameHit || lastText.toLowerCase().includes(normalizedQuery);
+      return nameHit || foldText(lastText).includes(normalizedQuery);
     });
   }, [normalizedQuery, practiceSessions]);
 

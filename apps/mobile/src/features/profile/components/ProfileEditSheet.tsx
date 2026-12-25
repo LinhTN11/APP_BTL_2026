@@ -274,8 +274,9 @@ export function ProfileEditSheet({
   onRevokeLocation,
   onToggleBiometric,
   onLogout,
+  onOpenSafety,
   onOpenAiPractice,
-  onOpenFeatures,
+  onOpenFeatures: _onOpenFeatures,
   onUnblocked,
 }: {
   activeSheet: ProfileSheetKey | null;
@@ -299,6 +300,7 @@ export function ProfileEditSheet({
   onRevokeLocation: () => Promise<void>;
   onToggleBiometric: (next: 'on' | 'off') => void;
   onLogout?: () => void;
+  onOpenSafety?: () => void;
   onOpenAiPractice?: () => void;
   onOpenFeatures?: () => void;
   onUnblocked?: () => void;
@@ -663,6 +665,26 @@ export function ProfileEditSheet({
                 </View>
                 <Text style={[styles.menuText, { color: p.ink }]}>
                   Phòng luyện tập AI
+                </Text>
+                <CaretRight size={16} weight="bold" color={mutedFg} />
+              </Pressable>
+            )}
+
+            {onOpenSafety && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Trung tâm an toàn"
+                onPress={() => {
+                  onClose();
+                  onOpenSafety();
+                }}
+                style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+              >
+                <View style={[styles.menuIconWrap, { backgroundColor: inputBg }]}>
+                  <SealCheck size={18} weight="fill" color={p.primary} />
+                </View>
+                <Text style={[styles.menuText, { color: p.ink }]}>
+                  Trung tâm an toàn
                 </Text>
                 <CaretRight size={16} weight="bold" color={mutedFg} />
               </Pressable>

@@ -237,7 +237,7 @@ export default function PremiumScreen({
         return;
       }
       if (force && typeof api.invalidateCache === 'function') {
-        api.invalidateCache('/v1/curated-picks');
+        api.invalidateCache('/v1/me/curated-picks');
       }
       setPicksLocked(null);
       try {
@@ -275,7 +275,7 @@ export default function PremiumScreen({
         return;
       }
       if (force && typeof api.invalidateCache === 'function') {
-        api.invalidateCache('/v1/swipes/sent');
+        api.invalidateCache('/v1/me/sent-likes');
       }
       setSentLocked(null);
       try {
@@ -557,7 +557,7 @@ export default function PremiumScreen({
                       onPress={() =>
                         task.run(async () => {
                           await resetDemoWallet(api);
-                          await loadBase();
+                          await loadBase(true);
                           task.setNotice(
                             'Đã đặt lại số dư ví trên app về 500.000đ.',
                           );

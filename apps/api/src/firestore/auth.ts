@@ -83,19 +83,22 @@ export async function authenticate(
     (!ctx.config.demoMode && session.mode === "demo")
   )
     return fail(401, "SESSION_EXPIRED", "Phiên đăng nhập không còn hiệu lực");
-  ctx.cache.set(
-    cacheKey,
-    {
-      userId: session.userId as string,
-      sessionKey,
-      expiresAt: session.expiresAt as number,
-      accountStatus: String(user?.accountStatus ?? ""),
-      demoAccount: Boolean(user?.demoAccount),
-      userMode: user?.mode as string | undefined,
-      sessionMode: session.mode as string | undefined,
-    },
-    60_000,
-  );
+  const authCacheTtlMs = ctx.database.mode === "emulator" ? 0 : 10_000;
+  if (authCacheTtlMs > 0) {
+    ctx.cache.set(
+      cacheKey,
+      {
+        userId: session.userId as string,
+        sessionKey,
+        expiresAt: session.expiresAt as number,
+        accountStatus: String(user?.accountStatus ?? ""),
+        demoAccount: Boolean(user?.demoAccount),
+        userMode: user?.mode as string | undefined,
+        sessionMode: session.mode as string | undefined,
+      },
+      authCacheTtlMs,
+    );
+  }
   return {
     userId: session.userId as string,
     sessionKey,

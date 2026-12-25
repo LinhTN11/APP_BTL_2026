@@ -2,8 +2,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { createReadStream } from "node:fs";
 import { writeFile, unlink, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { FieldValue } from "firebase-admin/firestore";
 import { FirestoreContext, fail, uid } from "./context.js";
-import { isCloudinaryConfigured, uploadToCloudinary } from "../providers/cloudinary.js";
+import {
+  deleteFromCloudinary,
+  isCloudinaryConfigured,
+  uploadToCloudinary,
+} from "../providers/cloudinary.js";
 import { object, uuid } from "../schemas.js";
 import {
   pairDocumentId,
@@ -99,11 +104,15 @@ export function registerFirestoreMedia(
         });
         return ids.length;
       });
+      ctx.cache.invalidatePrefix("discovery:");
       return {
         data: { id, kind: "image", url: `/v1/media/${id}/content`, position },
       };
     } catch (error) {
       await unlink(path).catch(() => {});
+      if (cloudinary?.publicId) {
+        await deleteFromCloudinary(cloudinary.publicId).catch(() => {});
+      }
       throw error;
     }
   });
@@ -214,8 +223,17 @@ export function registerFirestoreMedia(
     const newPath = mediaPath(ctx, newStorageKey);
     const updatedAt = ctx.date();
     await writeFile(newPath, bytes, { flag: "wx" });
+    let cloudinary: { secureUrl: string; publicId: string } | null = null;
+    if (isCloudinaryConfigured()) {
+      cloudinary = await uploadToCloudinary(
+        bytes,
+        type,
+        "gap-dating/profiles"
+      ).catch(() => null);
+    }
     let result: {
       oldStorageKey: string;
+      oldCloudinaryPublicId: string | null;
       position: number;
       caption: string | null;
     };
@@ -243,12 +261,24 @@ export function registerFirestoreMedia(
                 },
               }
             : {};
-        tx.update(ref, { storageKey: newStorageKey, mime: type, updatedAt });
+        tx.update(ref, {
+          storageKey: newStorageKey,
+          mime: type,
+          updatedAt,
+          externalUrl: cloudinary ? cloudinary.secureUrl : FieldValue.delete(),
+          cloudinaryPublicId: cloudinary
+            ? cloudinary.publicId
+            : FieldValue.delete(),
+        });
         if (Object.keys(verificationPatch).length > 0) {
           tx.update(pRef, verificationPatch);
         }
         return {
           oldStorageKey: data.storageKey as string,
+          oldCloudinaryPublicId:
+            typeof data.cloudinaryPublicId === "string"
+              ? data.cloudinaryPublicId
+              : null,
           position: data.position as number,
           caption:
             typeof data.caption === "string" && data.caption.trim()
@@ -258,10 +288,18 @@ export function registerFirestoreMedia(
       });
     } catch (error) {
       await unlink(newPath).catch(() => {});
+      if (cloudinary?.publicId) {
+        await deleteFromCloudinary(cloudinary.publicId).catch(() => {});
+      }
       throw error;
     }
+    ctx.cache.invalidatePrefix("media:");
+    ctx.cache.invalidatePrefix("discovery:");
     if (result.oldStorageKey && !result.oldStorageKey.startsWith("seed-")) {
       await unlink(mediaPath(ctx, result.oldStorageKey)).catch(() => {});
+    }
+    if (result.oldCloudinaryPublicId) {
+      await deleteFromCloudinary(result.oldCloudinaryPublicId).catch(() => {});
     }
     return {
       data: {
@@ -274,11 +312,12 @@ export function registerFirestoreMedia(
     };
   });
   app.delete<{ Params: { id: string } }>("/v1/me/media/:id", async (req) => {
-    const storageKey = await ctx.db.runTransaction(async (tx) => {
+    const deleted = await ctx.db.runTransaction(async (tx) => {
       const ref = ctx.ref("media", req.params.id),
         pRef = ctx.ref("profiles", req.actor),
-        [m, p] = await tx.getAll(ref, pRef),
-        data = m.data();
+        [m, p] = await tx.getAll(ref, pRef);
+      await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
+      const data = m.data();
       if (!data || data.userId !== req.actor || data.scope !== "profile")
         return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
       const ids: string[] = (p.data()?.mediaIds ?? []).filter(
@@ -287,7 +326,6 @@ export function registerFirestoreMedia(
       const rest = ids.length
         ? await tx.getAll(...ids.map((id) => ctx.ref("media", id)))
         : [];
-      await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
       const pData = p.data();
       const verificationPatch =
         pData?.verification &&
@@ -307,9 +345,22 @@ export function registerFirestoreMedia(
       rest.forEach((d, i) => {
         if (d.exists) tx.update(d.ref, { position: i });
       });
-      return data.storageKey as string;
+      return {
+        storageKey: data.storageKey as string,
+        cloudinaryPublicId:
+          typeof data.cloudinaryPublicId === "string"
+            ? data.cloudinaryPublicId
+            : null,
+      };
     });
-    await unlink(mediaPath(ctx, storageKey)).catch(() => {});
+    ctx.cache.invalidatePrefix("media:");
+    ctx.cache.invalidatePrefix("discovery:");
+    if (deleted.storageKey && !deleted.storageKey.startsWith("seed-")) {
+      await unlink(mediaPath(ctx, deleted.storageKey)).catch(() => {});
+    }
+    if (deleted.cloudinaryPublicId) {
+      await deleteFromCloudinary(deleted.cloudinaryPublicId).catch(() => {});
+    }
     return { data: { deleted: true } };
   });
   app.get<{ Params: { id: string } }>(

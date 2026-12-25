@@ -21,6 +21,7 @@ import { registerFirestoreAi } from "./ai.js";
 import { registerFirestorePersonalization } from "./personalization.js";
 import { registerFirestoreVenues } from "./venues.js";
 import { isCloudinaryConfigured } from "../providers/cloudinary.js";
+import { isKlipyConfigured } from "../providers/stickers.js";
 import { registerApiDocs } from "../api-docs.js";
 
 declare module "fastify" {
@@ -36,6 +37,7 @@ declare module "fastify" {
 export async function createFirestoreApp(options: FirestoreOptions = {}) {
   const ctx = await createFirestoreContext(options);
   const app = Fastify({
+    trustProxy: true,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
     bodyLimit: 11 * 1024 * 1024,
     requestIdHeader: false,
@@ -185,8 +187,10 @@ export async function createFirestoreApp(options: FirestoreOptions = {}) {
       {
         name: "gif-sticker",
         mode: "real",
-        provider: "google-noto-emoji",
-        reason: "Google Noto Animated Emoji public API (free)",
+        provider: isKlipyConfigured() ? "klipy" : "google-noto-emoji",
+        reason: isKlipyConfigured()
+          ? "KLIPY GIF/Sticker API (fallback Google Noto Animated Emoji)"
+          : "Google Noto Animated Emoji public API (free)",
       },
       {
         name: "chat-images",

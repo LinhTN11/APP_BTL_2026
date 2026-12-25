@@ -12,7 +12,6 @@ import {
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   CalendarPlus,
-  CaretRight,
   CheckCircle,
   MagnifyingGlass,
   MapPin,

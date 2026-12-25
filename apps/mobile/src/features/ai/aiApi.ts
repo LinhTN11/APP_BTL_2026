@@ -66,7 +66,7 @@ export async function sendPracticeMessage(
   text: string,
 ): Promise<AiPracticeTurnResult> {
   const response = await api.request<AiPracticeTurnResult>(
-    `/v1/ai/practice/sessions/${sessionId}/messages`,
+    `/v1/ai/practice/sessions/${encodeURIComponent(sessionId)}/messages`,
     'POST',
     { text },
   );
@@ -78,7 +78,7 @@ export async function deletePracticeSession(
   sessionId: string,
 ): Promise<void> {
   await api.request<{ deleted: boolean }>(
-    `/v1/ai/practice/sessions/${sessionId}`,
+    `/v1/ai/practice/sessions/${encodeURIComponent(sessionId)}`,
     'DELETE',
   );
 }

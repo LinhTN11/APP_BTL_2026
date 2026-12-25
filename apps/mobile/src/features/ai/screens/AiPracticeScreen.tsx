@@ -83,6 +83,8 @@ export default function AiPracticeScreen({
   const [sessions, setSessions] = useState<AiPracticeSession[]>(
     initialSession ? [initialSession] : [],
   );
+  const sessionsRef = useRef<AiPracticeSession[]>(sessions);
+  sessionsRef.current = sessions;
   const [activeSession, setActiveSession] = useState<AiPracticeSession | null>(
     initialSession,
   );
@@ -115,7 +117,14 @@ export default function AiPracticeScreen({
   const mutedFg = isDark ? '#8E94A3' : p.muted;
 
   const syncSessions = useCallback(
-    (next: AiPracticeSession[]) => {
+    (
+      updater:
+        | AiPracticeSession[]
+        | ((prev: AiPracticeSession[]) => AiPracticeSession[]),
+    ) => {
+      const next =
+        typeof updater === 'function' ? updater(sessionsRef.current) : updater;
+      sessionsRef.current = next;
       setSessions(next);
       onSessionChange?.(next);
     },
@@ -162,8 +171,7 @@ export default function AiPracticeScreen({
     }
     void task.run(async () => {
       const created = await createPracticeSession(api, personaId);
-      const next = [created, ...sessions.filter(s => s.id !== created.id)];
-      syncSessions(next);
+      syncSessions(prev => [created, ...prev.filter(s => s.id !== created.id)]);
       setActiveSession(created);
     });
   };
@@ -211,16 +219,17 @@ export default function AiPracticeScreen({
               updatedAt: appended.at(-1)?.createdAt ?? prev.updatedAt,
             };
           });
-          const next = sessions.map(s =>
-            s.id === turn.sessionId
-              ? {
-                  ...s,
-                  messages: [...s.messages, ...appended],
-                  updatedAt: appended.at(-1)?.createdAt ?? s.updatedAt,
-                }
-              : s,
+          syncSessions(prev =>
+            prev.map(s =>
+              s.id === turn.sessionId
+                ? {
+                    ...s,
+                    messages: [...s.messages, ...appended],
+                    updatedAt: appended.at(-1)?.createdAt ?? s.updatedAt,
+                  }
+                : s,
+            ),
           );
-          syncSessions(next);
         } catch (error) {
           setActiveSession(prev =>
             prev && prev.id === targetSessionId
@@ -246,8 +255,7 @@ export default function AiPracticeScreen({
       () => {
         void task.run(async () => {
           await deletePracticeSession(api, sessionId);
-          const next = sessions.filter(s => s.id !== sessionId);
-          syncSessions(next);
+          syncSessions(prev => prev.filter(s => s.id !== sessionId));
           if (initialSession?.id === sessionId) {
             onBack?.();
           } else {

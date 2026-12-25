@@ -79,3 +79,34 @@ export async function uploadToCloudinary(
     publicId: json.public_id,
   };
 }
+
+export async function deleteFromCloudinary(publicId: string): Promise<boolean> {
+  const cfg = resolveCloudinaryConfig();
+  const cleanId = publicId.trim();
+  if (!cfg || !cleanId) {
+    return false;
+  }
+  const timestamp = Math.floor(Date.now() / 1000);
+  const toSign = `public_id=${cleanId}&timestamp=${timestamp}${cfg.apiSecret}`;
+  const signature = createHash("sha1").update(toSign).digest("hex");
+
+  const form = new FormData();
+  form.append("public_id", cleanId);
+  form.append("api_key", cfg.apiKey);
+  form.append("timestamp", String(timestamp));
+  form.append("signature", signature);
+
+  try {
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/destroy`,
+      {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

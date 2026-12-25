@@ -131,7 +131,7 @@ export function DatesScreen({
   const [matches, setMatches] = useState<Match[]>(
     () => initialCache?.matches ?? [],
   );
-  const [calendarStatus, setCalendarStatus] = useState<CalendarStatus | null>(
+  const [_calendarStatus, setCalendarStatus] = useState<CalendarStatus | null>(
     () => initialCache?.calendarStatus ?? null,
   );
   const [section, setSection] = useState<DateSectionTab>('all');

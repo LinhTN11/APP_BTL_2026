@@ -740,6 +740,7 @@ export function registerFirestoreEntitlements(
         tx.set(ref, next);
         return next;
       });
+      ctx.cache.invalidatePrefix("discovery:");
       return {
         data: {
           active: true,

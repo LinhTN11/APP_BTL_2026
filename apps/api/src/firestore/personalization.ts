@@ -188,7 +188,7 @@ export function registerFirestorePersonalization(
   // F14: MBTI Quiz (S26-S27)
   app.get("/v1/personality/quiz", async () => ({
     data: {
-      version: "mbti-v1",
+      version: "mbti-v2",
       disclaimer:
         "Trắc nghiệm tính cách chỉ mang tính tham khảo giao tiếp, không phải chẩn đoán tâm lý.",
       questions: MBTI_QUESTIONS,
@@ -350,7 +350,7 @@ export function registerFirestorePersonalization(
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=10&country=VN`;
     let upstream: Response;
     try {
-      upstream = await fetch(url);
+      upstream = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     } catch {
       fail(502, "PROVIDER_ERROR", "Không kết nối được iTunes Search API");
     }
@@ -402,6 +402,7 @@ export function registerFirestorePersonalization(
           Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
         },
         body: "grant_type=client_credentials",
+        signal: AbortSignal.timeout(10_000),
       });
       if (!tokenRes.ok) {
         fail(502, "PROVIDER_ERROR", "Không lấy được token từ Spotify API");
@@ -411,6 +412,7 @@ export function registerFirestorePersonalization(
         `https://api.spotify.com/v1/search?type=artist&limit=6&q=${encodeURIComponent(q)}`,
         {
           headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+          signal: AbortSignal.timeout(10_000),
         }
       );
       if (!searchRes.ok) {

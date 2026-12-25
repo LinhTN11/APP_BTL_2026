@@ -18,6 +18,14 @@ env.METADATA_SERVER_DETECTION = "none";
 // This lane never needs or forwards a cloud administrative credential.
 delete env.GOOGLE_APPLICATION_CREDENTIALS;
 delete env.GOOGLE_CLOUD_PROJECT;
+if (!demo) {
+  delete env.KLIPY_API_KEY;
+  delete env.CLOUDINARY_URL;
+  delete env.CLOUDINARY_CLOUD_NAME;
+  delete env.CLOUDINARY_API_KEY;
+  delete env.CLOUDINARY_API_SECRET;
+  delete env.OPENROUTER_API_KEY;
+}
 if (env.JAVA_HOME)
   env.PATH =
     join(env.JAVA_HOME, "bin") +

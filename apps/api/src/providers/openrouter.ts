@@ -32,7 +32,7 @@ export interface OpenRouterConfig {
   timeoutMs?: number;
 }
 
-const RETRYABLE_STATUSES = new Set([401, 404, 429, 502, 503]);
+const RETRYABLE_STATUSES = new Set([404, 429, 502, 503]);
 const EXTRA_FREE_FALLBACKS = [
   "meta-llama/llama-3.2-3b-instruct:free",
   "google/gemma-3-4b-it:free",

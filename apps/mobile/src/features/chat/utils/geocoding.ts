@@ -68,11 +68,13 @@ export async function reverseGeocode(
     return hit.value;
   }
   const value = await fetchNominatim(latitude, longitude);
-  cache.set(key, { value, expiresAt: Date.now() + TTL_MS });
-  while (cache.size > MAX_CACHE) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) {
-      cache.delete(oldest);
+  if (value !== null) {
+    cache.set(key, { value, expiresAt: Date.now() + TTL_MS });
+    while (cache.size > MAX_CACHE) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) {
+        cache.delete(oldest);
+      }
     }
   }
   return value;

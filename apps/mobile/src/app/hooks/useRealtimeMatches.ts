@@ -190,6 +190,7 @@ export function useRealtimeMatches({
     });
     socketRef.current = socket;
     const subscribed = subscribedMatchIds.current;
+    const typingTimers = typingTimersRef.current;
     let syncRunning = false;
     let syncAgain = false;
     let disposed = false;
@@ -266,6 +267,9 @@ export function useRealtimeMatches({
       );
       onMessages(message.matchId, [message]);
     });
+    socket.on('message:updated', (message: Message) => {
+      onMessages(message.matchId, [message]);
+    });
     socket.on(
       'match:typing',
       (event: { matchId: string; userId: string; typing: boolean }) => {
@@ -339,10 +343,10 @@ export function useRealtimeMatches({
       disposed = true;
       subscribed.clear();
       clearTimeout(matchRefresh);
-      for (const timer of typingTimersRef.current.values()) {
+      for (const timer of typingTimers.values()) {
         clearTimeout(timer);
       }
-      typingTimersRef.current.clear();
+      typingTimers.clear();
       appState.remove();
       socket.removeAllListeners();
       socket.disconnect();

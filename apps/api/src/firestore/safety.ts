@@ -149,6 +149,7 @@ export function registerFirestoreSafety(
       ctx.cache.invalidatePrefix(`media:${actor}:`);
       ctx.cache.invalidatePrefix(`media:${targetUserId}:`);
       ctx.cache.invalidatePrefix(`discovery:${actor}:`);
+      ctx.cache.invalidatePrefix(`discovery:${targetUserId}:`);
       ctx.cache.invalidatePrefix(`matches:${actor}`);
       ctx.cache.invalidatePrefix(`matches:${targetUserId}`);
       if (ended) endFirestoreMatchRooms(ctx, matchId, "blocked");
@@ -158,35 +159,17 @@ export function registerFirestoreSafety(
   app.delete<{ Params: { userId: string } }>(
     "/v1/blocks/:userId",
     async (req) => {
-      const matchId = pairDocumentId(req.actor, req.params.userId);
-      const restored = await ctx.db.runTransaction(async (tx) => {
-        const [reverseBlock, match] = await tx.getAll(
-          ctx.ref("blocks", `${req.params.userId}_${req.actor}`),
-          ctx.ref("matches", matchId)
-        );
+      await ctx.db.runTransaction(async (tx) => {
         await requireTransactionSession(ctx, tx, req.actor, req.sessionId);
         tx.delete(ctx.ref("blocks", `${req.actor}_${req.params.userId}`));
-        const matchData = match.data();
-        if (
-          !reverseBlock.exists &&
-          matchData?.status === "ended" &&
-          matchData?.endedReason === "blocked"
-        ) {
-          tx.update(ctx.ref("matches", matchId), {
-            status: "active",
-            endedAt: null,
-            endedReason: null,
-          });
-          return true;
-        }
-        return false;
       });
       ctx.cache.invalidatePrefix(`media:${req.actor}:`);
       ctx.cache.invalidatePrefix(`media:${req.params.userId}:`);
       ctx.cache.invalidatePrefix(`discovery:${req.actor}:`);
+      ctx.cache.invalidatePrefix(`discovery:${req.params.userId}:`);
       ctx.cache.invalidatePrefix(`matches:${req.actor}`);
       ctx.cache.invalidatePrefix(`matches:${req.params.userId}`);
-      return { data: { blocked: false, matchRestored: restored } };
+      return { data: { blocked: false } };
     }
   );
   app.get("/v1/blocks", async (req) => {
@@ -256,6 +239,15 @@ export function registerFirestoreSafety(
       const media = mediaSnap.data();
       if (!media || media.userId !== req.params.userId) {
         return fail(404, "NOT_FOUND", "Không tìm thấy ảnh");
+      }
+      const externalUrl =
+        typeof media.externalUrl === "string" &&
+        media.externalUrl.startsWith("https://res.cloudinary.com/")
+          ? media.externalUrl
+          : null;
+      if (externalUrl) {
+        reply.header("Cache-Control", "private, no-store");
+        return reply.redirect(externalUrl);
       }
       const path = mediaPath(ctx, media.storageKey);
       try {
@@ -410,7 +402,12 @@ export function registerFirestoreSafety(
                 },
               ],
             });
-            const parsed = JSON.parse(completion.content);
+            const rawContent = completion.content
+              .trim()
+              .replace(/^```(?:json)?\s*/i, "")
+              .replace(/\s*```$/, "");
+            const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+            const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawContent);
             mode = ctx.aiProvider.mode === "demo" ? "demo" : "ai";
             if (parsed && typeof parsed.flagged === "boolean") {
               flagged = flagged || parsed.flagged;

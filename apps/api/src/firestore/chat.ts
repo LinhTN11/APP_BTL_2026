@@ -3,6 +3,11 @@ import { writeFile, unlink } from "node:fs/promises";
 import { FirestoreContext, ApiError, fail, hash, uid } from "./context.js";
 import { authenticate } from "./auth.js";
 import { mediaPath, readValidatedImage } from "./media.js";
+import {
+  deleteFromCloudinary,
+  isCloudinaryConfigured,
+  uploadToCloudinary,
+} from "../providers/cloudinary.js";
 import { findStickerItem, getStickerCatalog } from "../providers/stickers.js";
 import { messageBody, object, uuid } from "../schemas.js";
 import {
@@ -180,6 +185,14 @@ export function registerFirestoreChat(
         storageKey = `chat-${id}.bin`,
         path = mediaPath(ctx, storageKey);
       await writeFile(path, bytes, { flag: "wx" });
+      let cloudinary: { secureUrl: string; publicId: string } | null = null;
+      if (isCloudinaryConfigured()) {
+        cloudinary = await uploadToCloudinary(
+          bytes,
+          type,
+          "gap-dating/chat"
+        ).catch(() => null);
+      }
       try {
         await ctx.db.runTransaction(async (tx) => {
           await requireActiveFirestoreMatch(ctx, req.actor, req.params.id, tx);
@@ -193,6 +206,12 @@ export function registerFirestoreChat(
             scope: "chat",
             moderationStatus: "unreviewed",
             sensitive: false,
+            ...(cloudinary
+              ? {
+                  externalUrl: cloudinary.secureUrl,
+                  cloudinaryPublicId: cloudinary.publicId,
+                }
+              : {}),
             createdAt: ctx.date(),
           });
         });
@@ -201,6 +220,9 @@ export function registerFirestoreChat(
         };
       } catch (error) {
         await unlink(path).catch(() => {});
+        if (cloudinary?.publicId) {
+          await deleteFromCloudinary(cloudinary.publicId).catch(() => {});
+        }
         throw error;
       }
     }
@@ -373,7 +395,7 @@ export function registerFirestoreChat(
           readAt: ctx.date(),
         });
       });
-      ctx.cache.invalidatePrefix("matches:");
+      ctx.cache.invalidatePrefix(`matches:${req.actor}:`);
       return { data: { read: true } };
     }
   );
@@ -409,6 +431,7 @@ export function registerFirestoreChat(
         }
         return { ...msg, payload: nextPayload };
       });
+      ctx.cache.invalidatePrefix("media:");
       const dto = messageDto(updated);
       ctx.io?.to(`match:${req.params.id}`).emit("message:updated", dto);
       return { data: dto };

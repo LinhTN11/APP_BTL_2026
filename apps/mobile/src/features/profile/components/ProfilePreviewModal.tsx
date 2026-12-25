@@ -249,11 +249,6 @@ export function ProfilePreviewModal({
       icon: <House size={18} weight="fill" color={mutedFg} />,
       text: profile.advanced.hometown.trim(),
     });
-  } else {
-    coreRows.push({
-      icon: <House size={18} weight="fill" color={mutedFg} />,
-      text: 'cách xa dưới 1 km',
-    });
   }
   coreRows.push({
     icon: <User size={18} weight="fill" color={mutedFg} />,

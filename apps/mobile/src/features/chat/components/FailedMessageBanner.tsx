@@ -4,6 +4,24 @@ import { fonts } from '../../../shared/theme/typography';
 import { Button, Label, Palette, Panel, useSemanticColors } from '../../../shared/ui';
 import type { PendingMessage } from '../state/chatReducer';
 
+function describeFailedMessage(failed: PendingMessage): string {
+  if (failed.text) {
+    return failed.text;
+  }
+  switch (failed.kind) {
+    case 'image':
+      return 'Ảnh đã chọn';
+    case 'gif':
+      return 'GIF đã chọn';
+    case 'sticker':
+      return 'Sticker đã chọn';
+    case 'location':
+      return 'Vị trí đã chọn';
+    default:
+      return 'Tin nhắn chưa gửi được';
+  }
+}
+
 export function FailedMessageBanner({
   failed,
   busy,
@@ -30,7 +48,7 @@ export function FailedMessageBanner({
         cùng mã gửi.
       </Label>
       <Text style={[styles.failedDraft, { color: p.ink }]}>
-        {failed.text ?? 'Vị trí đã chọn'}
+        {describeFailedMessage(failed)}
       </Text>
       <View style={styles.failedActions}>
         <Button
